@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities;
-using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.SDK.Models;
@@ -18,12 +21,17 @@ namespace SkyCD.Plugin.Host.Catalog;
 public sealed class CatalogFeatureExtensionManager
 {
     private readonly IReadOnlyList<IPluginCapability> _capabilities;
+    private readonly ILogger<CatalogFeatureExtensionManager>? logger;
+    private readonly Func<IProvidesToolbar, Exception, string?>? translateException;
 
     /// <summary>Raised when a contributing plugin asks the host to open one of its entry details tabs.</summary>
     public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
-    public CatalogFeatureExtensionManager(IEnumerable<IPluginCapability> catalogFeatureCapabilities)
+    public CatalogFeatureExtensionManager(IEnumerable<IPluginCapability> catalogFeatureCapabilities,
+        ILogger<CatalogFeatureExtensionManager>? logger = null, Func<IProvidesToolbar, Exception, string?>? translateException = null)
     {
+        this.logger = logger;
+        this.translateException = translateException;
         _capabilities = catalogFeatureCapabilities.Distinct<IPluginCapability>(ReferenceEqualityComparer.Instance).ToList();
         foreach (var capability in _capabilities.OfType<IProvidesPropertiesTabs>())
         {
@@ -67,15 +75,44 @@ public sealed class CatalogFeatureExtensionManager
         static column => column.Key,
         static column => column.Order);
 
-    public IReadOnlyList<ToolbarContribution> GetToolbars(MenuExtensionManager menus) => Aggregate<IProvidesToolbar, ToolbarContribution>(
-        owner => owner.Toolbars.Select(toolbar => toolbar with
+    public IReadOnlyList<RegisteredToolbar> GetToolbars()
+    {
+        var toolbars = Aggregate<IProvidesToolbar, RegisteredToolbar>(
+            owner => owner.Toolbars.Select(toolbar => new RegisteredToolbar(owner, toolbar.Id, toolbar.Title,
+                toolbar.Order, toolbar.Buttons.Select(button => new RegisteredToolbarButton(button))
+                    .Where(button => !string.IsNullOrWhiteSpace(button.CommandId))
+                    .DistinctBy(button => button.CommandId, StringComparer.OrdinalIgnoreCase).ToArray())).ToArray(),
+            static toolbar => toolbar.Id, static toolbar => toolbar.Order);
+        var admitted = toolbars.SelectMany(toolbar => toolbar.Buttons.Select(button => (toolbar.Owner, button.CommandId)))
+            .GroupBy(binding => binding.CommandId, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.All(binding => ReferenceEquals(binding.Owner, group.First().Owner)))
+            .Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return toolbars.Select(toolbar => toolbar with
         {
-            Buttons = toolbar.Buttons.Where(button =>
-                ReferenceEquals(menus.GetCommandOwner(button.CommandId), owner)
-                && menus.GetContextMenuContribution(button.CommandId) is not null).ToArray()
-        }).ToArray(),
-        static toolbar => toolbar.Id,
-        static toolbar => toolbar.Order);
+            Buttons = toolbar.Buttons.Where(button => admitted.Contains(button.CommandId)).ToArray()
+        }).ToArray();
+    }
+
+    public async Task<bool> IsToolbarButtonEnabledAsync(RegisteredToolbar toolbar, IToolbarButton button,
+        ICatalog catalog, IReadOnlyCollection<CatalogItem> selection)
+    {
+        try
+        {
+            return await button.IsEnabledAsync(catalog, selection);
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(toolbar.Owner.GetType(), "toolbar", exception);
+            return false;
+        }
+    }
+
+    public Task<MenuCommandExecutionResult> ExecuteToolbarButtonAsync(RegisteredToolbar toolbar, IToolbarButton button,
+        ICatalog catalog, IReadOnlyCollection<CatalogItem> selection, TimeSpan timeout,
+        CancellationToken cancellationToken = default, Func<bool>? isTimeoutSuspended = null) =>
+        PluginCommandExecutor.ExecuteAsync(toolbar.Owner, button.CommandId, "toolbar",
+            token => button.ExecuteAsync(catalog, selection, token), timeout, cancellationToken, isTimeoutSuspended,
+            logger, exception => translateException?.Invoke(toolbar.Owner, exception));
 
     /// <summary>Gets every contributed Properties tab for the entry, de-duplicated by key and ordered.</summary>
     public IReadOnlyList<ICatalogItemPropertiesTab> GetEntryDetailsTabs(CatalogItem entry,

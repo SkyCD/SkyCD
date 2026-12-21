@@ -22,6 +22,9 @@ public sealed class ToolbarCommandDescriptor
     /// </summary>
     public string? IconPath { get; init; }
 
+    /// <summary>Plugin-provided encoded toolbar artwork.</summary>
+    public byte[]? Icon { get; init; }
+
     public required ICommand Command { get; init; }
 
     public object? CommandParameter { get; init; }

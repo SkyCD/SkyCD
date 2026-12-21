@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -92,7 +93,7 @@ public sealed class ExceptionTranslationTests
         {
             var manager = new MenuExtensionManager([new FaultingMenu(exception)],
                 translateException: (_, failure) => localizer.FindExceptionTranslation(failure, pluginId));
-            var result = await manager.ExecuteAsync("read", new MenuCommandContext(), Timeout.InfiniteTimeSpan);
+            var result = await manager.ExecuteAsync("read", new TestMenuCatalog(), [], Timeout.InfiniteTimeSpan);
             Assert.False(result.Success);
             return result.Error;
         }
@@ -124,9 +125,7 @@ public sealed class ExceptionTranslationTests
 
     private sealed class FaultingMenu(Exception exception) : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> MenuContributions => [new("read", "Read", "Tools", 1)];
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [new TestMenuItem("read", "Read", "Tools", 1) { Execute = (_, _, _) => Task.FromException(exception) }];
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) => Task.FromException(exception);
     }
 }

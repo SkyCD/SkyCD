@@ -104,7 +104,8 @@ public sealed class PluginServiceRegistrator
                 resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
                 resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault),
                 resolveMimeTypeCollection: () => resolver.Resolve<MimeTypeRegistry>(),
-                resolveActionLogCollection: () => resolver.Resolve<IActionLogCollection>()),
+                resolveActionLogCollection: () => resolver.Resolve<IActionLogCollection>(),
+                resolveHostCommandApi: () => resolver.Resolve<SkyCD.SDK.Capabilities.Menu.IHostCommandApi>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {
@@ -269,9 +270,15 @@ public sealed class PluginServiceRegistrator
 
         // Catalog feature contributions (decorations, columns, search fields, toolbars and tabs) aggregate over
         // enabled plugins. The manager is domain-neutral: no specific feature is referenced.
-        registrator.RegisterInstance(new CatalogFeatureExtensionManager(plugins.SelectMany(plugin =>
-            plugin.Capabilities)),
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<CatalogFeatureExtensionManager>(resolver =>
+        {
+            var translate = resolver.Resolve<PluginMenuExceptionTranslator>(IfUnresolved.ReturnDefault);
+            return new CatalogFeatureExtensionManager(plugins.SelectMany(plugin => plugin.Capabilities),
+                resolver.Resolve<ILogger<CatalogFeatureExtensionManager>>(IfUnresolved.ReturnDefault),
+                translate is null ? null : (capability, exception) => translate(
+                    plugins.FirstOrDefault(plugin => plugin.Capabilities.Any(candidate => ReferenceEquals(candidate, capability)))?.Id,
+                    exception));
+        }, Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<MediaRootMetadataProvider>(resolver => new MediaRootMetadataProvider(
                 resolver.Resolve<MediaExtensionManager>(), resolver.Resolve<IndexWorkItemSequence>()),

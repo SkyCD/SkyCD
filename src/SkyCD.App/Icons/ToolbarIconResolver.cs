@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
+using SkyCD.SDK.Services.Exceptions;
 
 namespace SkyCD.App.Icons;
 
@@ -69,6 +70,12 @@ public static class ToolbarIconResolver
         return (ArtworkLoaderOverride is { } artworkLoader ? artworkLoader(reference) : TwemojiToolbarIcons.Load(reference))
             ?? ResolveFallbackGlyph(reference)
             ?? throw MissingGlyph(reference);
+    }
+
+    public static IImage? ResolvePluginArtwork(byte[] artwork)
+    {
+        try { return IconArtworkResolver.Shared.ResolveImage(artwork) as IImage; }
+        catch (PluginIconResolutionException) { return null; }
     }
 
     private static IImage? ResolveFallbackGlyph(string reference) =>

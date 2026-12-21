@@ -42,6 +42,8 @@
                     Value="{ReflectionBinding DataContext.IsChecked, RelativeSource={RelativeSource Self}}" />
             <Setter Property="IsEnabled"
                     Value="{ReflectionBinding DataContext.IsEnabled, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="IsVisible"
+                    Value="{ReflectionBinding DataContext.IsVisible, RelativeSource={RelativeSource Self}}" />
             <Setter Property="ItemsSource"
                     Value="{ReflectionBinding DataContext.Items, RelativeSource={RelativeSource Self}}" />
             <Setter Property="ItemContainerTheme" Value="{DynamicResource AppMenuItemTheme}" />
@@ -143,7 +145,21 @@
                 </Setter>
             </Style>
         </ControlTheme>
+
     </Styles.Resources>
+
+    <Style Selector="Menu.plugin-menu > MenuItem">
+            <Setter Property="Header" Value="{ReflectionBinding DataContext.Header, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="Icon" Value="{ReflectionBinding DataContext.Icon, RelativeSource={RelativeSource Self}, Converter={StaticResource MenuIconConverter}}" />
+            <Setter Property="Command" Value="{ReflectionBinding DataContext.Command, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="IsVisible" Value="{ReflectionBinding DataContext.IsVisible, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="IsEnabled" Value="{ReflectionBinding DataContext.IsEnabled, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="ToggleType" Value="{ReflectionBinding DataContext.ToggleType, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="IsChecked" Value="{ReflectionBinding DataContext.IsChecked, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="ItemsSource" Value="{ReflectionBinding DataContext.Items, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="views:CommandStatusHint.Enabled" Value="True" />
+            <Setter Property="ItemContainerTheme" Value="{DynamicResource AppMenuItemTheme}" />
+    </Style>
 
     <!-- Menu bar headers share the row height and text padding of their drop-down items. -->
     <Style Selector="Menu > MenuItem">

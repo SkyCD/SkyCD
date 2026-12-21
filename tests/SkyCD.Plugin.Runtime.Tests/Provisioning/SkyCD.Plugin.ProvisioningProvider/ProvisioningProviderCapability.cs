@@ -12,10 +12,8 @@ public interface IProviderOwnedCapability : IPluginCapability
 
 public sealed class ProvisioningProviderCapability : IMenuPluginCapability, IProviderOwnedCapability
 {
-    public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
 
-    public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-        CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     public override string ToString() => GetType().Assembly.GetName().Version?.ToString() ?? string.Empty;
 }

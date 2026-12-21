@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -1915,7 +1916,7 @@ public class MainWindowViewModelTests
     public void FileMenu_ShowsFilePluginContributionOnlyWhileThePluginContributes()
     {
         var vm = CreateViewModel();
-        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { CanExecute = static context => context.HasCatalogEntries };
+        var contribution = new TestMenuItem("test.catalog-command", "Catalog command", "File", 140) { Enabled = static (catalog, _) => Task.FromResult(catalog.Items.Any()) };
 
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
@@ -1934,10 +1935,10 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void FileMenu_FilePluginContribution_FollowsWritableFormatAvailability()
+    public void FileMenu_FilePluginContribution_FollowsPluginAvailability()
     {
         var vm = CreateViewModel();
-        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { CanExecute = static context => context.HasCatalogEntries };
+        var contribution = new TestMenuItem("test.catalog-command", "Catalog command", "File", 140) { Enabled = (catalog, _) => Task.FromResult(vm.IsSaveAsEnabled && catalog.Items.Any()) };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
         vm.SetFileFormatAvailability(hasReadable: true, hasWritable: false);
@@ -1961,7 +1962,7 @@ public class MainWindowViewModelTests
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog([]);
         vm.CurrentCatalogPath = path;
-        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { CanExecute = static context => context.HasCatalogEntries };
+        var contribution = new TestMenuItem("test.catalog-command", "Catalog command", "File", 140) { Enabled = static (catalog, _) => Task.FromResult(catalog.Items.Any()) };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
         Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command").IsEnabled);
@@ -1972,7 +1973,7 @@ public class MainWindowViewModelTests
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
             [new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder }]);
-        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { CanExecute = static context => context.HasCatalogEntries };
+        var contribution = new TestMenuItem("test.catalog-command", "Catalog command", "File", 140) { Enabled = static (catalog, _) => Task.FromResult(catalog.Items.Any()) };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
         Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command").IsEnabled);
@@ -1982,7 +1983,7 @@ public class MainWindowViewModelTests
     public void FileMenu_CatalogAvailabilityCallback_TracksCatalogLoadingAndNewCatalog()
     {
         using var vm = CreateViewModel();
-        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { CanExecute = static context => context.HasCatalogEntries };
+        var contribution = new TestMenuItem("test.catalog-command", "Catalog command", "File", 140) { Enabled = static (catalog, _) => Task.FromResult(catalog.Items.Any()) };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
         var split = Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command");
         Assert.True(split.IsEnabled);
@@ -2190,11 +2191,9 @@ public class MainWindowViewModelTests
         return MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
     }
 
-    private sealed class StubMenuPlugin(params MenuContribution[] contributions) : IMenuPluginCapability
+    private sealed class StubMenuPlugin(params TestMenuItem[] contributions) : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> MenuContributions => contributions;
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => contributions;
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -113,7 +114,7 @@ public sealed class PluginToolbarTests
         vm.SelectedBrowserItems = new List<CatalogDocument> { disc, file };
         Assert.False(command.CanExecute(null));
         Assert.False(Assert.Single(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId).IsEnabled);
-        await vm.ExecutePluginMenuCommandAsync(TestFeature.CommandId, fromContextMenu: true);
+        await Assert.IsAssignableFrom<IAsyncRelayCommand>(command).ExecuteAsync(null);
         Assert.Equal(0, plugin.Executions);
 
         vm.SelectedBrowserItems = new List<CatalogDocument> { disc };
@@ -152,11 +153,11 @@ public sealed class PluginToolbarTests
         {
             ContextMenuContributions =
             [
-                new(TestFeature.CommandId, "Test action", Order: 0)
+                new TestMenuItem(TestFeature.CommandId, "Test action", Order: 0)
                 {
-                    CanExecute = context => context.Selection.All(entry => entry.Kind == CatalogItemKind.File ? throw exception : true)
+                    Enabled = (_, selection) => Task.FromResult(selection.All(entry => entry.Kind == CatalogItemKind.File ? throw exception : true))
                 },
-                new("test.healthy", "Healthy action", Order: 1) { CanExecute = _ => true }
+                new TestMenuItem("test.healthy", "Healthy action", Order: 1)
             ]
         };
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
@@ -193,16 +194,51 @@ public sealed class PluginToolbarTests
     }
 
     [Fact]
-    public void PluginToolbar_LegacyAssetIconReferenceIsMigratedOnLoad()
+    public void PluginToolbar_UsesEncodedArtworkWithoutMenuRegistration()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var plugin = new TestFeature { IconKey = "/Assets/new.png" };
-        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        var plugin = new ToolbarOnlyFeature();
         vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
 
         var command = Assert.Single(vm.GetToolbarCommands(TestFeature.ToolbarId));
 
-        Assert.Equal(ToolbarIconKeys.NewCatalog, command.IconPath);
+        Assert.Equal(ToolbarOnlyFeature.Artwork, command.Icon);
+        Assert.DoesNotContain(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId);
+    }
+
+    [Fact]
+    public async Task ToolbarOnlyCommand_EvaluatesAsyncAvailabilityAndRechecksBeforeExecution()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var availability = new TaskCompletionSource<bool>();
+        var executions = 0;
+        var plugin = new ToolbarOnlyFeature
+        {
+            Enabled = (_, _) => availability.Task,
+            Execute = (_, _, _) => { executions++; return Task.CompletedTask; }
+        };
+        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
+
+        var command = Assert.IsAssignableFrom<IAsyncRelayCommand>(
+            Assert.Single(vm.GetToolbarCommands(TestFeature.ToolbarId, trackSelection: true)).Command);
+        Assert.False(command.CanExecute(null));
+        var enabled = new TaskCompletionSource();
+        command.CanExecuteChanged += (_, _) => { if (command.CanExecute(null)) enabled.TrySetResult(); };
+        availability.SetResult(true);
+        await enabled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(command.CanExecute(null));
+
+        availability = new TaskCompletionSource<bool>();
+        var execution = command.ExecuteAsync(null);
+        availability.SetResult(false);
+        await execution;
+        Assert.Equal(0, executions);
+
+        availability = new TaskCompletionSource<bool>();
+        execution = command.ExecuteAsync(null);
+        availability.SetResult(true);
+        await execution;
+        Assert.Equal(1, executions);
     }
 
     private sealed class TestFeature : IProvidesToolbar, IMenuPluginCapability
@@ -210,35 +246,47 @@ public sealed class PluginToolbarTests
         public const string ToolbarId = "test.toolbar";
         public const string CommandId = "test.command";
 
-        public string IconKey { get; init; } = ToolbarIconKeys.Properties;
-
         public int Executions { get; private set; }
 
 
-        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
 
-        public IReadOnlyCollection<MenuContribution> ContextMenuContributions { get; init; } =
+        private IReadOnlyCollection<TestMenuItem> contextItems =
         [
-            new(CommandId, "Test action", Order: 0)
+            new TestMenuItem(CommandId, "Test action", Order: 0)
             {
-                CanExecute = context => context.Selection.Count > 0 && context.Selection.All(entry => entry.Kind == CatalogItemKind.Media),
+                Enabled = (_, selection) => Task.FromResult(selection.Count > 0 && selection.All(entry => entry.Kind == CatalogItemKind.Media)),
                 Description = "Run the media action on the selected item"
             }
         ];
 
-        public IReadOnlyList<ToolbarContribution> Toolbars =>
+        public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions
+        {
+            get => contextItems.Select(item => item with { Execute = (_, _, _) => { Executions++; return Task.CompletedTask; } }).ToArray();
+            init => contextItems = value.Cast<TestMenuItem>().ToArray();
+        }
+
+        public IReadOnlyList<IToolbar> Toolbars =>
         [
-            new(ToolbarId, "Test toolbar", 0,
+            new TestToolbar(ToolbarId, "Test toolbar", 0,
             [
-                new(CommandId, IconKey) { Label = "Action", Description = "Run the media action from the toolbar" },
-                new("missing", "ignored")
+                new TestToolbarButton(CommandId, "Action")
+                {
+                    Description = "Run the media action from the toolbar",
+                    Enabled = (_, selection) => Task.FromResult(selection.Count > 0 && selection.All(entry => entry.Kind == CatalogItemKind.Media)),
+                    Execute = (_, _, _) => { Executions++; return Task.CompletedTask; }
+                }
             ])
         ];
+    }
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context, CancellationToken cancellationToken)
-        {
-            Executions++;
-            return Task.CompletedTask;
-        }
+    private sealed class ToolbarOnlyFeature : IProvidesToolbar
+    {
+        public static byte[] Artwork { get; } = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\"/></svg>"u8.ToArray();
+        public Func<ICatalog, IReadOnlyCollection<CatalogItem>, Task<bool>>? Enabled { get; init; }
+        public Func<ICatalog, IReadOnlyCollection<CatalogItem>, CancellationToken, Task>? Execute { get; init; }
+        public IReadOnlyList<IToolbar> Toolbars =>
+            [new TestToolbar(TestFeature.ToolbarId, "Toolbar", 0,
+                [new TestToolbarButton(TestFeature.CommandId, "Action") { Icon = Artwork, Enabled = Enabled, Execute = Execute }])];
     }
 }

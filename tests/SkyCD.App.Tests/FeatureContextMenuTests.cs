@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,8 +25,9 @@ public class FeatureContextMenuTests
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var plugin = new FakeFeaturePlugin(
-            menus: hasMenuGroup ? [new MenuContribution("demo.contacts", "Contacts", "Demo", 10)] : [],
-            contextMenus: hasContextCommand ? [new MenuContribution("demo.action", "Action", Order: 10)] : []);
+            menus: [],
+            contextMenus: (hasMenuGroup ? new TestMenuItem[] { new("demo.group", "Demo", Order: 10) { Submenus = [new TestMenuItem("demo.contacts", "Contacts")] } } : [])
+                .Concat(hasContextCommand ? [new TestMenuItem("demo.action", "Action", Order: 10)] : []).ToArray());
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
@@ -39,13 +41,13 @@ public class FeatureContextMenuTests
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var plugin = new FakeFeaturePlugin(
-            menus: [new MenuContribution("demo.contacts", "Contacts", "Demo", 10)]);
+            menus: [], contextMenus: [new TestMenuItem("demo.group", "Demo", Order: 10) { Submenus = [new TestMenuItem("demo.contacts", "Contacts")] }]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
 
         foreach (var items in new[] { vm.BrowserContextMenuItems, vm.TreeContextMenuItems })
         {
-            var index = items.ToList().FindIndex(item => item.Key == "feature_Demo");
+            var index = items.ToList().FindIndex(item => item.Key == "demo.group");
             Assert.True(index > 1);
             Assert.Equal("-", items[index - 1].Header);
             Assert.NotEqual("-", items[index - 2].Header);
@@ -60,8 +62,8 @@ public class FeatureContextMenuTests
             menus: [],
             contextMenus:
             [
-                new MenuContribution("demo.direct", "Direct", Order: 10),
-                new MenuContribution("demo.locate", "Open in Locations", "Locations", 20)
+                new TestMenuItem("demo.direct", "Direct", Order: 10),
+                new TestMenuItem("demo.locations", "Locations", Order: 20) { Submenus = [new TestMenuItem("demo.locate", "Open in Locations")] }
             ]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
@@ -72,23 +74,23 @@ public class FeatureContextMenuTests
             var direct = Assert.Single(items, item => item.Key == "demo.direct");
             Assert.Equal("Direct", direct.Header);
             Assert.True(direct.IsEnabled);
-            var group = Assert.Single(items, item => item.Key == "feature_Locations");
+            var group = Assert.Single(items, item => item.Key == "demo.locations");
             Assert.Equal("Locations", group.Header);
             Assert.Equal("Open in Locations", Assert.Single(group.Items).Header);
         }
     }
 
     [Fact]
-    public void ContextMenuContributions_WithLegacyLocationGroup_ShareOneSubmenu()
+    public void ContextMenuContributions_AttachToExistingSubmenu()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var plugin = new FakeFeaturePlugin(
-            menus: [new MenuContribution("demo.legacy", "Legacy", "Locations", 5)],
-            contextMenus: [new MenuContribution("demo.current", "Current", "Locations", 10)]);
+            menus: [],
+            contextMenus: [new TestMenuItem("demo.locations", "Locations", Order: 5) { Submenus = [new TestMenuItem("demo.legacy", "Legacy")] }, new TestMenuItem("demo.current", "Current", "demo.locations", 10)]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
 
-        var group = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "feature_Locations");
+        var group = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "demo.locations");
 
         Assert.Equal(["Legacy", "Current"], group.Items.Select(item => item.Header));
     }
@@ -102,23 +104,21 @@ public class FeatureContextMenuTests
             menus: [],
             contextMenus:
             [
-                new MenuContribution("demo.locate", "Open in Locations", "Locations", 10)
-                {
-                    CanExecute = _ => allowed
-                }
+                new TestMenuItem("demo.locations", "Locations", Order: 10)
+                { Submenus = [new TestMenuItem("demo.locate", "Open in Locations") { Enabled = (_, _) => Task.FromResult(allowed) }] }
             ]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
 
         Assert.False(vm.BrowserContextMenuItems
-            .Single(item => item.Key == "feature_Locations").Items.Single().IsEnabled);
+            .Single(item => item.Key == "demo.locations").Items.Single().IsEnabled);
         await vm.ExecutePluginMenuCommandAsync("demo.locate", fromContextMenu: true);
         Assert.Equal(0, plugin.MenuExecutions);
 
         allowed = true;
         vm.RefreshTopMenuState();
         Assert.True(vm.BrowserContextMenuItems
-            .Single(item => item.Key == "feature_Locations").Items.Single().IsEnabled);
+            .Single(item => item.Key == "demo.locations").Items.Single().IsEnabled);
 
         await vm.ExecutePluginMenuCommandAsync("demo.locate", fromContextMenu: true);
 
@@ -130,7 +130,7 @@ public class FeatureContextMenuTests
     public async Task ContextMenuCommandReceivesSelectionFromActivePane()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var plugin = new FakeFeaturePlugin([], [new MenuContribution("demo.selection", "Selection")]);
+        var plugin = new FakeFeaturePlugin([], [new TestMenuItem("demo.selection", "Selection")]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
 
@@ -145,6 +145,70 @@ public class FeatureContextMenuTests
         vm.ActivePane = ActivePane.Tree;
         await vm.ExecutePluginMenuCommandAsync("demo.selection", fromContextMenu: true);
         Assert.Equal(vm.SelectedTreeNode!.Key, Assert.Single(plugin.LastSelection).Id);
+    }
+
+    [Fact]
+    public async Task MenuItems_RenderIconsAndToggleStateAndUpdateVisibility()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var toggle = new ToggleFixture();
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([new TogglePlugin(toggle)]));
+        await vm.RefreshPluginMenuStateAsync();
+        var item = Assert.Single(vm.ToolsMenuItems, item => item.Key == toggle.CommandId);
+        Assert.Equal(Avalonia.Controls.MenuItemToggleType.CheckBox, item.ToggleType);
+        Assert.Same(toggle.Icon, item.Icon);
+        Assert.False(item.IsChecked);
+
+        await vm.ExecutePluginMenuCommandAsync(toggle.CommandId);
+        Assert.True(item.IsChecked);
+        toggle.Show = false;
+        await vm.RefreshPluginMenuStateAsync();
+        Assert.False(item.IsVisible);
+        Assert.False(item.IsEnabled);
+        Assert.False(vm.ToolsMenuItems.Last(separator => separator.Header == "-").IsVisible);
+        await vm.ExecutePluginMenuCommandAsync(toggle.CommandId);
+        Assert.True(toggle.IsActivated);
+    }
+
+    private sealed class TogglePlugin(ToggleFixture item) : IMenuPluginCapability
+    {
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [item];
+    }
+
+    private sealed class ToggleFixture : IPositionedMenuItem, IToggleableMenuItem
+    {
+        public string CommandId => "demo.toggle";
+        public string Title => "Toggle";
+        public string Location => "Tools";
+        public byte[] Icon { get; } = [1];
+        public bool SeparatorBefore => true;
+        public bool Show { get; set; } = true;
+        public bool IsActivated { get; private set; }
+        public Task<bool> IsVisibleAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selection) => Task.FromResult(Show);
+        public Task ExecuteAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selection, CancellationToken token = default)
+        {
+            IsActivated = !IsActivated;
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public void LocalizationRefreshRediscoversPluginSubmenuTitles()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var title = "Actions";
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([new LocalizedPlugin(() => title)]));
+        Assert.Equal("Actions", Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "demo.localized").Header);
+        title = "Veiksmai";
+        vm.RefreshLocalization();
+        Assert.Equal("Veiksmai", Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "demo.localized").Header);
+    }
+
+    private sealed class LocalizedPlugin(Func<string> title) : IMenuPluginCapability
+    {
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
+        public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions =>
+            [new TestMenuItem("demo.localized", title()) { Submenus = [new TestMenuItem("demo.action", "Action")] }];
     }
 
     private static void AssertSeparatorPlacement(IReadOnlyList<MainMenuItemViewModel> items)
@@ -166,8 +230,8 @@ public class FeatureContextMenuTests
     }
 
     private sealed class FakeFeaturePlugin(
-        IReadOnlyCollection<MenuContribution> menus,
-        IReadOnlyCollection<MenuContribution>? contextMenus = null)
+        IReadOnlyCollection<TestMenuItem> menus,
+        IReadOnlyCollection<TestMenuItem>? contextMenus = null)
         : IMenuPluginCapability
     {
 
@@ -175,18 +239,21 @@ public class FeatureContextMenuTests
         public string? LastMenuCommandId { get; private set; }
         public IReadOnlyList<CatalogItem> LastSelection { get; private set; } = [];
 
-        public IReadOnlyCollection<MenuContribution> MenuContributions => menus;
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => menus.Select(Bind).ToArray();
 
-        public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
-            contextMenus ?? [];
+        public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions =>
+            (contextMenus ?? []).Select(Bind).ToArray();
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default)
+        private TestMenuItem Bind(TestMenuItem item) => item with
         {
-            MenuExecutions++;
-            LastMenuCommandId = commandId;
-            LastSelection = context.Selection;
-            return Task.CompletedTask;
-        }
+            Submenus = item.Submenus.Cast<TestMenuItem>().Select(Bind).ToArray(),
+            Execute = (_, selection, _) =>
+            {
+                MenuExecutions++;
+                LastMenuCommandId = item.CommandId;
+                LastSelection = selection.ToArray();
+                return Task.CompletedTask;
+            }
+        };
     }
 }

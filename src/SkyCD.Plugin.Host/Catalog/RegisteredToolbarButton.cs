@@ -1,0 +1,21 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.SDK.Capabilities.Toolbars;
+using SkyCD.SDK.Models;
+
+namespace SkyCD.Plugin.Host.Catalog;
+
+/// <summary>Captures plugin button metadata during guarded discovery.</summary>
+internal sealed class RegisteredToolbarButton(IToolbarButton button) : IToolbarButton
+{
+    public string CommandId { get; } = button.CommandId;
+    public string Title { get; } = button.Title;
+    public string? Description { get; } = button.Description;
+    public byte[] Icon { get; } = button.Icon;
+    public Task<bool> IsEnabledAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selectedCatalogItems) =>
+        button.IsEnabledAsync(activeCatalog, selectedCatalogItems);
+    public Task ExecuteAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selectedCatalogItems,
+        CancellationToken cancellationToken = default) =>
+        button.ExecuteAsync(activeCatalog, selectedCatalogItems, cancellationToken);
+}

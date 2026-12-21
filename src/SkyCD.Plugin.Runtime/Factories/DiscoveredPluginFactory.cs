@@ -13,6 +13,7 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Capabilities.Ui;
 using Microsoft.Extensions.Logging;
@@ -46,6 +47,7 @@ public sealed class DiscoveredPluginFactory
         new(typeof(SkyCD.Runtime.Environments.Management.IRuntimeManager), (factory, plugin) =>
             BindPluginService(factory.resolveRuntimeService, plugin.Id)),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
+        new(typeof(IHostCommandApi), (factory, _) => factory.resolveHostCommandApi?.Invoke() is { } api ? () => api : null),
         new(typeof(IArtifactIntelligentService), (factory, _) => () => factory.aiServices),
         new(typeof(IHttpClientService), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
@@ -137,6 +139,7 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<IActionLogCollection>? resolveActionLogCollection;
     private readonly Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
+    private readonly Func<IHostCommandApi?>? resolveHostCommandApi;
     private readonly Lazy<IHttpClientService> httpClient;
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IPluginDatabaseService>? resolveDataStorage;
@@ -182,9 +185,11 @@ public sealed class DiscoveredPluginFactory
         Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager>? resolveRuntimeService = null,
         Func<ICliCommandService?>? resolveCliCommandService = null,
         Func<IMimeTypeCollection>? resolveMimeTypeCollection = null,
-        Func<IActionLogCollection>? resolveActionLogCollection = null)
+        Func<IActionLogCollection>? resolveActionLogCollection = null,
+        Func<IHostCommandApi?>? resolveHostCommandApi = null)
     {
         this.resolveCliCommandService = resolveCliCommandService;
+        this.resolveHostCommandApi = resolveHostCommandApi;
         this.resolveMimeTypeCollection = resolveMimeTypeCollection;
         this.resolveActionLogCollection = resolveActionLogCollection;
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;

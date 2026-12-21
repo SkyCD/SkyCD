@@ -133,6 +133,7 @@ public sealed class MenuThemeLayoutTests
             ["ToggleType"] = "DataContext.ToggleType",
             ["IsChecked"] = "DataContext.IsChecked",
             ["IsEnabled"] = "DataContext.IsEnabled",
+            ["IsVisible"] = "DataContext.IsVisible",
             ["ItemsSource"] = "DataContext.Items",
         };
 
@@ -181,8 +182,9 @@ public sealed class MenuThemeLayoutTests
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
         var styles = ReadRepoFile("src", "SkyCD.App", "Styles", "MenuStyles.axaml");
 
-        var themedTopLevel = Regex.Matches(xaml, "<MenuItem[^>]*ItemContainerTheme=\"\\{StaticResource AppMenuItemTheme\\}\"", RegexOptions.Singleline);
-        Assert.Equal(5, themedTopLevel.Count);
+        Assert.Contains("ItemsSource=\"{Binding TopMenuItems}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Classes=\"plugin-menu\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("<Style Selector=\"Menu.plugin-menu > MenuItem\">", styles, StringComparison.Ordinal);
         Assert.DoesNotContain("DynamicMenuItemTheme", xaml, StringComparison.Ordinal);
 
         // Menu bar headers and every context menu take their row metrics from the same theme.

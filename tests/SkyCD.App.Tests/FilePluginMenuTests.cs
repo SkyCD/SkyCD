@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
@@ -117,7 +118,7 @@ public class FilePluginMenuTests
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(Catalog());
         var available = true;
         var plugin = new FileMenuPlugin(requiresLocalFile: false,
-            canExecute: context => available && context.Selection is [{ Id: "notes" }]);
+            canExecute: selection => available && selection.ToArray() is [{ Id: "notes" }]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         vm.SelectedTreeNode = vm.TreeNodes[0].Children.Single(node => node.Key == "files");
         vm.SelectedBrowserItem = vm.BrowserItems.Single(item => item.Id == "unknown");
@@ -134,8 +135,8 @@ public class FilePluginMenuTests
         Assert.False(MenuItem(vm, NfoKey).IsEnabled);
     }
 
-    private static bool HasSingleCatalogFile(MenuCommandAvailabilityContext context) =>
-        context.Selection is [{ Kind: CatalogItemKind.File }];
+    private static bool HasSingleCatalogFile(IReadOnlyCollection<CatalogItem> selection) =>
+        selection.ToArray() is [{ Kind: CatalogItemKind.File }];
 
     private static IReadOnlyList<CatalogDocument> Catalog()
     {
@@ -224,29 +225,42 @@ public class FilePluginMenuTests
         ];
     }
 
-    private sealed class FileMenuPlugin(bool requiresLocalFile = true, Func<MenuCommandAvailabilityContext, bool>? canExecute = null) : IMenuPluginCapability
+    private sealed class FileMenuPlugin(bool requiresLocalFile = true, Func<IReadOnlyCollection<CatalogItem>, bool>? canExecute = null) : IMenuPluginCapability
     {
         public string? LastEntryId { get; private set; }
 
-        public IReadOnlyCollection<MenuContribution> MenuContributions =>
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions =>
         [
-            new MenuContribution("demo.nfo", "Generate .nfo...", "File", 10, requiresLocalFile)
+            new TestMenuItem("demo.nfo", "Generate .nfo...", "File", 10)
             {
                 Description = "Write an NFO file for the selected item",
-                CanExecute = canExecute
+                Enabled = (catalog, selection) => Task.FromResult((!requiresLocalFile || IsLocalFile(catalog, selection)) && (canExecute?.Invoke(selection) ?? true)),
+                Execute = (_, selection, _) => RecordAsync(selection)
             },
-            new MenuContribution("demo.description", "Generate description...", "File", 20, requiresLocalFile)
+            new TestMenuItem("demo.description", "Generate description...", "File", 20)
             {
-                CanExecute = canExecute
+                Enabled = (catalog, selection) => Task.FromResult((!requiresLocalFile || IsLocalFile(catalog, selection)) && (canExecute?.Invoke(selection) ?? true)),
+                Execute = (_, selection, _) => RecordAsync(selection)
             }
         ];
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default)
+        private Task RecordAsync(IReadOnlyCollection<CatalogItem> selection)
         {
-            LastEntryId = context.Properties is not null && context.Properties.TryGetValue("EntryId", out var entryId)
-                ? entryId : null;
+            LastEntryId = selection.SingleOrDefault()?.Id;
             return Task.CompletedTask;
+        }
+
+        private static bool IsLocalFile(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection)
+        {
+            if (selection.ToArray() is not [{ Kind: CatalogItemKind.File } file] ||
+                !file.Properties.TryGetValue(KnownPropertyKeys.FullName, out var path) || string.IsNullOrWhiteSpace(path?.ToString())) return false;
+            var parentId = file.ParentId;
+            while (parentId is not null && catalog.Items.FindById(parentId) is { } parent)
+            {
+                if (parent.Kind == CatalogItemKind.NetworkFolder) return false;
+                parentId = parent.ParentId;
+            }
+            return true;
         }
     }
 }

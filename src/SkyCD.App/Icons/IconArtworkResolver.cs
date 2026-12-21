@@ -31,7 +31,7 @@ internal sealed class IconArtworkResolver : IPluginIconResolver
             : throw new PluginIconResolutionException(emoji);
 
     public object ResolveImage(byte[] encodedImage) =>
-        PluginImages.GetValue(encodedImage, static bytes => new(() => BitmapBytesConverter.Decode(bytes))).Value
+        PluginImages.GetValue(encodedImage, static bytes => new(() => ArtworkRenderer.DecodeArtwork(bytes))).Value
         ?? throw new PluginIconResolutionException("encoded artwork");
 
     public object ResolvePluginIcon<T>()

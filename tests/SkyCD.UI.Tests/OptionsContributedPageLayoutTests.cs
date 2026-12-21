@@ -232,7 +232,7 @@ public sealed class OptionsContributedPageLayoutTests
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(menu);
         var page = Assert.Single(capability.ConfigurationPages);
 
-        await menu.ExecuteMenuCommandAsync("skycd.loans.contacts", new MenuCommandContext(), cancellation.Token);
+        await System.Linq.Enumerable.Single(System.Linq.Enumerable.SelectMany(menu.ContextMenuContributions, item => item.Submenus), item => item.CommandId == "skycd.loans.contacts").ExecuteAsync(new SkyCD.TestSupport.TestMenuCatalog(), cancellation.Token);
 
         Assert.Equal("contacts", page.Key);
         Assert.Equal(page.Key, service.PageId);
