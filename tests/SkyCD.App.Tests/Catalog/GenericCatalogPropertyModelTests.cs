@@ -1413,7 +1413,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
 
         public override Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog, CancellationToken cancellationToken) =>
-            Task.FromResult(new FileFormatDataLossCollection());
+            Task.FromResult(Loss(FileFormatDataLossCategories.CatalogMetadata, 0));
     }
 
     private sealed class SaveJsonWriter : IFileWriterCapability

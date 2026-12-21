@@ -6,7 +6,7 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.1]" />
-        <PackageReference Include="SkyCD.Text.Formatting" Version="[1.0.0]" />
+        <PackageReference Include="SkyCD.Text.Formatting" Version="[$(SkyCdTextFormattingVersion)]" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
     </ItemGroup>
     <ItemGroup>

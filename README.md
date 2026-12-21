@@ -35,8 +35,8 @@ projects that import `tests/MarketplaceConformance.targets` list the required as
 dotnet test SkyCD.slnx --configuration Release -p:SkyCDMarketplaceTestPlugins=/path/to/plugins
 ```
 
-The optional suite references those files directly. The host solution's NuGet lock files
-cover the host's dependencies and published contract libraries.
+The optional suite references those files directly and uses the formatter version required by the staged writers.
+Its restore locks are generated under each project's `obj/` directory, keeping the normal host lock files unchanged.
 
 Build output is regenerable, so it is always safe to reclaim. Each host copies only its own
 platform's native assets and no native debug symbols, which keeps a Release build of `tests/` around

@@ -1,3 +1,4 @@
+using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.Database.Catalog;
 
 using System.Collections.Generic;
@@ -113,7 +114,7 @@ public sealed class CatalogSavePickerTests
 
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(documents);
         var service = new CatalogSaveService(manager);
-        var savedFormatId = await service.SaveWithFormatAsync(target, documents, [], preview =>
+        var savedFormatId = await service.SaveWithFormatAsync(target, documents, new FileFormatDataLossCollection(), preview =>
         {
             assessedFormat = preview.FormatDisplayName;
             return Task.FromResult(true);
@@ -126,7 +127,7 @@ public sealed class CatalogSavePickerTests
         Assert.Equal(binary, originalBytes.Take(14).SequenceEqual("# SkyCD File\r\n"u8.ToArray()));
 
         documents[1] = new CatalogDocument { Id = "file", ParentId = "folder", Name = "Updated.mp3", Type = CatalogDocumentType.File, Size = 10 };
-        var subsequentFormatId = await service.SaveWithFormatAsync(vm.CurrentCatalogPath!, documents, [],
+        var subsequentFormatId = await service.SaveWithFormatAsync(vm.CurrentCatalogPath!, documents, new FileFormatDataLossCollection(),
             confirmLoss: null, selectedFormatId: vm.CurrentCatalogFormatId);
         Assert.Equal(formatId, subsequentFormatId);
         var updatedBytes = await File.ReadAllBytesAsync(target);
@@ -150,7 +151,7 @@ public sealed class CatalogSavePickerTests
         await File.WriteAllTextAsync(target, "Existing catalog");
 
         await Assert.ThrowsAsync<AmbiguousCatalogSaveFormatException>(() =>
-            new CatalogSaveService(manager).SaveAsync(target, [], [], confirmLoss: null,
+            new CatalogSaveService(manager).SaveAsync(target, [], new SkyCD.SDK.FileFormats.DataLoss.FileFormatDataLossCollection(), confirmLoss: null,
                 selectedFormatId: selectedFormatId));
         Assert.Equal("Existing catalog", await File.ReadAllTextAsync(target));
     }
@@ -173,7 +174,7 @@ public sealed class CatalogSavePickerTests
     public void Create_DefaultsToNativeCatalogAndKeepsStructuredFormatsInExport()
     {
         var manager = new FileFormatManager(
-            [new CsvListExportPlugin(), new CsvCatalogPlugin(), new JsonWriterFixture(),
+            [new CsvListExportPlugin(new TestTranslationRegistry()), new CsvCatalogPlugin(), new JsonWriterFixture(),
                 LegacyAscdReaderFixture.CreateReader(), new LegacyScdPlugin()]);
         var options = CatalogSavePicker.Create(() => manager, "Save catalog", null, out var formats);
 

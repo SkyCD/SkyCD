@@ -80,7 +80,7 @@ public sealed class CatalogLoadServiceTests
     {
         using var workspace = new TestWorkspace();
         var source = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", "catalog-sample.cscd");
-        var formats = new FileFormatManager([new LegacyCscdPlugin()]);
+        var formats = new FileFormatManager([LegacyCscdFixture.Create()]);
         var loader = new CatalogLoadService(formats);
         var saver = new CatalogSaveService(formats);
         var entries = await ReadCatalog(source);
@@ -90,7 +90,7 @@ public sealed class CatalogLoadServiceTests
         for (var pass = 1; pass <= 2; pass++)
         {
             var destination = workspace.GetPath($"saved-{pass}.cscd");
-            Assert.True(await saver.SaveAsync(destination, entries, [], confirmLoss: null));
+            Assert.True(await saver.SaveAsync(destination, entries, new FileFormatDataLossCollection(), confirmLoss: null));
             entries = await ReadCatalog(destination);
 
             Assert.DoesNotContain(entries, entry => entry.Name == "Library");
@@ -166,7 +166,7 @@ public sealed class CatalogLoadServiceTests
         foreach (var formatId in new[] { "legacy-scd", "legacy-scd-binary" })
         {
             var path = workspace.GetPath(formatId + ".scd");
-            Assert.True(await saver.SaveAsync(path, [folder, file], [], confirmLoss: null, selectedFormatId: formatId));
+            Assert.True(await saver.SaveAsync(path, [folder, file], new FileFormatDataLossCollection(), confirmLoss: null, selectedFormatId: formatId));
 
             var imported = await loader.LoadAsync(path, (payload, _) => CatalogImportTests.Extract(payload!),
                 new RecordingProgress());
@@ -184,7 +184,7 @@ public sealed class CatalogLoadServiceTests
     {
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("catalog" + extension);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
         var media = new CatalogDocument { Id = "media", Name = "[1MB]", Type = CatalogDocumentType.Media };
         var folder = new CatalogDocument
         {
@@ -202,7 +202,7 @@ public sealed class CatalogLoadServiceTests
             Size = 24
         };
 
-        Assert.True(await new CatalogSaveService(formats).SaveAsync(path, [media, folder, file], [],
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(path, [media, folder, file], new FileFormatDataLossCollection(),
             confirmLoss: null, selectedFormatId: formatId));
 
         var entries = await new CatalogLoadService(formats).LoadAsync(path,
@@ -243,7 +243,7 @@ public sealed class CatalogLoadServiceTests
             await File.WriteAllTextAsync(path, historicalText);
         }
 
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
         var entries = await new CatalogLoadService(formats).LoadAsync(path,
             (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
         var folder = Assert.Single(entries, entry => entry.Name == "Games");

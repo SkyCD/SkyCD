@@ -31,7 +31,7 @@ public sealed class LegacyFormatCancellationTests
             LegacyAscdReaderFixture.CreateReader(),
 #if MARKETPLACE_CONFORMANCE
             new LegacyScdPlugin(),
-            new LegacyCscdPlugin()
+            LegacyCscdFixture.Create()
 #endif
         ]);
         CatalogItem[] records =

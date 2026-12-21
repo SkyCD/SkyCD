@@ -79,7 +79,7 @@ public sealed class LegacyScdBinaryFormatRoutingTests
         {
             var path = Path.Combine(directory.FullName, "catalog.scd");
             var entry = new CatalogItem("", "File.txt", CatalogItemKind.File) { Path = @"[Disk]\File.txt", Size = 1 };
-            await manager.WriteCatalogFileAsync("legacy-scd-binary", path, new[] { entry }.ToAsyncEnumerable());
+            await manager.WriteCatalogFileAsync("legacy-scd-binary", path, new CatalogItemCollection([entry]));
             Assert.Equal("# SkyCD File", System.Text.Encoding.ASCII.GetString(await File.ReadAllBytesAsync(path), 0, 12));
         }
         finally

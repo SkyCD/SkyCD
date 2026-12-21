@@ -424,12 +424,14 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
                 .ConfigureAwait(false);
             var fallback = new FileFormatDataLossCollection();
             fallback.AddRange(catalogScopeItems);
-            AddCatalogMetadataFallback(fallback, formatId, catalog);
+            AddCatalogMetadataFallback(fallback, catalog);
+            var result = new FileFormatDataLossCollection();
+            result.AddRange(entryLoss);
             foreach (var (category, count) in fallback.CategoryCounts)
-                if (!entryLoss.ContainsKey(category)) entryLoss.Add(category, count);
+                if (!result.ContainsKey(category)) result.Add(category, count);
             foreach (var (reason, count) in fallback.CustomReasonCounts)
-                if (!entryLoss.ContainsKey(reason)) entryLoss.Add(reason, count);
-            return entryLoss;
+                if (!result.ContainsKey(reason)) result.Add(reason, count);
+            return result;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -445,20 +447,15 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             PluginFailure.Publish(writer.GetType(), "assess", exception);
             var fallback = new FileFormatDataLossCollection();
             fallback.AddRange(catalogScopeItems);
-            AddCatalogMetadataFallback(fallback, string.Empty, catalog);
+            AddCatalogMetadataFallback(fallback, catalog);
             return fallback;
         }
     }
 
-    private static void AddCatalogMetadataFallback(FileFormatDataLossCollection loss, string formatId, ICatalog catalog)
+    private static void AddCatalogMetadataFallback(FileFormatDataLossCollection loss, ICatalog catalog)
     {
-        // The native encodings preserve arbitrary catalog-level properties. Older writers
-        // predate plugin-owned internal catalog properties, so conservatively report those
-        // keys unless the writer explicitly acknowledges them.
-        if (formatId.Equals("advanced-skycd", StringComparison.OrdinalIgnoreCase) ||
-            formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase)) return;
-        loss.Add(FileFormatDataLossCategories.CatalogMetadata,
-            catalog.Properties.Keys.LongCount(key => key.StartsWith("skycd.", StringComparison.Ordinal)));
+        // A writer that has assessed the catalog metadata can explicitly acknowledge zero loss.
+        loss.Add(FileFormatDataLossCategories.CatalogMetadata, catalog.Properties.Count);
     }
 
     public Task<ICatalog> ReadCatalog(string sourcePath, string? formatId = null,

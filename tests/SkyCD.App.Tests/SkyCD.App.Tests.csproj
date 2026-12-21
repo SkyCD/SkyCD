@@ -27,6 +27,7 @@
     </ItemGroup>
     <ItemGroup>
         <Compile Include="..\SkyCD.Plugin.FileFormat.LegacySkyCD.Tests\LegacyAscdReaderFixture.cs" Link="LegacyAscdReaderFixture.cs" />
+        <Compile Include="..\SkyCD.Plugin.FileFormat.LegacySkyCD.Tests\LegacyCscdFixture.cs" Link="LegacyCscdFixture.cs" />
         <ProjectReference Include="../Fixtures/SkyCD.Plugin.Sample.CatalogFixture/SkyCD.Plugin.Sample.CatalogFixture.csproj"/>
         <ProjectReference Include="../SkyCD.Plugin.Host.Tests/Fixtures/SkyCD.Plugin.Host.SettingsFixture/SkyCD.Plugin.Host.SettingsFixture.csproj" />
         <ProjectReference Include="..\..\src\SkyCD.App\SkyCD.App.csproj" />

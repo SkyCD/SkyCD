@@ -117,7 +117,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
 
 #if MARKETPLACE_CONFORMANCE
     [Fact]
-    public void Discovery_RegistersCompressedTextWithoutTheLegacyScdAssembly()
+    public void Discovery_RequiresLegacyScdProviderForCompressedText()
     {
         const string assemblyFileName = "SkyCD.Plugin.FileFormat.CompressedTextSkyCD.dll";
         File.Copy(Path.Combine(AppContext.BaseDirectory, assemblyFileName),
@@ -126,8 +126,16 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         var manager = CreateSynchronizer().Synchronize(pluginFolder);
 
         Assert.Contains(pluginManager.AvailablePlugins, plugin => plugin.Id == "SkyCD.Plugin.Legacy.Cscd");
-        Assert.Equal("legacy-cscd", Assert.Single(manager.GetOpenFormats()).FormatId);
-        Assert.Equal("legacy-cscd", Assert.Single(manager.GetSaveFormats()).FormatId);
+        Assert.Empty(manager.GetOpenFormats());
+        Assert.Empty(manager.GetSaveFormats());
+
+        const string providerAssembly = "SkyCD.Plugin.FileFormat.LegacySkyCD.dll";
+        File.Copy(Path.Combine(AppContext.BaseDirectory, providerAssembly), Path.Combine(pluginFolder, providerAssembly));
+        CreateSynchronizer().DiscoverPlugins(pluginFolder);
+        pluginManager.SavePluginEnabledStates([("SkyCD.Plugin.Legacy.Scd", true), ("SkyCD.Plugin.Legacy.Cscd", true)]);
+        manager = CreateSynchronizer().Synchronize(pluginFolder);
+        Assert.Contains(manager.GetOpenFormats(), format => format.FormatId == "legacy-cscd");
+        Assert.Contains(manager.GetSaveFormats(), format => format.FormatId == "legacy-cscd");
     }
 #endif
 

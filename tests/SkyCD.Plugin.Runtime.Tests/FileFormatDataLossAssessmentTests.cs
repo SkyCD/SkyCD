@@ -73,6 +73,42 @@ public sealed class FileFormatDataLossAssessmentTests
         Assert.Equal(1, loss["borrowers"]);
     }
 
+    [Fact]
+    public async Task AssessDataLossAsync_DoesNotMutateTheWritersAssessment()
+    {
+        var report = new FileFormatDataLossCollection();
+        var manager = new FileFormatManager([new LossReportingWriter(report)]);
+        var first = await manager.AssessDataLossAsync("test", "catalog.ascd", new CatalogItemCollection([]),
+            Scope("First scope", 2), CancellationToken.None);
+        var second = await manager.AssessDataLossAsync("test", "catalog.ascd", new CatalogItemCollection([]),
+            Scope("Second scope", 3), CancellationToken.None);
+        Assert.Equal(0, report.Count);
+        Assert.Equal(2, first["First scope"]);
+        Assert.False(second.ContainsKey("First scope"));
+        Assert.Equal(3, second["Second scope"]);
+    }
+
+    [Fact]
+    public async Task AssessDataLossAsync_ReportsCatalogPropertiesUnlessWriterAcknowledgesThem()
+    {
+        var properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
+        {
+            ["plugin.note"] = "custom value",
+            ["skycd.example"] = "internal value"
+        };
+        var catalog = new CatalogItemCollection([], properties);
+        var scope = new FileFormatDataLossCollection();
+        var unassessed = new FileFormatManager([new LossReportingWriter(new FileFormatDataLossCollection())]);
+        var loss = await unassessed.AssessDataLossAsync("test", "catalog.ascd", catalog, scope, CancellationToken.None);
+        Assert.Equal(2, loss[FileFormatDataLossCategories.CatalogMetadata]);
+
+        var acknowledged = new FileFormatDataLossCollection();
+        acknowledged.Add(FileFormatDataLossCategories.CatalogMetadata, 0);
+        var preserving = new FileFormatManager([new LossReportingWriter(acknowledged)]);
+        loss = await preserving.AssessDataLossAsync("test", "catalog.ascd", catalog, scope, CancellationToken.None);
+        Assert.False(loss.HasLoss);
+    }
+
     private static FileFormatDataLossCollection Scope(string reason, long count)
     {
         var loss = new FileFormatDataLossCollection();

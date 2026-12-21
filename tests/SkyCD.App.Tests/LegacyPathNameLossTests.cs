@@ -1,3 +1,4 @@
+using SkyCD.TestFixtures;
 using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Localization;
@@ -38,7 +39,7 @@ public sealed class LegacyPathNameLossTests
     {
         using var workspace = new TestWorkspace();
         var destination = workspace.CreateFile("catalog" + extension, "unchanged");
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create(), new LegacyScdBinaryPlugin()]);
         var saver = new CatalogSaveService(formats);
         CatalogDocument[] entries =
         [
@@ -108,7 +109,7 @@ public sealed class LegacyPathNameLossTests
     {
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("catalog.cscd");
-        var formats = new FileFormatManager([new LegacyCscdPlugin()]);
+        var formats = new FileFormatManager([LegacyCscdFixture.Create()]);
         CatalogDocument[] entries = [new() { Id = "entry", Name = "bad\0name.txt", Size = 24 }];
 
         Assert.True(await new CatalogSaveService(formats).SaveAsync(path, entries, new FileFormatDataLossCollection(),
