@@ -57,7 +57,7 @@
         "type": "Direct",
         "requested": "[1.1.4, 1.1.4]",
         "resolved": "1.1.4",
-        "contentHash": "EMdOEJaR4248jKoPEgaFybDoWKI7KAL3en03SmVh1qoPUiqIyZAsjRm1LdWLLbOM9CJytxYZeJ1AG78Z8+obpQ==",
+        "contentHash": "tGnfgFfuqbNqpx0zVHvuZgq/XFvLclkQPiweFBbquUI/95DBnHjvb7DWNu3NMYd0XporxW4uEGJFrevF8T9ZHg==",
         "dependencies": {
           "Humanizer.Core": "3.0.10"
         }

@@ -1170,7 +1170,7 @@
       "SkyCD.Text.Formatting": {
         "type": "Transitive",
         "resolved": "1.1.4",
-        "contentHash": "EMdOEJaR4248jKoPEgaFybDoWKI7KAL3en03SmVh1qoPUiqIyZAsjRm1LdWLLbOM9CJytxYZeJ1AG78Z8+obpQ==",
+        "contentHash": "tGnfgFfuqbNqpx0zVHvuZgq/XFvLclkQPiweFBbquUI/95DBnHjvb7DWNu3NMYd0XporxW4uEGJFrevF8T9ZHg==",
         "dependencies": {
           "Humanizer.Core": "3.0.10"
         }
@@ -1188,7 +1188,7 @@
       "SkyCD.UI.Localization": {
         "type": "Transitive",
         "resolved": "0.2.1",
-        "contentHash": "p2ZG5eo6PMGOv3ErqYAIcgFMgiZr2T5mv1uLeI8RWaQ36kzJ6xJELY7JiYZMVeqiGNYuZkdDqRab9z08VBX8Og==",
+        "contentHash": "/UCUlp9RDJspbBy36AsLIDYklQs99C4sFOxKOBD1sULEBavapPWRk0Cd3oPqFKJ3CRIL5jgQKKQijb21vblrkQ==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "I18Next.Net": "2.0.0",
