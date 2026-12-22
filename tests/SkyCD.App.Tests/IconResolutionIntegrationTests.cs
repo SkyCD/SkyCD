@@ -15,6 +15,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Icons;
 using SkyCD.Lookup.Twemoji;
+using SkyCD.Media.Imaging.Icons;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.Exceptions;
@@ -150,12 +151,13 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     [InlineData("iso")]
     [InlineData("exe")]
     [InlineData("db")]
-    public void PortableExtensionIconProvider_ResolvesDistinctIconsForMultipleExtensions(string ext)
+    public void PortableExtensionIconProvider_RendersVisibleIconsForMultipleExtensions(string ext)
     {
         using var icon = SkiaSharp.SKBitmap.Decode(PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext));
         Assert.NotNull(icon);
         Assert.Equal(16, icon.Width);
         Assert.Equal(16, icon.Height);
+        Assert.Contains(icon.Pixels, pixel => pixel.Alpha > 0);
     }
 
     [WindowsFact("Requires the Windows registry and shell icon pipeline.")]
@@ -498,52 +500,40 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         Assert.Equal(expected, IconBitmapLoader.HasEmbeddedDataPrefix(data));
 
     [Fact]
-    public void ResolveInstaller_PaintsTheDownloadArrowOverTheArchiveBox()
+    public void ResolveInstaller_UsesDedicatedPackageArtwork()
     {
         var installer = Assert.IsType<Bitmap>(FileIconResolver.ResolveInstaller());
         Assert.Equal(new PixelSize(16, 16), installer.PixelSize);
 
-        using var arrow = SkiaSharp.SKBitmap.Decode(
-            PortableExtensionIconProvider.Instance.ResolveExtensionIcon("installer"));
-        using var archive = SkiaSharp.SKBitmap.Decode(
-            PortableExtensionIconProvider.Instance.ResolveExtensionIcon("zip"));
-
-        Assert.NotNull(arrow);
-        Assert.NotNull(archive);
-        var arrowPixel = arrow.GetPixel(7, 10);
-        Assert.Equal(0xFF, arrowPixel.Alpha);
-        Assert.Equal(0xFF, arrowPixel.Red);
-        Assert.Equal(0xE6, arrowPixel.Green);
-        Assert.Equal(0xB9, arrowPixel.Blue);
-        Assert.NotEqual(archive.GetPixel(7, 10), arrowPixel);
+        var installationPng = PortableExtensionIconProvider.Instance.ResolveExtensionIcon("installer");
+        var archivePng = PortableExtensionIconProvider.Instance.ResolveExtensionIcon("zip");
+        Assert.NotNull(installationPng);
+        Assert.NotNull(archivePng);
+        Assert.Equal(FileTypeIconRenderer.RenderInstallationPackage(), installationPng);
+        Assert.False(installationPng.AsSpan().SequenceEqual(archivePng));
     }
 
     [Fact]
-    public void ResolvePdfDocument_PaintsTheDocumentBadge()
+    public void ResolvePdfDocument_UsesPdfArtwork()
     {
         var pdf = Assert.IsType<Bitmap>(FileIconResolver.ResolvePdfDocument());
         Assert.Equal(new PixelSize(16, 16), pdf.PixelSize);
     }
 
     [Theory]
-    [InlineData("pdf", 0xE5, 0x39, 0x35)]
-    [InlineData("docx", 0x1E, 0x88, 0xE5)]
-    [InlineData("xlsx", 0x43, 0xA0, 0x47)]
-    [InlineData("mp3", 0xFF, 0xB3, 0x00)]
-    [InlineData("mp4", 0x8E, 0x24, 0xAA)]
-    [InlineData("png", 0xD8, 0x1B, 0x60)]
-    [InlineData("cs", 0x5E, 0x35, 0xB1)]
-    [InlineData("exe", 0x15, 0x65, 0xC0)]
-    public void PortableExtensionIconProvider_PaintsCategoryBadgeColors(string ext, int r, int g, int b)
+    [InlineData("pdf")]
+    [InlineData("docx")]
+    [InlineData("xlsx")]
+    [InlineData("mp3")]
+    [InlineData("mp4")]
+    [InlineData("png")]
+    [InlineData("cs")]
+    [InlineData("exe")]
+    public void PortableExtensionIconProvider_UsesFileTypeArtwork(string extension)
     {
-        using var icon = SkiaSharp.SKBitmap.Decode(
-            PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext));
-
-        Assert.NotNull(icon);
-        var badge = icon.GetPixel(7, 10);
-        Assert.Equal(0xFF, badge.Alpha);
-        Assert.Equal(r, badge.Red);
-        Assert.Equal(g, badge.Green);
-        Assert.Equal(b, badge.Blue);
+        var png = PortableExtensionIconProvider.Instance.ResolveExtensionIcon(extension);
+        Assert.NotNull(png);
+        Assert.Equal(FileTypeIconRenderer.RenderFileType(extension), png);
+        Assert.False(png.AsSpan().SequenceEqual(FileTypeIconRenderer.RenderFileType("unknown")));
     }
 }

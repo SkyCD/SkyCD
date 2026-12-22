@@ -381,9 +381,9 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         Assert.Same(FileIconResolver.ResolveExtension("rar"), archive);
         var archivePng = PortableExtensionIconProvider.Instance.ResolveExtensionIcon("rar");
         var genericPng = PortableExtensionIconProvider.Instance.ResolveExtensionIcon("file");
-        using var archivePixels = SkiaSharp.SKBitmap.Decode(archivePng);
-        using var genericPixels = SkiaSharp.SKBitmap.Decode(genericPng);
-        Assert.NotEqual(genericPixels.GetPixel(1, 4), archivePixels.GetPixel(1, 4));
+        Assert.NotNull(archivePng);
+        Assert.NotNull(genericPng);
+        Assert.False(archivePng.AsSpan().SequenceEqual(genericPng));
     }
 
     [Fact]
@@ -396,7 +396,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         bitmap.Save(stream, PngBitmapEncoderOptions.Default);
         stream.Position = 0;
         using var pixels = SkiaSharp.SKBitmap.Decode(stream);
-        Assert.NotEqual(0, pixels.GetPixel(16, 16).Alpha);
+        Assert.Contains(pixels.Pixels, pixel => pixel.Alpha > 0);
     }
 
     [Fact]

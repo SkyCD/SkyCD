@@ -36,7 +36,7 @@
         "type": "Direct",
         "requested": "[0.3.0, )",
         "resolved": "0.3.0",
-        "contentHash": "Djf8afuYMQuubF+ewTXJQ6ja19gVVge9CuBjxQpXh/it6Cbmq05Wi82EC2Lpz16RX8UdmW8seAx/UiI4zgvYdA==",
+        "contentHash": "NPSu/UJIzSuQUIh0H+d1rZ37KOob1vOh716u9NzcJt3NZzLIHTcB+Ejq1+bDUJrnjgbGZDKKwqxc44SU7bANUA==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
