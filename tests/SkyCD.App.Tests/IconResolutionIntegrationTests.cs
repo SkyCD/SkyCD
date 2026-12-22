@@ -15,7 +15,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Icons;
 using SkyCD.Lookup.Twemoji;
-using SkyCD.Media.Imaging.Icons;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.Exceptions;
@@ -134,30 +133,6 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             Type = CatalogDocumentType.NetworkFolder
         };
         Assert.Equal("network-folder", netFolder.IconGlyph);
-    }
-
-    [Theory]
-    [InlineData("pdf")]
-    [InlineData("txt")]
-    [InlineData("docx")]
-    [InlineData("xlsx")]
-    [InlineData("pptx")]
-    [InlineData("cs")]
-    [InlineData("js")]
-    [InlineData("mp3")]
-    [InlineData("mp4")]
-    [InlineData("png")]
-    [InlineData("zip")]
-    [InlineData("iso")]
-    [InlineData("exe")]
-    [InlineData("db")]
-    public void PortableExtensionIconProvider_RendersVisibleIconsForMultipleExtensions(string ext)
-    {
-        using var icon = SkiaSharp.SKBitmap.Decode(PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext));
-        Assert.NotNull(icon);
-        Assert.Equal(16, icon.Width);
-        Assert.Equal(16, icon.Height);
-        Assert.Contains(icon.Pixels, pixel => pixel.Alpha > 0);
     }
 
     [WindowsFact("Requires the Windows registry and shell icon pipeline.")]
@@ -480,15 +455,6 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null, "")]
-    [InlineData("", "")]
-    [InlineData(".PDF", "pdf")]
-    [InlineData("  ExE  ", "exe")]
-    [InlineData(".tar.gz", "tar.gz")]
-    public void NormalizeExtension_TrimsDotsWhitespaceAndLowercases(string? extension, string expected) =>
-        Assert.Equal(expected, FileIconResolver.NormalizeExtension(extension));
-
-    [Theory]
     [InlineData("data:image/png;base64,iVBORw0KGgo=", true)]
     [InlineData("DATA:IMAGE/SVG+XML,<svg/>", true)]
     [InlineData("base64:iVBORw0KGgo=", true)]
@@ -504,13 +470,11 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     {
         var installer = Assert.IsType<Bitmap>(FileIconResolver.ResolveInstaller());
         Assert.Equal(new PixelSize(16, 16), installer.PixelSize);
-
-        var installationPng = PortableExtensionIconProvider.Instance.ResolveExtensionIcon("installer");
-        var archivePng = PortableExtensionIconProvider.Instance.ResolveExtensionIcon("zip");
-        Assert.NotNull(installationPng);
-        Assert.NotNull(archivePng);
-        Assert.Equal(FileTypeIconRenderer.RenderInstallationPackage(), installationPng);
-        Assert.False(installationPng.AsSpan().SequenceEqual(archivePng));
+        using var stream = new MemoryStream();
+        installer.Save(stream, PngBitmapEncoderOptions.Default);
+        stream.Position = 0;
+        using var pixels = SkiaSharp.SKBitmap.Decode(stream);
+        Assert.Contains(pixels.Pixels, pixel => pixel.Alpha > 0);
     }
 
     [Fact]
@@ -518,22 +482,5 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     {
         var pdf = Assert.IsType<Bitmap>(FileIconResolver.ResolvePdfDocument());
         Assert.Equal(new PixelSize(16, 16), pdf.PixelSize);
-    }
-
-    [Theory]
-    [InlineData("pdf")]
-    [InlineData("docx")]
-    [InlineData("xlsx")]
-    [InlineData("mp3")]
-    [InlineData("mp4")]
-    [InlineData("png")]
-    [InlineData("cs")]
-    [InlineData("exe")]
-    public void PortableExtensionIconProvider_UsesFileTypeArtwork(string extension)
-    {
-        var png = PortableExtensionIconProvider.Instance.ResolveExtensionIcon(extension);
-        Assert.NotNull(png);
-        Assert.Equal(FileTypeIconRenderer.RenderFileType(extension), png);
-        Assert.False(png.AsSpan().SequenceEqual(FileTypeIconRenderer.RenderFileType("unknown")));
     }
 }

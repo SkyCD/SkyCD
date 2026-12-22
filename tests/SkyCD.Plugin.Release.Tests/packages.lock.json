@@ -70,8 +70,8 @@
       },
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
-        "resolved": "1.6.0",
-        "contentHash": "+9jnMit2+hVi5RFr01gv3c6PP6lRxs07G4csVWygCD5YB3cpUhHk/6KAVDiiUYT0mgjzgS1jIbMGTl4zxHBYQA==",
+        "resolved": "1.7.0",
+        "contentHash": "LjE/mAXTXPmbCz/pYNHO1zY48fr8fSc3oRpRUSyNU//uz8hfbqDp5IJfg4mxxrqXBx9oA0bgaWkuG8KoWeIUSA==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
         }
@@ -119,7 +119,7 @@
       "skycd.plugin.release": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.IO.FileSystem": "[1.6.0, 1.6.0]"
+          "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]"
         }
       }
     }

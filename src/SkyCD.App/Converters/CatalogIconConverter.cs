@@ -10,6 +10,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Icons;
 using SkyCD.Imaging;
+using FsPath = SkyCD.IO.FileSystem.Path;
 
 namespace SkyCD.App.Converters;
 
@@ -137,10 +138,10 @@ public sealed class CatalogIconConverter : IValueConverter
 
     public static IImage? ResolveExtensionIcon(string? extension, int pixelSize = DefaultIconSize)
     {
-        var ext = FileIconResolver.NormalizeExtension(extension);
+        var ext = FsPath.NormalizeExtension(extension);
         if (string.IsNullOrWhiteSpace(ext))
         {
-            return GetDefaultFileIcon();
+            return FileIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
         }
 
         if (CustomResolver is not null)

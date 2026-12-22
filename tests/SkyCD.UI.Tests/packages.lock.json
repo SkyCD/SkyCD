@@ -1138,8 +1138,8 @@
       },
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
-        "resolved": "1.6.0",
-        "contentHash": "+9jnMit2+hVi5RFr01gv3c6PP6lRxs07G4csVWygCD5YB3cpUhHk/6KAVDiiUYT0mgjzgS1jIbMGTl4zxHBYQA==",
+        "resolved": "1.7.0",
+        "contentHash": "LjE/mAXTXPmbCz/pYNHO1zY48fr8fSc3oRpRUSyNU//uz8hfbqDp5IJfg4mxxrqXBx9oA0bgaWkuG8KoWeIUSA==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
         }
@@ -1147,9 +1147,11 @@
       "SkyCD.IO.IconResolver": {
         "type": "Transitive",
         "resolved": "0.2.0",
-        "contentHash": "q/d5qm6KkaoAQ9l7lTBsMqIUe60N7Q93hseUOlMEULenhdQMBqzxa6T4bkmNL1VidADSGJEM5pkhBKMhH+iOEg==",
+        "contentHash": "PN6HwT4byZIncp8oLK5Tf7bgxtIphneDbXE6l+zDnz190/FKyShndnk9YKwQqZ5msKAq0cEPpO3gx8BuRaRdQw==",
         "dependencies": {
           "GirCore.Gio-2.0": "0.8.1",
+          "IconifyBundle.MaterialIconTheme": "0.3.1",
+          "SkyCD.IO.FileSystem": "1.7.0",
           "Vanara.PInvoke.Shell32": "5.0.8"
         }
       },
@@ -1181,10 +1183,9 @@
       "SkyCD.Media.Imaging": {
         "type": "Transitive",
         "resolved": "0.2.0",
-        "contentHash": "YOgaOCGehCCA77ah/8egQoUUFkX5CTL4kpMJuqWuM3Q5RuD2Mnl5zqNDaAuu7YQJPt70E9h+3r+tvMS+WoNzqQ==",
+        "contentHash": "ETvOVLiIMtmh1w98FV8s+nYAoHwFRH/46Zr/dNpBiivinYnVce4lXCNnzfB0lrlkilllsxXUej9g1nLThTCz4w==",
         "dependencies": {
           "BitMiracle.LibTiff.NET": "2.4.660",
-          "IconifyBundle.MaterialIconTheme": "0.3.1",
           "SkiaSharp": "3.119.4",
           "SkiaSharp.NativeAssets.Linux": "3.119.4",
           "Svg.Skia": "5.1.1"
@@ -1245,7 +1246,7 @@
       "SkyCD.UI.Imaging": {
         "type": "Transitive",
         "resolved": "0.3.0",
-        "contentHash": "NPSu/UJIzSuQUIh0H+d1rZ37KOob1vOh716u9NzcJt3NZzLIHTcB+Ejq1+bDUJrnjgbGZDKKwqxc44SU7bANUA==",
+        "contentHash": "ENrj572NBA2UXbhz8QopPFhidsxJJgRbMfAMOk9BTJvieU66vsST9MGV9KqiVVy00+WaLJbOIU5Khu+0wMQJBQ==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
@@ -1586,7 +1587,7 @@
           "SkyCD.Core": "[1.0.0, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
           "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.IO.FileSystem": "[1.6.0, 1.6.0]",
+          "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
           "SkyCD.Icons": "[1.0.0, )",
           "SkyCD.Lookup.Twemoji": "[0.1.3, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
@@ -1617,7 +1618,7 @@
           "DryIoc.dll": "[5.4.3, )",
           "Microsoft.Security.Utilities.Core": "[1.21.0, 1.21.0]",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
-          "SkyCD.IO.FileSystem": "[1.6.0, 1.6.0]",
+          "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
           "SkyCD.Logging": "[0.1.0-alpha.1, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.122, 3.0.0-alpha.122]",
@@ -1639,6 +1640,8 @@
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.1.6, )",
+          "IconifyBundle.MaterialIconTheme": "[0.3.1, )",
+          "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
           "SkyCD.IO.IconResolver": "[0.2.0, 0.2.0]",
           "SkyCD.Media.Imaging": "[0.2.0, 0.2.0]",
           "SkyCD.UI.Imaging": "[0.3.0, )"
@@ -1671,7 +1674,7 @@
           "NuGet.Versioning": "[8.0.0, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
           "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.IO.FileSystem": "[1.6.0, 1.6.0]",
+          "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Runtime.Environments": "[0.1.0-alpha.1, 0.1.0-alpha.1]",
           "SkyCD.Runtime.PluginMarketplace": "[0.1.0-alpha.2, 0.1.0-alpha.2]",
@@ -1691,7 +1694,7 @@
           "SkyCD.Core": "[1.0.0, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
           "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.IO.FileSystem": "[1.6.0, 1.6.0]",
+          "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
           "SkyCD.IO.OpticalDrives": "[1.0.0, 1.0.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
