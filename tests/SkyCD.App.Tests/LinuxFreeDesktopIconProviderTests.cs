@@ -7,6 +7,8 @@ using BitMiracle.LibTiff.Classic;
 using Avalonia.Platform;
 using SkyCD.App.Converters;
 using SkyCD.Icons;
+using DesktopIconProvider = SkyCD.IO.IconResolver.IFileExtensionIconProvider;
+using NativeIconResolver = SkyCD.IO.IconResolver.FileIconResolver;
 using LinuxDesktopAssociation = SkyCD.IO.IconResolver.LinuxDesktopAssociation;
 using LinuxFreeDesktopIconProvider = SkyCD.IO.IconResolver.LinuxFreeDesktopIconProvider;
 using SkyCD.TestSupport;
@@ -20,6 +22,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
 
     private readonly TestWorkspace workspace = new();
+    private readonly DesktopIconProvider? originalDesktopProvider = NativeIconResolver.DesktopProvider;
 
     private string _testTempDir => workspace.Root;
 
@@ -34,6 +37,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
 
     public LinuxFreeDesktopIconProviderTests()
     {
+        NativeIconResolver.DesktopProvider = LinuxFreeDesktopIconProvider.Instance;
         LinuxFreeDesktopIconProvider.Instance.ApplicationIconNames = _ => [];
         CatalogIconConverter.ClearCache();
     }
@@ -48,6 +52,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         LinuxFreeDesktopIconProvider.Instance.DirectoryExistsPredicate = null;
         LinuxFreeDesktopIconProvider.Instance.ForceEnable = false;
         LinuxFreeDesktopIconProvider.Instance.ApplicationIconNames = LinuxDesktopAssociation.GetIconNames;
+        NativeIconResolver.DesktopProvider = originalDesktopProvider;
 
         CatalogIconConverter.ClearCache();
         CatalogIconConverter.CustomResolver = null;

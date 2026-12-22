@@ -35,7 +35,7 @@
         "type": "Direct",
         "requested": "[0.2.0, 0.2.0]",
         "resolved": "0.2.0",
-        "contentHash": "c3jg9mOfqveWcUmrdr0qPmoE8iDKrarfEJV4TKWeKRweGnykY4BiD1APM7iMzxfeDzGbSH6Bp8vjRZQbogq8qQ==",
+        "contentHash": "HlEWSfy1T4yfFWJwR8KsXVxLO7MkUnjn+12BwUVhTEUPFoZq+SiWSjX60fs8NJN8YvC6Tp6lelpMSpbdH4BUgQ==",
         "dependencies": {
           "GirCore.Gio-2.0": "0.8.1",
           "SkyCD.IO.FileSystem": "1.7.0",
@@ -46,7 +46,7 @@
         "type": "Direct",
         "requested": "[0.2.0, 0.2.0]",
         "resolved": "0.2.0",
-        "contentHash": "BQWJn08EOq8TefPhBXoTp1L1kPJDbiZFel3/Mi9MwvQC3TjOFqrG9rVilH6ovGCykbZs2qYyZx+swluviB1t7A==",
+        "contentHash": "8c2OAu9cGEAOOw5p/nTbA740dXGwXXubcEajcW3MAaDlwSpnwf5dcBRlQ2VmALqtLbW/mzfER3gqHimyO6MxYw==",
         "dependencies": {
           "BitMiracle.LibTiff.NET": "2.4.660",
           "SkiaSharp": "3.119.4",
@@ -58,7 +58,7 @@
         "type": "Direct",
         "requested": "[0.3.0, )",
         "resolved": "0.3.0",
-        "contentHash": "3eiEveZmpb/ixbqQkxWYlTVtI3iJyq06kXUiZXSaVc57iShGLLh21e2BzWUZ7pwxqU+KPn/bnH+S70uYD55pNA==",
+        "contentHash": "CHZ5czLNAQRW2AvzSx1/6LH5RdwZ6mQiodUDRT006wFhxvYLYohczlT0/RrZKfJgpGHKG0a9s7tSPmUcMgerRg==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
