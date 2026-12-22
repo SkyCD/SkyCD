@@ -371,6 +371,11 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         LinuxFreeDesktopIconProvider.Instance.SearchDirectories = [_testTempDir];
 
         var generic = Assert.IsType<Bitmap>(FileIconResolver.ResolveExtension(null, 16));
+        using var genericStream = new MemoryStream();
+        generic.Save(genericStream, PngBitmapEncoderOptions.Default);
+        genericStream.Position = 0;
+        using var pixels = SkiaSharp.SKBitmap.Decode(genericStream);
+        Assert.Contains(pixels.Pixels, pixel => pixel.Alpha > 0);
         foreach (var extension in new[] { "rar", "pdf", "docx", "mp3", "unknown" })
         {
             var image = Assert.IsType<Bitmap>(CatalogIconConverter.Resolve("ext:" + extension));

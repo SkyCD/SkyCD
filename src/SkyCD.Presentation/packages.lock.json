@@ -50,7 +50,7 @@
         "type": "Direct",
         "requested": "[1.7.0, 1.7.0]",
         "resolved": "1.7.0",
-        "contentHash": "LjE/mAXTXPmbCz/pYNHO1zY48fr8fSc3oRpRUSyNU//uz8hfbqDp5IJfg4mxxrqXBx9oA0bgaWkuG8KoWeIUSA==",
+        "contentHash": "mKOqpKJv1wabZi9gXIZWPPZ1JpgtTRujs7OiBcRgAAVptjqX5GOE15irDHGaUZcnS4ctwNkCp8+dUBeqcR8OKw==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
         }
@@ -108,7 +108,7 @@
         "type": "Direct",
         "requested": "[0.3.0, )",
         "resolved": "0.3.0",
-        "contentHash": "ENrj572NBA2UXbhz8QopPFhidsxJJgRbMfAMOk9BTJvieU66vsST9MGV9KqiVVy00+WaLJbOIU5Khu+0wMQJBQ==",
+        "contentHash": "3eiEveZmpb/ixbqQkxWYlTVtI3iJyq06kXUiZXSaVc57iShGLLh21e2BzWUZ7pwxqU+KPn/bnH+S70uYD55pNA==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",

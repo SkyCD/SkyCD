@@ -78,7 +78,7 @@
         "type": "Direct",
         "requested": "[1.7.0, 1.7.0]",
         "resolved": "1.7.0",
-        "contentHash": "LjE/mAXTXPmbCz/pYNHO1zY48fr8fSc3oRpRUSyNU//uz8hfbqDp5IJfg4mxxrqXBx9oA0bgaWkuG8KoWeIUSA==",
+        "contentHash": "mKOqpKJv1wabZi9gXIZWPPZ1JpgtTRujs7OiBcRgAAVptjqX5GOE15irDHGaUZcnS4ctwNkCp8+dUBeqcR8OKw==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
         }

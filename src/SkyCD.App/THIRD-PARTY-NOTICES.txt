@@ -119,7 +119,7 @@ https://github.com/SkyCD/SkyCD.Lookup.Twemoji/blob/main/THIRD-PARTY-NOTICES.md
 
 Material Icon Theme artwork
 Source: https://github.com/material-extensions/vscode-material-icon-theme
-Distributed through IconifyBundle.MaterialIconTheme for the native resolver’s generic fallback file icon and the app’s explicit installer and PDF icons.
+Distributed through IconifyBundle.MaterialIconTheme for the app’s explicit installer and PDF icons.
 https://www.nuget.org/packages/IconifyBundle.MaterialIconTheme/0.3.1
 
 The MIT License (MIT)
