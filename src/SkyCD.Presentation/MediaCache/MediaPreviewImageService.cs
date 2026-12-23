@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media;
+using SkyCD.Imaging;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -61,6 +62,6 @@ public sealed class MediaPreviewImageService : IDisposable
     }
 
     private static long Measure(IImage image) => image is Avalonia.Media.Imaging.Bitmap bitmap
-        ? MediaPreviewDisplayPolicy.EstimateDecodedImageBytes(bitmap.PixelSize.Width, bitmap.PixelSize.Height)
+        ? BitmapMemory.EstimateBgra32Bytes(bitmap.PixelSize)
         : 0;
 }
