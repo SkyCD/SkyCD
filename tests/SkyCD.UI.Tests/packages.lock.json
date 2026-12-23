@@ -1147,7 +1147,7 @@
       "SkyCD.IO.IconResolver": {
         "type": "Transitive",
         "resolved": "0.2.0",
-        "contentHash": "HlEWSfy1T4yfFWJwR8KsXVxLO7MkUnjn+12BwUVhTEUPFoZq+SiWSjX60fs8NJN8YvC6Tp6lelpMSpbdH4BUgQ==",
+        "contentHash": "5Ge82HVqeKHGT8EJqpk4h9C0OyQJMIDmWSGuukc+RNGO3+OWZoZ2DrwI2NR3J8YwEWk7ZXFp2uIEkmeFSXdt6w==",
         "dependencies": {
           "GirCore.Gio-2.0": "0.8.1",
           "SkyCD.IO.FileSystem": "1.7.0",
@@ -1182,7 +1182,7 @@
       "SkyCD.Media.Imaging": {
         "type": "Transitive",
         "resolved": "0.2.0",
-        "contentHash": "8c2OAu9cGEAOOw5p/nTbA740dXGwXXubcEajcW3MAaDlwSpnwf5dcBRlQ2VmALqtLbW/mzfER3gqHimyO6MxYw==",
+        "contentHash": "IcjXpFP7rT9jfR7tyrfZm+CEsKYiZcPH8aOz9/vCu8Fr08kM3fGWEz6Nnqop0NNgfcXLY1gOeHVJZDPaxNIRkw==",
         "dependencies": {
           "BitMiracle.LibTiff.NET": "2.4.660",
           "SkiaSharp": "3.119.4",
@@ -1245,7 +1245,7 @@
       "SkyCD.UI.Imaging": {
         "type": "Transitive",
         "resolved": "0.3.0",
-        "contentHash": "CHZ5czLNAQRW2AvzSx1/6LH5RdwZ6mQiodUDRT006wFhxvYLYohczlT0/RrZKfJgpGHKG0a9s7tSPmUcMgerRg==",
+        "contentHash": "15mekecfIRpMo2ro335wpJU0FX/AR3jom8Q5tqaXD93bSDm20QJqvEBEJTq8C9s3swB2lQgFJWbavBvpYTnxSA==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",

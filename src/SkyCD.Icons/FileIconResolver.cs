@@ -79,7 +79,7 @@ public static class FileIconResolver
     }
 
     private static Bitmap? RenderSvg(Stream stream, int pixelSize) =>
-        SvgRasterizer.RenderPng(stream, pixelSize, pixelSize) is { } png
+        SvgRasterizer.Render(stream, pixelSize, pixelSize, ImageFormat.Png) is { } png
             ? BitmapLoader.TryLoadBytes(png)
             : null;
 }
