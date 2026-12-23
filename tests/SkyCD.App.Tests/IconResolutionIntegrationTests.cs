@@ -14,6 +14,7 @@ using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Icons;
+using SkyCD.Imaging;
 using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI;
@@ -154,7 +155,9 @@ public sealed class IconResolutionIntegrationTests : IDisposable
                 openCommand.SetValue(string.Empty, $"\"{application}\" \"%1\"");
             }
 
-            using var expected = FileIconResolver.ResolveWindowsPath(application, 32);
+            var nativeIcon = SkyCD.IO.IconResolver.FileIconResolver.ResolveWindowsPath(application, 32);
+            Assert.NotNull(nativeIcon);
+            using var expected = BitmapLoader.TryLoadBytes(nativeIcon.Data);
             var actual = Assert.IsType<Bitmap>(FileIconResolver.ResolveExtension(extension, 32));
             Assert.NotNull(expected);
             using var expectedPng = new MemoryStream();
@@ -265,7 +268,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     public void EmbeddedIcon_LoadsThroughSharedLoaderAndConverter(string prefix)
     {
         var input = prefix + Base64Png;
-        using var sharedBitmap = IconBitmapLoader.TryLoadEmbedded(input);
+        using var sharedBitmap = BitmapLoader.TryLoadEmbedded(input);
         using var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(input);
 
         Assert.NotNull(sharedBitmap);
@@ -281,10 +284,10 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
         try
         {
-            Assert.Null(IconBitmapLoader.TryLoadFile(path));
+            Assert.Null(BitmapLoader.TryLoadFile(path));
             File.WriteAllBytes(path, System.Convert.FromBase64String(Base64Png));
 
-            using (var sharedBitmap = IconBitmapLoader.TryLoadFile(path))
+            using (var sharedBitmap = BitmapLoader.TryLoadFile(path))
             using (var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(path))
             {
                 Assert.NotNull(sharedBitmap);
@@ -295,7 +298,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
             CatalogIconConverter.ClearCache();
             File.WriteAllText(path, "corrupt image");
-            Assert.Null(IconBitmapLoader.TryLoadFile(path));
+            Assert.Null(BitmapLoader.TryLoadFile(path));
             using var extensionIcon = new WriteableBitmap(new PixelSize(16, 16), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
             var resolver = new MockTestIconResolver();
             resolver.Register("ext:png", extensionIcon);
@@ -308,18 +311,23 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         }
     }
 
-    [WindowsFact("Requires the Windows executable icon loader.")]
-    [SupportedOSPlatform("windows")]
-    public void WindowsExecutableIcon_LoadsThroughSharedLoaderAndConverter()
+    [Theory]
+    [InlineData("exe")]
+    [InlineData("dll")]
+    public void ExecutableFilePath_UsesNormalExtensionResolution(string extension)
     {
-
-        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-        using var sharedBitmap = IconBitmapLoader.TryLoadFile(path, 32);
-        using var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(path, 32);
-
-        Assert.NotNull(sharedBitmap);
-        Assert.NotNull(converterBitmap);
-        Assert.Equal(sharedBitmap.PixelSize, converterBitmap.PixelSize);
+        var path = Path.Combine(Path.GetTempPath(), $"skycd-icon-{Guid.NewGuid():N}.{extension}");
+        try
+        {
+            File.WriteAllText(path, "not an image");
+            var extensionIcon = FileIconResolver.ResolveExtension(extension, 32);
+            Assert.NotNull(extensionIcon);
+            Assert.Same(extensionIcon, CatalogIconConverter.Resolve(path, 32));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Theory]
@@ -327,7 +335,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     [InlineData("base64:bm90IGFuIGltYWdl")]
     public void InvalidEmbeddedIcon_UsesConverterFallback(string input)
     {
-        Assert.Null(IconBitmapLoader.TryLoadEmbedded(input));
+        Assert.Null(BitmapLoader.TryLoadEmbedded(input));
         var fallback = CatalogIconConverter.Resolve(null);
         Assert.NotNull(fallback);
         Assert.Same(fallback, CatalogIconConverter.Resolve(input));
@@ -463,7 +471,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     [InlineData("/Assets/open.png", false)]
     [InlineData("", false)]
     public void HasEmbeddedDataPrefix_DetectsInlineImageData(string data, bool expected) =>
-        Assert.Equal(expected, IconBitmapLoader.HasEmbeddedDataPrefix(data));
+        Assert.Equal(expected, BitmapLoader.HasEmbeddedDataPrefix(data));
 
     [Theory]
     [InlineData(CatalogDocument.InstallerIconGlyph, "msi")]

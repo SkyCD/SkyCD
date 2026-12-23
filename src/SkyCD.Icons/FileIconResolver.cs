@@ -27,9 +27,6 @@ public static class FileIconResolver
         Interlocked.Exchange(ref bitmaps, new());
     }
 
-    public static Bitmap? ResolveWindowsPath(string path, int pixelSize = 16) =>
-        Resolver.ResolveWindowsPath(path, pixelSize) is { } icon ? BitmapLoader.TryLoadBytes(icon.Data) : null;
-
     private static IImage? LoadExtension(string extension, int pixelSize)
     {
         try

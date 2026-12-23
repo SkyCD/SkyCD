@@ -111,7 +111,7 @@ public sealed class CatalogIconConverter : IValueConverter
 
         if (File.Exists(key))
         {
-            return IconBitmapLoader.TryLoadFile(key, pixelSize);
+            return BitmapLoader.TryLoadFile(key);
         }
 
         return BitmapLoader.TryLoadEmbedded(key);
