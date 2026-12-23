@@ -1182,7 +1182,7 @@
       "SkyCD.Media.Imaging": {
         "type": "Transitive",
         "resolved": "0.2.0",
-        "contentHash": "IcjXpFP7rT9jfR7tyrfZm+CEsKYiZcPH8aOz9/vCu8Fr08kM3fGWEz6Nnqop0NNgfcXLY1gOeHVJZDPaxNIRkw==",
+        "contentHash": "TUZv7TKvhpIlVg/9oJAKvrzmRv9GKiSL7teUYN9a2W25Av3o5ehn+axSdFqUJWpb2RROF6txGYmil2wvjp2FbQ==",
         "dependencies": {
           "BitMiracle.LibTiff.NET": "2.4.660",
           "SkiaSharp": "3.119.4",
@@ -1245,7 +1245,7 @@
       "SkyCD.UI.Imaging": {
         "type": "Transitive",
         "resolved": "0.3.0",
-        "contentHash": "15mekecfIRpMo2ro335wpJU0FX/AR3jom8Q5tqaXD93bSDm20QJqvEBEJTq8C9s3swB2lQgFJWbavBvpYTnxSA==",
+        "contentHash": "tYtx8ktcdyByGB6enA77W7Wxnxpr/UCsHLGsywsn6cIeO5r0N2xmjWhvwpZ63tTixSuSHnVGDyScfXUTCLE/rQ==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
