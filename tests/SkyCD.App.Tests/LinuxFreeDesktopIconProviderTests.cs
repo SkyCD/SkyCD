@@ -413,17 +413,21 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         Assert.Equal(expected.ToArray(), actual.ToArray());
     }
 
-    [Fact]
-    public void InstallerIconContainsArtworkAtLargeIconSize()
+    [Theory]
+    [InlineData(SkyCD.Documents.CatalogDocument.InstallerIconGlyph, "msi")]
+    [InlineData(SkyCD.Documents.CatalogDocument.PdfDocumentIconGlyph, "pdf")]
+    public void CatalogIconConverter_UsesDesktopArtworkForFileTypeGlyph(string glyph, string extension)
     {
-        var bitmap = Assert.IsType<Bitmap>(CatalogIconConverter.Resolve(
-            SkyCD.Documents.CatalogDocument.InstallerIconGlyph, 32));
-        Assert.Equal(new PixelSize(32, 32), bitmap.PixelSize);
-        using var stream = new MemoryStream();
-        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
-        stream.Position = 0;
-        using var pixels = SkiaSharp.SKBitmap.Decode(stream);
-        Assert.Contains(pixels.Pixels, pixel => pixel.Alpha > 0);
+        var path = Path.Combine(_testTempDir, "application.png");
+        File.WriteAllBytes(path, SamplePngBytes);
+        var provider = LinuxFreeDesktopIconProvider.Instance;
+        provider.ForceEnable = true;
+        provider.SearchDirectories = [_testTempDir];
+        provider.ApplicationIconNames = ext => ext == extension ? [path] : [];
+
+        var image = Assert.IsType<Bitmap>(CatalogIconConverter.Resolve(glyph, 32));
+        Assert.Same(FileIconResolver.ResolveExtension(extension, 32), image);
+        Assert.Equal(new PixelSize(1, 1), image.PixelSize);
     }
 
     [Fact]

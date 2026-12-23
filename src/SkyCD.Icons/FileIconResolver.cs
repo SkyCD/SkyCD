@@ -4,7 +4,6 @@ using System.IO;
 using System.Threading;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using IconifyBundle;
 using SkyCD.IO.IconResolver;
 using SkyCD.Imaging;
 using SkyCD.Media.Imaging.Conversion;
@@ -30,11 +29,6 @@ public static class FileIconResolver
 
     public static Bitmap? ResolveWindowsPath(string path, int pixelSize = 16) =>
         Resolver.ResolveWindowsPath(path, pixelSize) is { } icon ? BitmapLoader.TryLoadBytes(icon.Data) : null;
-
-    public static Bitmap? ResolveInstaller(int pixelSize = 16) =>
-        RenderArtwork(MaterialIconTheme.Installation, pixelSize);
-
-    public static Bitmap? ResolvePdfDocument() => RenderArtwork(MaterialIconTheme.Pdf, 16);
 
     private static IImage? LoadExtension(string extension, int pixelSize)
     {
@@ -69,12 +63,6 @@ public static class FileIconResolver
     private static Bitmap? LoadGenericFileIcon(int pixelSize)
     {
         using var stream = new MemoryStream(Resolver.GenericFileIcon.Data.ToArray(), writable: false);
-        return RenderSvg(stream, pixelSize);
-    }
-
-    private static Bitmap? RenderArtwork(Icon artwork, int pixelSize)
-    {
-        using var stream = artwork.OpenStream();
         return RenderSvg(stream, pixelSize);
     }
 

@@ -465,22 +465,13 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     public void HasEmbeddedDataPrefix_DetectsInlineImageData(string data, bool expected) =>
         Assert.Equal(expected, IconBitmapLoader.HasEmbeddedDataPrefix(data));
 
-    [Fact]
-    public void ResolveInstaller_UsesDedicatedPackageArtwork()
+    [Theory]
+    [InlineData(CatalogDocument.InstallerIconGlyph, "msi")]
+    [InlineData(CatalogDocument.PdfDocumentIconGlyph, "pdf")]
+    public void CatalogIconConverter_ResolvesFileTypeGlyphThroughDesktopProvider(string glyph, string extension)
     {
-        var installer = Assert.IsType<Bitmap>(FileIconResolver.ResolveInstaller());
-        Assert.Equal(new PixelSize(16, 16), installer.PixelSize);
-        using var stream = new MemoryStream();
-        installer.Save(stream, PngBitmapEncoderOptions.Default);
-        stream.Position = 0;
-        using var pixels = SkiaSharp.SKBitmap.Decode(stream);
-        Assert.Contains(pixels.Pixels, pixel => pixel.Alpha > 0);
-    }
-
-    [Fact]
-    public void ResolvePdfDocument_UsesPdfArtwork()
-    {
-        var pdf = Assert.IsType<Bitmap>(FileIconResolver.ResolvePdfDocument());
-        Assert.Equal(new PixelSize(16, 16), pdf.PixelSize);
+        var expected = FileIconResolver.ResolveExtension(extension, 32);
+        Assert.NotNull(expected);
+        Assert.Same(expected, CatalogIconConverter.Resolve(glyph, 32));
     }
 }

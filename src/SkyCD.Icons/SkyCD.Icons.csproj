@@ -8,7 +8,6 @@
         <InternalsVisibleTo Include="SkyCD.App.Tests" />
         <PackageReference Include="SkyCD.UI.Imaging" Version="0.3.0" />
         <PackageReference Include="SkyCD.IO.FileSystem" Version="[$(SkyCdFileSystemVersion)]" />
-        <PackageReference Include="IconifyBundle.MaterialIconTheme" Version="0.3.1" />
         <PackageReference Include="Avalonia" Version="12.1.6" />
         <PackageReference Include="SkyCD.IO.IconResolver" Version="[0.2.0]" />
         <PackageReference Include="SkyCD.Media.Imaging" Version="[0.2.0]" />

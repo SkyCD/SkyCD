@@ -364,14 +364,6 @@
         "resolved": "0.3.1",
         "contentHash": "vrF8hdcHyiojdPtznbv2+QVujk/EE0As9iZjsDNH8szzq+NuI3UcNE5ls/SXkS8o6ztfVDVakTI4+/oeHwlUGg=="
       },
-      "IconifyBundle.MaterialIconTheme": {
-        "type": "Transitive",
-        "resolved": "0.3.1",
-        "contentHash": "ElrVvOMZswlqq2qu1Z1xcSYD8QvB5+zwlXMFoVAgpYLvhu7cFdbraM4kf9FNTAj4qzTIjdMNnV0NmEHm+ggoOQ==",
-        "dependencies": {
-          "IconifyBundle": "0.3.1"
-        }
-      },
       "IconifyBundle.Twemoji": {
         "type": "Transitive",
         "resolved": "0.3.1",
@@ -1639,7 +1631,6 @@
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.1.6, )",
-          "IconifyBundle.MaterialIconTheme": "[0.3.1, )",
           "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
           "SkyCD.IO.IconResolver": "[0.2.0, 0.2.0]",
           "SkyCD.Media.Imaging": "[0.2.0, 0.2.0]",

@@ -74,12 +74,12 @@ public sealed class CatalogIconConverter : IValueConverter
 
         if (key.Equals(CatalogDocument.InstallerIconGlyph, StringComparison.OrdinalIgnoreCase))
         {
-            return FileIconResolver.ResolveInstaller(pixelSize) ?? GetDefaultFileIcon();
+            return ResolveExtensionIcon("msi", pixelSize);
         }
 
         if (key.Equals(CatalogDocument.PdfDocumentIconGlyph, StringComparison.OrdinalIgnoreCase))
         {
-            return FileIconResolver.ResolvePdfDocument() ?? GetDefaultFileIcon();
+            return ResolveExtensionIcon("pdf", pixelSize);
         }
 
         if (LoadEmoji(key) is { } emoji)
