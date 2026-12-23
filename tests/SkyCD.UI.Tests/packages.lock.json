@@ -1579,8 +1579,9 @@
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
-          "SkyCD.Icons": "[1.0.0, )",
+          "SkyCD.IO.IconResolver": "[0.2.0, 0.2.0]",
           "SkyCD.Lookup.Twemoji": "[0.1.3, )",
+          "SkyCD.Media.Imaging": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.Resource.Icons.LlmBackends": "[0.2.3, )",
@@ -1625,16 +1626,6 @@
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
           "SkyCD.SDK": "[3.0.0-alpha.122, 3.0.0-alpha.122]",
           "SkyCD.Text.Formatting": "[1.1.4, 1.1.4]"
-        }
-      },
-      "skycd.icons": {
-        "type": "Project",
-        "dependencies": {
-          "Avalonia": "[12.1.6, )",
-          "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
-          "SkyCD.IO.IconResolver": "[0.2.0, 0.2.0]",
-          "SkyCD.Media.Imaging": "[0.2.0, 0.2.0]",
-          "SkyCD.UI.Imaging": "[0.3.0, )"
         }
       },
       "skycd.plugin.host": {

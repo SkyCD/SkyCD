@@ -16,7 +16,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Converters;
-using SkyCD.Icons;
+using SkyCD.App.Icons;
 using SkyCD.UI.Controls.Lists;
 using Xunit;
 
@@ -71,8 +71,8 @@ public class BrowserViewModesTests
         var small = RenderIcon(BrowserViewMode.SmallIcons);
         var large = RenderIcon(BrowserViewMode.LargeIcons);
 
-        Assert.Same(FileIconResolver.ResolveExtension(extension, 16), small);
-        Assert.Same(FileIconResolver.ResolveExtension(extension, 32), large);
+        Assert.Same(FileTypeIconResolver.ResolveExtension(extension, 16), small);
+        Assert.Same(FileTypeIconResolver.ResolveExtension(extension, 32), large);
         Assert.NotSame(small, large);
         Assert.Same(small, RenderIcon(BrowserViewMode.SmallIcons));
     }

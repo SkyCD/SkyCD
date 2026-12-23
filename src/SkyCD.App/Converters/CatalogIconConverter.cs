@@ -8,7 +8,6 @@ using IconifyBundle;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Icons;
 using SkyCD.Imaging;
 using FsPath = SkyCD.IO.FileSystem.Path;
 
@@ -32,7 +31,7 @@ public sealed class CatalogIconConverter : IValueConverter
     public static void ClearCache()
     {
         IconCaches.Clear();
-        FileIconResolver.ClearCache();
+        FileTypeIconResolver.ClearCache();
         lock (DefaultIconCacheLock)
         {
             defaultFileIcon = null;
@@ -70,16 +69,6 @@ public sealed class CatalogIconConverter : IValueConverter
             {
                 // Fall back gracefully
             }
-        }
-
-        if (key.Equals(CatalogDocument.InstallerIconGlyph, StringComparison.OrdinalIgnoreCase))
-        {
-            return ResolveExtensionIcon("msi", pixelSize);
-        }
-
-        if (key.Equals(CatalogDocument.PdfDocumentIconGlyph, StringComparison.OrdinalIgnoreCase))
-        {
-            return ResolveExtensionIcon("pdf", pixelSize);
         }
 
         if (LoadEmoji(key) is { } emoji)
@@ -141,7 +130,7 @@ public sealed class CatalogIconConverter : IValueConverter
         var ext = FsPath.NormalizeExtension(extension);
         if (string.IsNullOrWhiteSpace(ext))
         {
-            return FileIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
+            return FileTypeIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
         }
 
         if (CustomResolver is not null)
@@ -160,7 +149,7 @@ public sealed class CatalogIconConverter : IValueConverter
             }
         }
 
-        return FileIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
+        return FileTypeIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
     }
 
     private static IImage? GetDefaultFileIcon()

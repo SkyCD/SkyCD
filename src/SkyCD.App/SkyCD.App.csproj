@@ -46,6 +46,8 @@
         <PackageReference Include="Flags.Icons.Avalonia" Version="3.4.3" />
         <PackageReference Include="HarfBuzzSharp" Version="8.3.1.5" />
         <PackageReference Include="IconifyBundle.Twemoji" Version="0.3.1" />
+        <PackageReference Include="SkyCD.IO.IconResolver" Version="[0.2.0]" />
+        <PackageReference Include="SkyCD.Media.Imaging" Version="[0.2.0]" />
         <PackageReference Include="SkyCD.UI.Imaging" Version="0.3.0" />
         <PackageReference Include="SkyCD.Lookup.Twemoji" Version="0.1.3" />
         <PackageReference Include="IconPacks.Avalonia" Version="2.0.0" />
@@ -58,7 +60,6 @@
         <ProjectReference Include="..\SkyCD.Presentation\SkyCD.Presentation.csproj" />
         <ProjectReference Include="..\SkyCD.Documents\SkyCD.Documents.csproj" />
         <ProjectReference Include="../SkyCD.UI/SkyCD.UI.csproj" />
-        <ProjectReference Include="..\SkyCD.Icons\SkyCD.Icons.csproj" />
         <ProjectReference Include="..\SkyCD.Cli\SkyCD.Cli.csproj" />
         <ProjectReference Include="..\SkyCD.Core\SkyCD.Core.csproj" />
         <ProjectReference Include="..\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj" />

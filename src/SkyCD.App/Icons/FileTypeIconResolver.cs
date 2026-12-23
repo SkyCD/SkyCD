@@ -11,9 +11,9 @@ using SkyCD.Media.Imaging.Rendering;
 using FsPath = SkyCD.IO.FileSystem.Path;
 using Resolver = SkyCD.IO.IconResolver.FileIconResolver;
 
-namespace SkyCD.Icons;
+namespace SkyCD.App.Icons;
 
-public static class FileIconResolver
+internal static class FileTypeIconResolver
 {
     private static ConcurrentDictionary<(string Extension, int Size), Lazy<IImage?>> bitmaps = new();
 

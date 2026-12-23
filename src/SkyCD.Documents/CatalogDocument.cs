@@ -17,8 +17,6 @@ namespace SkyCD.Documents;
 public sealed class CatalogDocument
 {
     public const string CaptureFolderIconGlyph = "capture-folder";
-    public const string InstallerIconGlyph = "installer";
-    public const string PdfDocumentIconGlyph = "pdf-document";
 
     public static Icon CaptureFolderArtwork => Twemoji.Camera;
 
@@ -274,7 +272,11 @@ public sealed class CatalogDocument
             }
 
             var iconStr = iconValue.ToString()?.Trim();
-            if (!string.IsNullOrWhiteSpace(iconStr))
+            // Older MAGIX records stored type markers instead of artwork. Use the actual filename association.
+            var legacyFileTypeMarker = Type == CatalogDocumentType.File &&
+                (string.Equals(iconStr, "installer", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(iconStr, "pdf-document", StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(iconStr) && !legacyFileTypeMarker)
             {
                 return iconStr;
             }

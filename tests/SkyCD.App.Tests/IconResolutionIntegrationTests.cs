@@ -13,7 +13,6 @@ using SkyCD.App.Icons;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Icons;
 using SkyCD.Imaging;
 using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
@@ -159,7 +158,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             var nativeIcon = SkyCD.IO.IconResolver.FileIconResolver.ResolveWindowsPath(application, 32);
             Assert.NotNull(nativeIcon);
             using var expected = BitmapLoader.TryLoadBytes(nativeIcon.Data);
-            var actual = Assert.IsType<Bitmap>(FileIconResolver.ResolveExtension(extension, 32));
+            var actual = Assert.IsType<Bitmap>(FileTypeIconResolver.ResolveExtension(extension, 32));
             Assert.NotNull(expected);
             using var expectedPng = new MemoryStream();
             using var actualPng = new MemoryStream();
@@ -321,7 +320,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         try
         {
             File.WriteAllText(path, "not an image");
-            var extensionIcon = FileIconResolver.ResolveExtension(extension, 32);
+            var extensionIcon = FileTypeIconResolver.ResolveExtension(extension, 32);
             Assert.NotNull(extensionIcon);
             Assert.Same(extensionIcon, CatalogIconConverter.Resolve(path, 32));
         }
@@ -475,12 +474,21 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         Assert.Equal(expected, BitmapLoader.HasEmbeddedDataPrefix(data));
 
     [Theory]
-    [InlineData(CatalogDocument.InstallerIconGlyph, "msi")]
-    [InlineData(CatalogDocument.PdfDocumentIconGlyph, "pdf")]
-    public void CatalogIconConverter_ResolvesFileTypeGlyphThroughDesktopProvider(string glyph, string extension)
+    [InlineData("installer", "exe")]
+    [InlineData("installer", "msi")]
+    [InlineData("pdf-document", "pdf")]
+    public void LegacyFileTypeMarker_UsesActualFilenameAssociation(string marker, string extension)
     {
-        var expected = FileIconResolver.ResolveExtension(extension, 32);
+        var document = new CatalogDocument
+        {
+            Id = "legacy-file",
+            Name = "file." + extension,
+            Type = CatalogDocumentType.File,
+            Properties = new SkyCD.Documents.Collections.PropertiesCollection { ["Icon"] = marker }
+        };
+        Assert.Equal("ext:" + extension, document.IconGlyph);
+        var expected = FileTypeIconResolver.ResolveExtension(extension, 32);
         Assert.NotNull(expected);
-        Assert.Same(expected, CatalogIconConverter.Resolve(glyph, 32));
+        Assert.Same(expected, CatalogIconConverter.Resolve(document.IconGlyph, 32));
     }
 }
