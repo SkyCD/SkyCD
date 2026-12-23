@@ -20,7 +20,7 @@ internal static class BuiltInToolbarArtwork
     public static byte[] AdvancedFind => IconArtworkBytes.Get(Twemoji.Telescope);
     public static byte[] Options => IconArtworkBytes.Get(Twemoji.Gear);
 
-    public static byte[] AddItem => IconArtworkBytes.Get(Twemoji.Plus);
+    public static byte[] AddItem => IconArtworkBytes.Get(Twemoji.NewButton);
     public static byte[] ViewSmallIcons => IconArtworkBytes.Get(Twemoji.SmallBlueDiamond);
     public static byte[] ViewLargeIcons => IconArtworkBytes.Get(Twemoji.LargeBlueDiamond);
     public static byte[] ViewList => IconArtworkBytes.Get(Twemoji.Clipboard);

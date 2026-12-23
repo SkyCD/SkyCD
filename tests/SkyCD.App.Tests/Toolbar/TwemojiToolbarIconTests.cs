@@ -26,7 +26,7 @@ public sealed class TwemojiToolbarIconTests
     [InlineData(ToolbarCommandIds.Find, "🔍")]
     [InlineData(ToolbarCommandIds.AdvancedFind, "🔭")]
     [InlineData(ToolbarCommandIds.Options, "⚙️")]
-    [InlineData(ToolbarCommandIds.AddItem, "➕")]
+    [InlineData(ToolbarCommandIds.AddItem, "🆕")]
     [InlineData(ToolbarCommandIds.ViewSmallIcons, "🔹")]
     [InlineData(ToolbarCommandIds.ViewLargeIcons, "🔷")]
     [InlineData(ToolbarCommandIds.ViewList, "📋")]
