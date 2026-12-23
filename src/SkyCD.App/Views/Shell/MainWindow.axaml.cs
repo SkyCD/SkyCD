@@ -82,7 +82,6 @@ public partial class MainWindow : Window
     private Control? dropTargetContainer;
     private DropDestination dropDestination = DropDestination.LibraryRoot;
     private readonly SemaphoreSlim pluginErrorDialogGate = new(1, 1);
-    private readonly Dictionary<string, IImage> toolbarIcons = new(StringComparer.Ordinal);
     private readonly List<AddingProgressDialogViewModel> openAddingDialogs = [];
     private ColumnDefinition TreePaneColumn => MainLayoutGrid.ColumnDefinitions[0];
 

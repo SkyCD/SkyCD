@@ -25,7 +25,7 @@ public sealed class ToolbarCustomizationViewModel
         IReadOnlyList<ToolbarCommandDescriptor> commands,
         IEnumerable<ToolbarItemDocument> layout,
         IReadOnlyList<ToolbarItemDocument>? defaultLayout = null,
-        Func<string?, IImage?>? iconResolver = null, Func<byte[], IImage?>? pluginIconResolver = null)
+        Func<byte[]?, IImage?>? iconResolver = null)
     {
         this.defaultLayout = defaultLayout ?? ToolbarLayout.CreateDefault();
         ArgumentNullException.ThrowIfNull(commands);
@@ -38,8 +38,7 @@ public sealed class ToolbarCustomizationViewModel
                 Id = command.Id,
                 Label = MnemonicText.Strip(command.Label),
                 Category = command.Category,
-                Icon = command.Icon is { Length: > 0 } artwork
-                    ? pluginIconResolver?.Invoke(artwork) : iconResolver?.Invoke(command.IconPath)
+                Icon = iconResolver?.Invoke(command.Icon)
             };
             availableById[command.Id] = item;
             availableButtons.Add(item);

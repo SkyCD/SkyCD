@@ -30,6 +30,15 @@
           "SerialQueue": "2.1.0"
         }
       },
+      "IconifyBundle.Twemoji": {
+        "type": "Direct",
+        "requested": "[0.3.1, )",
+        "resolved": "0.3.1",
+        "contentHash": "Tr3eKcpElFbxmZh895ZNedukR1LDij+rYuJsWBfFC2scRcsNb/z1Zj9Ctn83KN+nZDO0vqtjtX3TQtzl6oIYhQ==",
+        "dependencies": {
+          "IconifyBundle": "0.3.1"
+        }
+      },
       "Microsoft.Extensions.Localization.Abstractions": {
         "type": "Direct",
         "requested": "[11.0.0, )",
@@ -267,14 +276,6 @@
         "type": "Transitive",
         "resolved": "0.3.1",
         "contentHash": "vrF8hdcHyiojdPtznbv2+QVujk/EE0As9iZjsDNH8szzq+NuI3UcNE5ls/SXkS8o6ztfVDVakTI4+/oeHwlUGg=="
-      },
-      "IconifyBundle.Twemoji": {
-        "type": "Transitive",
-        "resolved": "0.3.1",
-        "contentHash": "Tr3eKcpElFbxmZh895ZNedukR1LDij+rYuJsWBfFC2scRcsNb/z1Zj9Ctn83KN+nZDO0vqtjtX3TQtzl6oIYhQ==",
-        "dependencies": {
-          "IconifyBundle": "0.3.1"
-        }
       },
       "IconPacks.Avalonia.Core": {
         "type": "Transitive",

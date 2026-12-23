@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -7,6 +8,7 @@ using Avalonia.Threading;
 using SkyCD.UI.Controls.Toolbars;
 using CommunityToolkit.Mvvm.Input;
 using Avalonia.Media;
+using Avalonia.Styling;
 using SkyCD.App.Icons;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
@@ -14,9 +16,7 @@ using Xunit;
 namespace SkyCD.UI.Tests;
 
 /// <summary>
-/// Issue #1140: commands without a fitting emoji keep their project-owned monochrome glyphs.
-/// Resolving them paints a real drawing through the fallback branch, which also proves the
-/// glyph dictionary entries parse.
+/// Toolbar artwork is shared between the toolbar and customization dialog, including theme-colored SVG.
 /// </summary>
 public sealed class ToolbarIconFallbackTests
 {
@@ -32,9 +32,9 @@ public sealed class ToolbarIconFallbackTests
             Icon = artwork,
             Command = new RelayCommand(() => { })
         };
-        var image = Assert.IsAssignableFrom<IImage>(ToolbarIconResolver.ResolvePluginArtwork(artwork));
+        var image = Assert.IsAssignableFrom<IImage>(IconArtworkResolver.TryResolveImage(artwork));
         var editor = new ToolbarCustomizationViewModel([descriptor], [],
-            iconResolver: ToolbarIconResolver.Resolve, pluginIconResolver: ToolbarIconResolver.ResolvePluginArtwork);
+            iconResolver: IconArtworkResolver.TryResolveImage);
         Assert.Same(image, Assert.Single(editor.AvailableButtons).Icon);
 
         var button = new ClassicToolbarButton { Text = descriptor.Label, ImageSrc = image, Command = descriptor.Command };
@@ -57,18 +57,33 @@ public sealed class ToolbarIconFallbackTests
     }
 
     [AvaloniaTheory]
-    [InlineData(ToolbarIconKeys.AddItem)]
-    [InlineData(ToolbarIconKeys.ViewSmallIcons)]
-    [InlineData(ToolbarIconKeys.ViewLargeIcons)]
-    [InlineData(ToolbarIconKeys.ViewList)]
-    [InlineData(ToolbarIconKeys.StatusBar)]
-    [InlineData(ToolbarIconKeys.Options)]
-    public void UnmappedCommands_FallBackToTheirMonochromeGlyphs(string key)
+    [InlineData(ToolbarCommandIds.AddItem)]
+    [InlineData(ToolbarCommandIds.ViewSmallIcons)]
+    [InlineData(ToolbarCommandIds.ViewLargeIcons)]
+    [InlineData(ToolbarCommandIds.ViewList)]
+    [InlineData(ToolbarCommandIds.StatusBar)]
+    public void MonochromeArtwork_UsesTheActiveThemeForeground(string commandId)
     {
-        var image = ToolbarIconResolver.Resolve(key);
-
-        var drawing = Assert.IsAssignableFrom<DrawingImage>(image);
-        var group = Assert.IsAssignableFrom<DrawingGroup>(drawing.Drawing);
-        Assert.NotEmpty(group.Children);
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
+        var command = viewModel.ToolbarCommands().Single(command => command.Id == commandId);
+        var application = Application.Current!;
+        var originalTheme = application.RequestedThemeVariant;
+        try
+        {
+            application.RequestedThemeVariant = ThemeVariant.Light;
+            var light = Assert.IsType<DrawingImage>(IconArtworkResolver.TryResolveImage(command.Icon));
+            var lightColor = Assert.IsAssignableFrom<ISolidColorBrush>(Assert.IsType<GeometryDrawing>(
+                Assert.IsType<DrawingGroup>(light.Drawing).Children.Last()).Brush).Color;
+            application.RequestedThemeVariant = ThemeVariant.Dark;
+            var dark = Assert.IsType<DrawingImage>(IconArtworkResolver.TryResolveImage(command.Icon));
+            var darkColor = Assert.IsAssignableFrom<ISolidColorBrush>(Assert.IsType<GeometryDrawing>(
+                Assert.IsType<DrawingGroup>(dark.Drawing).Children.Last()).Brush).Color;
+            Assert.NotEqual(lightColor, darkColor);
+            Assert.Same(dark, IconArtworkResolver.TryResolveImage(command.Icon));
+        }
+        finally
+        {
+            application.RequestedThemeVariant = originalTheme;
+        }
     }
 }

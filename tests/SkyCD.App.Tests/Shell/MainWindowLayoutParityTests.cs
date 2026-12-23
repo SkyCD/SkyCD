@@ -62,15 +62,15 @@ public class MainWindowLayoutParityTests
     }
 
     [Fact]
-    public void MainWindow_Toolbar_UsesTheProjectGlyphDictionaryAndCompactStructure()
+    public void MainWindow_Toolbar_UsesEncodedArtworkAndCompactStructure()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
         var toolbarCommands = ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "Toolbar", "MainWindowViewModel.Toolbar.cs");
 
         // Issue #933 replaced the three legacy PNGs with project-owned vector glyphs for every command.
-        Assert.Contains("ToolbarIconKeys.NewCatalog", toolbarCommands, StringComparison.Ordinal);
-        Assert.Contains("ToolbarIconKeys.OpenCatalog", toolbarCommands, StringComparison.Ordinal);
-        Assert.Contains("ToolbarIconKeys.SaveCatalog", toolbarCommands, StringComparison.Ordinal);
+        Assert.Contains("BuiltInToolbarArtwork.NewCatalog", toolbarCommands, StringComparison.Ordinal);
+        Assert.Contains("BuiltInToolbarArtwork.OpenCatalog", toolbarCommands, StringComparison.Ordinal);
+        Assert.Contains("BuiltInToolbarArtwork.SaveCatalog", toolbarCommands, StringComparison.Ordinal);
         Assert.DoesNotContain("/Assets/new.png", toolbarCommands, StringComparison.Ordinal);
 
         Assert.DoesNotContain("/Assets/add-from-media.png", toolbarCommands, StringComparison.Ordinal);

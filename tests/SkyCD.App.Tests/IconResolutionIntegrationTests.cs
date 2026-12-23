@@ -17,6 +17,7 @@ using SkyCD.Icons;
 using SkyCD.Imaging;
 using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.Presentation.Icons;
 using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.Exceptions;
 using SkyCD.TestSupport;
@@ -202,7 +203,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     {
         var folder = Assert.IsType<Avalonia.Media.DrawingImage>(
             IconArtworkResolver.Shared.ResolveEmoji("📂"));
-        Assert.Same(folder, TwemojiToolbarIcons.Load(ToolbarIconKeys.OpenCatalog));
+        Assert.Same(folder, IconArtworkResolver.TryResolveImage(BuiltInToolbarArtwork.OpenCatalog));
 
         var globe = Assert.IsType<Avalonia.Media.DrawingImage>(
             IconArtworkResolver.Shared.ResolveEmoji("🌐"));

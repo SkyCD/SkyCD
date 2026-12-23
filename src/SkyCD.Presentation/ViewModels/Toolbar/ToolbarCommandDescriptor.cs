@@ -4,7 +4,7 @@ namespace SkyCD.Presentation.ViewModels;
 
 /// <summary>
 /// One command the toolbar can host: a stable id, the localized category and label to show in the
-/// customization dialog, an optional icon asset path, and the live command instance the toolbar invokes.
+/// customization dialog, optional encoded icon artwork, and the live command instance the toolbar invokes.
 /// </summary>
 public sealed class ToolbarCommandDescriptor
 {
@@ -15,14 +15,7 @@ public sealed class ToolbarCommandDescriptor
     public required string Label { get; init; }
     public string? Description { get; init; }
 
-    /// <summary>
-    /// Icon reference: a key of the toolbar artwork (<c>ToolbarIcon.Undo</c>, colored Twemoji first and the
-    /// glyph dictionary <c>avares://SkyCD.App/Styles/ToolbarIcons.axaml</c> as fallback). Every toolbar command
-    /// carries one; null only means a text-only button, which no shipped command uses.
-    /// </summary>
-    public string? IconPath { get; init; }
-
-    /// <summary>Plugin-provided encoded toolbar artwork.</summary>
+    /// <summary>Encoded toolbar artwork, or null for a text-only button.</summary>
     public byte[]? Icon { get; init; }
 
     public required ICommand Command { get; init; }
