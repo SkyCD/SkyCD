@@ -16,9 +16,9 @@ using Xunit;
 namespace SkyCD.UI.Tests;
 
 /// <summary>
-/// Toolbar artwork is shared between the toolbar and customization dialog, including theme-colored SVG.
+/// Toolbar artwork is shared between the toolbar and customization dialog, for both built-in and plugin commands.
 /// </summary>
-public sealed class ToolbarIconFallbackTests
+public sealed class ToolbarArtworkTests
 {
     [AvaloniaFact]
     public void PluginArtwork_RendersInToolbarAndCustomization()
@@ -62,7 +62,7 @@ public sealed class ToolbarIconFallbackTests
     [InlineData(ToolbarCommandIds.ViewLargeIcons)]
     [InlineData(ToolbarCommandIds.ViewList)]
     [InlineData(ToolbarCommandIds.StatusBar)]
-    public void MonochromeArtwork_UsesTheActiveThemeForeground(string commandId)
+    public void ColoredArtwork_IsSharedInBothThemes(string commandId)
     {
         using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
         var command = viewModel.ToolbarCommands().Single(command => command.Id == commandId);
@@ -71,15 +71,10 @@ public sealed class ToolbarIconFallbackTests
         try
         {
             application.RequestedThemeVariant = ThemeVariant.Light;
-            var light = Assert.IsType<DrawingImage>(IconArtworkResolver.TryResolveImage(command.Icon));
-            var lightColor = Assert.IsAssignableFrom<ISolidColorBrush>(Assert.IsType<GeometryDrawing>(
-                Assert.IsType<DrawingGroup>(light.Drawing).Children.Last()).Brush).Color;
+            var light = Assert.IsAssignableFrom<IImage>(IconArtworkResolver.TryResolveImage(command.Icon));
             application.RequestedThemeVariant = ThemeVariant.Dark;
-            var dark = Assert.IsType<DrawingImage>(IconArtworkResolver.TryResolveImage(command.Icon));
-            var darkColor = Assert.IsAssignableFrom<ISolidColorBrush>(Assert.IsType<GeometryDrawing>(
-                Assert.IsType<DrawingGroup>(dark.Drawing).Children.Last()).Brush).Color;
-            Assert.NotEqual(lightColor, darkColor);
-            Assert.Same(dark, IconArtworkResolver.TryResolveImage(command.Icon));
+            var dark = Assert.IsAssignableFrom<IImage>(IconArtworkResolver.TryResolveImage(command.Icon));
+            Assert.Same(light, dark);
         }
         finally
         {

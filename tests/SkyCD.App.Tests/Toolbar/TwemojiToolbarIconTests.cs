@@ -26,6 +26,11 @@ public sealed class TwemojiToolbarIconTests
     [InlineData(ToolbarCommandIds.Find, "🔍")]
     [InlineData(ToolbarCommandIds.AdvancedFind, "🔭")]
     [InlineData(ToolbarCommandIds.Options, "⚙️")]
+    [InlineData(ToolbarCommandIds.AddItem, "➕")]
+    [InlineData(ToolbarCommandIds.ViewSmallIcons, "🔹")]
+    [InlineData(ToolbarCommandIds.ViewLargeIcons, "🔷")]
+    [InlineData(ToolbarCommandIds.ViewList, "📋")]
+    [InlineData(ToolbarCommandIds.StatusBar, "ℹ️")]
     public void ColoredToolbarCommand_UsesTheSameTwemojiArtwork(string commandId, string emoji)
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
@@ -35,21 +40,5 @@ public sealed class TwemojiToolbarIconTests
         var svg = XElement.Parse(Encoding.UTF8.GetString(command.Icon!));
         Assert.Contains(svg.Descendants(), element =>
             element.Attribute("fill") is { Value: var fill } && fill.StartsWith('#'));
-    }
-
-    [Theory]
-    [InlineData(ToolbarCommandIds.AddItem)]
-    [InlineData(ToolbarCommandIds.ViewSmallIcons)]
-    [InlineData(ToolbarCommandIds.ViewLargeIcons)]
-    [InlineData(ToolbarCommandIds.ViewList)]
-    [InlineData(ToolbarCommandIds.StatusBar)]
-    public void MonochromeToolbarCommand_UsesTheThemeColor(string commandId)
-    {
-        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var command = vm.ToolbarCommands().Single(command => command.Id == commandId);
-        var svg = XElement.Parse(Encoding.UTF8.GetString(command.Icon!));
-        var path = Assert.Single(svg.Elements());
-        Assert.Equal("currentColor", (string?)path.Attribute("fill"));
-        Assert.Equal("0 0 16 16", (string?)svg.Attribute("viewBox"));
     }
 }
