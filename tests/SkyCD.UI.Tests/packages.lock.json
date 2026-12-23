@@ -1173,8 +1173,8 @@
       },
       "SkyCD.Media.Imaging": {
         "type": "Transitive",
-        "resolved": "0.2.0",
-        "contentHash": "TUZv7TKvhpIlVg/9oJAKvrzmRv9GKiSL7teUYN9a2W25Av3o5ehn+axSdFqUJWpb2RROF6txGYmil2wvjp2FbQ==",
+        "resolved": "0.2.1",
+        "contentHash": "uMw0eEFXgBiYewTBftaGtZHUUrU92qbj69RxZwtmLEJicOcHAyvxdVmYSlgsIe5CNziyxwxhpBr50amoEU6HLQ==",
         "dependencies": {
           "BitMiracle.LibTiff.NET": "2.4.660",
           "SkiaSharp": "3.119.4",
@@ -1236,11 +1236,12 @@
       },
       "SkyCD.UI.Imaging": {
         "type": "Transitive",
-        "resolved": "0.3.0",
-        "contentHash": "tYtx8ktcdyByGB6enA77W7Wxnxpr/UCsHLGsywsn6cIeO5r0N2xmjWhvwpZ63tTixSuSHnVGDyScfXUTCLE/rQ==",
+        "resolved": "0.5.0",
+        "contentHash": "BYdIrYpqcMs3ihJizEfrE6MqaNECHElyWZMmdO8ZIrgVmfxsNn/lj9fzdueA/pZV+1vXSdr0sfGyO/Rjf1oS4g==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
+          "SkyCD.Media.Imaging": "0.2.1",
           "Svg.Controls.Skia.Avalonia": "12.0.0.13"
         }
       },
@@ -1581,13 +1582,12 @@
           "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
           "SkyCD.IO.IconResolver": "[0.2.0, 0.2.0]",
           "SkyCD.Lookup.Twemoji": "[0.1.3, )",
-          "SkyCD.Media.Imaging": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.Resource.Icons.LlmBackends": "[0.2.3, )",
           "SkyCD.UI": "[1.0.0, )",
           "SkyCD.UI.Components": "[0.2.1, 0.2.1]",
-          "SkyCD.UI.Imaging": "[0.3.0, )",
+          "SkyCD.UI.Imaging": "[0.5.0, )",
           "SkyCD.UI.Sounds": "[0.1.0, 0.1.0]"
         }
       },
@@ -1685,7 +1685,7 @@
           "SkyCD.Text.Formatting": "[1.1.4, 1.1.4]",
           "SkyCD.UI": "[1.0.0, )",
           "SkyCD.UI.Components": "[0.2.1, 0.2.1]",
-          "SkyCD.UI.Imaging": "[0.3.0, )",
+          "SkyCD.UI.Imaging": "[0.5.0, )",
           "SkyCD.UI.Localization": "[0.2.1, 0.2.1]",
           "YamlDotNet": "[18.1.0, )"
         }
@@ -1703,7 +1703,7 @@
           "Avalonia.Themes.Simple": "[12.1.6, )",
           "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
           "SkyCD.UI.Components": "[0.2.1, 0.2.1]",
-          "SkyCD.UI.Imaging": "[0.3.0, )",
+          "SkyCD.UI.Imaging": "[0.5.0, )",
           "SkyCD.UI.Localization": "[0.2.1, 0.2.1]"
         }
       }

@@ -1,13 +1,8 @@
 using System;
-using System.Collections.Concurrent;
-using System.IO;
-using System.Threading;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using SkyCD.IO.IconResolver;
 using SkyCD.Imaging;
-using SkyCD.Media.Imaging.Conversion;
-using SkyCD.Media.Imaging.Rendering;
 using FsPath = SkyCD.IO.FileSystem.Path;
 using Resolver = SkyCD.IO.IconResolver.FileIconResolver;
 
@@ -15,16 +10,16 @@ namespace SkyCD.App.Icons;
 
 internal static class FileTypeIconResolver
 {
-    private static ConcurrentDictionary<(string Extension, int Size), Lazy<IImage?>> bitmaps = new();
+    private static readonly ImageCache<(string Extension, int Size)> Images = new();
 
     public static IImage? ResolveExtension(string? extension, int pixelSize = 16) =>
-        Volatile.Read(ref bitmaps).GetOrAdd((FsPath.NormalizeExtension(extension), pixelSize), static key =>
-            new Lazy<IImage?>(() => LoadExtension(key.Extension, key.Size))).Value;
+        Images.GetOrLoad((FsPath.NormalizeExtension(extension), pixelSize), static key =>
+            LoadExtension(key.Extension, key.Size));
 
     public static void ClearCache()
     {
         Resolver.ClearCache();
-        Interlocked.Exchange(ref bitmaps, new());
+        Images.Clear();
     }
 
     private static IImage? LoadExtension(string extension, int pixelSize)
@@ -40,8 +35,7 @@ internal static class FileTypeIconResolver
             var image = icon.Format switch
             {
                 IconFileFormat.Svg => ArtworkRenderer.LoadSvg(icon.Data),
-                IconFileFormat.Tiff => ArtworkRenderer.DecodeArtwork(icon.Data, pixelSize, static data =>
-                    SkyCD.Media.Imaging.Conversion.Convert.TryConvert(data, ImageFormat.Tiff, ImageFormat.Png)),
+                IconFileFormat.Tiff => ArtworkRenderer.DecodeArtwork(icon.Data, pixelSize),
                 _ => BitmapLoader.TryLoadBytes(icon.Data)
             };
             if (image is not null)
@@ -57,14 +51,6 @@ internal static class FileTypeIconResolver
         return LoadGenericFileIcon(pixelSize);
     }
 
-    private static Bitmap? LoadGenericFileIcon(int pixelSize)
-    {
-        using var stream = new MemoryStream(Resolver.GenericFileIcon.Data.ToArray(), writable: false);
-        return RenderSvg(stream, pixelSize);
-    }
-
-    private static Bitmap? RenderSvg(Stream stream, int pixelSize) =>
-        SvgRasterizer.Render(stream, pixelSize, pixelSize, ImageFormat.Png) is { } png
-            ? BitmapLoader.TryLoadBytes(png)
-            : null;
+    private static Bitmap? LoadGenericFileIcon(int pixelSize) =>
+        ArtworkRenderer.RasterizeSvg(Resolver.GenericFileIcon.Data, pixelSize, pixelSize);
 }

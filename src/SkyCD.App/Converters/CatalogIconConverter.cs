@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Avalonia.Data.Converters;
@@ -22,20 +22,18 @@ namespace SkyCD.App.Converters;
 public sealed class CatalogIconConverter : IValueConverter
 {
     private const int DefaultIconSize = 16;
-    private static readonly ConcurrentDictionary<int, ConcurrentDictionary<string, IImage?>> IconCaches = new();
-    private static readonly object DefaultIconCacheLock = new();
-    private static IImage? defaultFileIcon;
+    private static readonly ImageCache<(string Key, int PixelSize)> IconCache = new(
+        EqualityComparer<(string Key, int PixelSize)>.Create(
+            static (left, right) => left.PixelSize == right.PixelSize &&
+                StringComparer.OrdinalIgnoreCase.Equals(left.Key, right.Key),
+            static key => HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(key.Key), key.PixelSize)));
 
     public static IIconResolver? CustomResolver { get; set; }
 
     public static void ClearCache()
     {
-        IconCaches.Clear();
+        IconCache.Clear();
         FileTypeIconResolver.ClearCache();
-        lock (DefaultIconCacheLock)
-        {
-            defaultFileIcon = null;
-        }
     }
 
     public static IImage? Resolve(string? key, int pixelSize = DefaultIconSize)
@@ -46,10 +44,9 @@ public sealed class CatalogIconConverter : IValueConverter
         }
 
         pixelSize = Math.Clamp(pixelSize, 1, 256);
-        var cache = IconCaches.GetOrAdd(pixelSize, static _ => new(StringComparer.OrdinalIgnoreCase));
         key = key.Trim();
         // Resolve extension fallbacks through the shared cache on every lookup.
-        return cache.GetOrAdd(key, normalizedKey => ResolveAppIcon(normalizedKey, pixelSize))
+        return IconCache.GetOrLoad((key, pixelSize), static entry => ResolveAppIcon(entry.Key, entry.PixelSize))
                ?? ResolveFileFallback(key, pixelSize);
     }
 
@@ -154,18 +151,13 @@ public sealed class CatalogIconConverter : IValueConverter
 
     private static IImage? GetDefaultFileIcon()
     {
-        lock (DefaultIconCacheLock)
+        try
         {
-            try
-            {
-                // The default file icon paints the Twemoji optical disk, resolved the same way as
-                // every other icon in the shared pipeline.
-                return defaultFileIcon ??= IconArtworkResolver.Create(Twemoji.OpticalDisk);
-            }
-            catch
-            {
-                return null;
-            }
+            return IconArtworkResolver.Create(Twemoji.OpticalDisk);
+        }
+        catch
+        {
+            return null;
         }
     }
 
