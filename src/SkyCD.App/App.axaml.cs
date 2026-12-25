@@ -305,7 +305,9 @@ public partial class App : Avalonia.Application
         var options = (AppOptionsDocumentRepository)appServiceProvider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
         mimeTypes.SetOverrides(options.GetOrCreateAppOptions().MimeTypeMappings ?? []);
         mimeTypes.Refresh(pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities));
-        appServiceProvider.Resolve<MediaExtensionManager>().SetExtensionMimeTypeResolver(mimeTypes.ResolveExtension);
+        // The manager belongs to the plugin runtime container, which the app-scope container cannot see, so it is
+        // resolved through the facade. That returns the current instance, the one the media pipeline uses.
+        ServiceProvider.Resolve<MediaExtensionManager>().SetExtensionMimeTypeResolver(mimeTypes.ResolveExtension);
     }
 
     internal sealed class UserInterfaceService(Func<MainWindowViewModel> resolveCatalog,

@@ -90,6 +90,19 @@ public static class ServiceProvider
     /// <summary>Resolves an application-lifetime service outside the replaceable plugin container.</summary>
     public static T ResolveHost<T>() where T : notnull => MainContainer.Resolve<T>();
 
+    /// <summary>
+    /// Service types the plugin runtime container provides. The app-scope container is a sibling of the plugin
+    /// container and cannot see these registrations, so hosts must resolve them through this facade.
+    /// </summary>
+    internal static IReadOnlyCollection<Type> PluginRuntimeServiceTypes =>
+        _pluginServiceProvider is null
+            ? []
+            : _pluginServiceProvider.GetServiceRegistrations()
+                .Select(static registration => registration.ServiceType)
+                .Where(static type => type is not null)
+                .Distinct()
+                .ToArray();
+
     public static IContainer RegisterChildContainer(Action<IRegistrator> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
