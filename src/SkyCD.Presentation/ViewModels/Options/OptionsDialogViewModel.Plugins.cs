@@ -12,14 +12,6 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 
-/// <summary>Which section of the Options plug-ins page is visible.</summary>
-public enum PluginSectionFilter
-{
-    All,
-    Installed,
-    Marketplace
-}
-
 /// <summary>
 /// JetBrains-style plug-ins page: a shared search filter, an installed list with a collapsible
 /// marketplace below it, an "Update All" action and a per-plugin detail pane with tabs.
@@ -28,7 +20,13 @@ public partial class OptionsDialogViewModel
 {
     [ObservableProperty] private string pluginSearchText = string.Empty;
 
-    [ObservableProperty] private PluginSectionFilter pluginSectionFilter;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInstalledPluginSection))]
+    private bool includeInstalledPlugins = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowMarketplacePluginSection))]
+    private bool includeMarketplacePlugins = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(InstalledSectionToggleLabel))]
@@ -48,10 +46,10 @@ public partial class OptionsDialogViewModel
     /// hidden until the pass settles instead of framing the spinner with empty sections.
     /// </summary>
     public bool ShowInstalledPluginSection =>
-        PluginSectionFilter != PluginSectionFilter.Marketplace && !IsPluginPathScanning;
+        IncludeInstalledPlugins && !IsPluginPathScanning;
 
     public bool ShowMarketplacePluginSection =>
-        PluginSectionFilter != PluginSectionFilter.Installed && !IsPluginPathScanning;
+        IncludeMarketplacePlugins && !IsPluginPathScanning;
 
     public string InstalledPluginsHeader =>
         FormatSectionHeader("core.window.plugins.installed_section_header", InstalledPluginsCount, IsPluginPathScanning);
@@ -137,15 +135,6 @@ public partial class OptionsDialogViewModel
 
     public bool HasSelectedPluginDetailsExtension => SelectedPlugin?.PrimaryExtension is not null;
 
-    [RelayCommand]
-    private void ShowAllPluginSections() => PluginSectionFilter = PluginSectionFilter.All;
-
-    [RelayCommand]
-    private void ShowInstalledPluginsOnly() => PluginSectionFilter = PluginSectionFilter.Installed;
-
-    [RelayCommand]
-    private void ShowMarketplacePluginsOnly() => PluginSectionFilter = PluginSectionFilter.Marketplace;
-
     /// <summary>Rescans installed plug-ins, then force-refreshes the catalog so the update set is fresh.</summary>
     [RelayCommand(CanExecute = nameof(CanUpdateAllPlugins))]
     private async Task UpdateAllPluginsAsync()
@@ -171,12 +160,6 @@ public partial class OptionsDialogViewModel
         PluginFilterText = value;
         MarketplaceFilterText = value;
         NotifyPluginsPageChanged();
-    }
-
-    partial void OnPluginSectionFilterChanged(PluginSectionFilter value)
-    {
-        OnPropertyChanged(nameof(ShowInstalledPluginSection));
-        OnPropertyChanged(nameof(ShowMarketplacePluginSection));
     }
 
     partial void OnIsMarketplaceSectionExpandedChanged(bool value)

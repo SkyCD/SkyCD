@@ -10,5 +10,7 @@
         <PackageReference Include="SkyCD.UI.Imaging" Version="0.5.0" />
         <PackageReference Include="Avalonia.Themes.Simple" Version="12.1.6" />
         <PackageReference Include="SkyCD.Resource.Icons.Lobe" Version="6.21.0" />
+        <!-- Override the transitive version affected by GHSA-r5w3-c3gf-w53h. -->
+        <PackageReference Include="YamlDotNet" Version="18.1.2" />
     </ItemGroup>
 </Project>

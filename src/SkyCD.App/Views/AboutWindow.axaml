@@ -7,7 +7,7 @@
         xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox;assembly=SkyCD.UI.Components"
         x:Class="SkyCD.App.Views.AboutWindow"
         x:DataType="vm:AboutDialogViewModel"
-        Width="1040"
+        Width="580"
         Height="460"
         CanResize="False"
         CanMinimize="False"
@@ -318,7 +318,7 @@
                                           HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                                           AllowAutoHide="False"
                                           Padding="{DynamicResource SkyInsetSm}">
-                                <TextBox x:Name="LicenseText" Text="{Binding LicenseText}"
+                                <TextBox x:Name="LicenseText" Text="{Binding LicenseDisplayText}"
                                          AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ProjectLicense}}"
                                          IsReadOnly="True"
                                          AcceptsReturn="True"
@@ -332,7 +332,7 @@
             </TabControl>
 
             <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="CloseButton" Width="80" Command="{Binding ConfirmCommand}" IsCancel="True"
+                <Button x:Name="CloseButton" Classes="text-action" Command="{Binding ConfirmCommand}" IsCancel="True"
                         Content="{i18n:Translate {x:Static componentText:UiKeys.Close}}" />
             </StackPanel>
         </Grid>

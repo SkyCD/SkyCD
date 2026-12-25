@@ -220,7 +220,6 @@ public static class AppUiKeys
     public const string Plugins = "core.window.plugins.title";
     public const string FilterPlugins = "core.window.filter.plugins";
     public const string FilterMarketplacePlugins = "core.window.filter.marketplace_plugins";
-    public const string PluginFilterAll = "core.window.plugins.filter_all";
     public const string PluginFilterInstalled = "core.window.plugins.filter_installed";
     public const string PluginFilterMarketplace = "core.window.plugins.filter_marketplace";
     public const string Runtimes = "core.window.options.runtimes.title";
