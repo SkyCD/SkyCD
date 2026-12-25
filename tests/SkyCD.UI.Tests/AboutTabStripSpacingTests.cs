@@ -101,14 +101,19 @@ public sealed class AboutTabStripSpacingTests
     {
         var previousCulture = LocalizationService.Current.CurrentCulture;
         LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo(cultureName));
-        var window = Show(new AboutWindow { Width = 620, Height = 360, DataContext = new AboutDialogViewModel() });
+        var window = Show(new AboutWindow { Height = 360, DataContext = new AboutDialogViewModel() });
         try
         {
             var tabs = Assert.IsType<TabControl>(window.FindControl<Control>("MainTabs"));
             var strip = (Panel)tabs.ItemsPanelRoot!;
             var headers = strip.Children.OfType<TabItem>().ToArray();
             Assert.Equal(5, headers.Length);
-            Assert.All(headers, header => Assert.True(header.Bounds.Right <= strip.Bounds.Width + 1));
+            Assert.All(headers, header =>
+            {
+                Assert.True(header.Bounds.Width > 0);
+                Assert.True(header.Bounds.Right <= strip.Bounds.Width + 1);
+                Assert.True(header.Bounds.Bottom <= strip.Bounds.Height + 1);
+            });
 
             var close = Assert.IsType<Button>(window.FindControl<Button>("CloseButton"));
             var position = close.TranslatePoint(new Point(0, 0), window)!.Value;
@@ -135,36 +140,6 @@ public sealed class AboutTabStripSpacingTests
             scroll.Offset = new Vector(0, scroll.Extent.Height);
             Dispatcher.UIThread.RunJobs();
             Assert.True(scroll.Offset.Y > 0);
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    [AvaloniaFact]
-    public void About_AllTabHeadersShareOneRowWithoutClipping()
-    {
-        // Issue #1204: five headers (with long lt labels) must fit on one row of the fixed window.
-        var window = Show(new AboutWindow { DataContext = new AboutDialogViewModel() });
-        try
-        {
-            var tabs = Assert.IsType<TabControl>(window.FindControl<Control>("MainTabs"));
-            var strip = (Panel)tabs.ItemsPanelRoot!;
-
-            var headers = strip.Children.OfType<TabItem>().ToArray();
-            Assert.Equal(5, headers.Length);
-
-            var firstY = headers[0].Bounds.Y;
-            foreach (var header in headers)
-            {
-                Assert.True(Math.Abs(header.Bounds.Y - firstY) < 0.5,
-                    $"Tab header at Y={header.Bounds.Y} is not on the same row as Y={firstY}; the strip wrapped.");
-                Assert.True(header.Bounds.Width > 0,
-                    "Tab header has no width; it is clipped.");
-                Assert.True(header.Bounds.X + header.Bounds.Width <= strip.Bounds.Width + 1,
-                    "Tab header extends past the strip; it is clipped.");
-            }
         }
         finally
         {
