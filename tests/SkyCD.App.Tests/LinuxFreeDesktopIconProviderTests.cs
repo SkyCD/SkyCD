@@ -2,9 +2,13 @@ using System;
 using System.IO;
 using Avalonia;
 using Avalonia.Media.Imaging;
+using Avalonia.Media;
+using BitMiracle.LibTiff.Classic;
 using Avalonia.Platform;
 using SkyCD.App.Converters;
-using SkyCD.Icons;
+using SkyCD.App.Icons;
+using DesktopIconProvider = SkyCD.IO.IconResolver.IFileExtensionIconProvider;
+using NativeIconResolver = SkyCD.IO.IconResolver.FileIconResolver;
 using LinuxDesktopAssociation = SkyCD.IO.IconResolver.LinuxDesktopAssociation;
 using LinuxFreeDesktopIconProvider = SkyCD.IO.IconResolver.LinuxFreeDesktopIconProvider;
 using SkyCD.TestSupport;
@@ -18,6 +22,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
 
     private readonly TestWorkspace workspace = new();
+    private readonly DesktopIconProvider? originalDesktopProvider = NativeIconResolver.DesktopProvider;
 
     private string _testTempDir => workspace.Root;
 
@@ -32,6 +37,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
 
     public LinuxFreeDesktopIconProviderTests()
     {
+        NativeIconResolver.DesktopProvider = LinuxFreeDesktopIconProvider.Instance;
         LinuxFreeDesktopIconProvider.Instance.ApplicationIconNames = _ => [];
         CatalogIconConverter.ClearCache();
     }
@@ -46,6 +52,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         LinuxFreeDesktopIconProvider.Instance.DirectoryExistsPredicate = null;
         LinuxFreeDesktopIconProvider.Instance.ForceEnable = false;
         LinuxFreeDesktopIconProvider.Instance.ApplicationIconNames = LinuxDesktopAssociation.GetIconNames;
+        NativeIconResolver.DesktopProvider = originalDesktopProvider;
 
         CatalogIconConverter.ClearCache();
         CatalogIconConverter.CustomResolver = null;
@@ -275,6 +282,51 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
     }
 
     [Fact]
+    public void FileIconResolver_RendersAnSvgDesktopIconWithLeadingComment()
+    {
+        var path = Path.Combine(_testTempDir, "application.svg");
+        File.WriteAllText(path, """
+            <!-- theme artwork -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="6" viewBox="0 0 12 6">
+                <path d="M0 0h12v6z" fill="#334455"/>
+            </svg>
+            """);
+        var provider = LinuxFreeDesktopIconProvider.Instance;
+        provider.ForceEnable = true;
+        provider.SearchDirectories = [_testTempDir];
+        provider.ApplicationIconNames = _ => [path];
+
+        var image = Assert.IsType<DrawingImage>(FileTypeIconResolver.ResolveExtension("svgtest", 16));
+        Assert.Equal(new Size(12, 6), image.Size);
+    }
+
+    [Fact]
+    public void FileIconResolver_ConvertsTiffDesktopIconAndPreservesAspectRatio()
+    {
+        var path = Path.Combine(_testTempDir, "application.tiff");
+        using (var tiff = Tiff.Open(path, "w"))
+        {
+            tiff.SetField(TiffTag.IMAGEWIDTH, 2);
+            tiff.SetField(TiffTag.IMAGELENGTH, 1);
+            tiff.SetField(TiffTag.BITSPERSAMPLE, 8);
+            tiff.SetField(TiffTag.SAMPLESPERPIXEL, 3);
+            tiff.SetField(TiffTag.PHOTOMETRIC, Photometric.RGB);
+            tiff.SetField(TiffTag.PLANARCONFIG, PlanarConfig.CONTIG);
+            tiff.SetField(TiffTag.ORIENTATION, Orientation.TOPLEFT);
+            tiff.SetField(TiffTag.ROWSPERSTRIP, 1);
+            Assert.True(tiff.WriteScanline([255, 0, 0, 0, 255, 0], 0));
+        }
+
+        var provider = LinuxFreeDesktopIconProvider.Instance;
+        provider.ForceEnable = true;
+        provider.SearchDirectories = [_testTempDir];
+        provider.ApplicationIconNames = _ => [path];
+
+        var image = Assert.IsType<Bitmap>(FileTypeIconResolver.ResolveExtension("tifftest", 16));
+        Assert.Equal(new PixelSize(16, 8), image.PixelSize);
+    }
+
+    [Fact]
     public void FileIconCache_SharesAssociatedIconsByNormalizedExtensionAndViewSize()
     {
         var iconsDir = Path.Combine(_testTempDir, "icons");
@@ -298,58 +350,84 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
             var icon = Assert.IsType<Bitmap>(converter.Convert(
                 "ext:rar", typeof(Bitmap), size, System.Globalization.CultureInfo.InvariantCulture));
             Assert.Equal(size, icon.PixelSize.Width);
-            Assert.Same(icon, FileIconResolver.ResolveExtension(".RAR", size));
+            Assert.Same(icon, FileTypeIconResolver.ResolveExtension(".RAR", size));
             Assert.Same(icon, CatalogIconConverter.Resolve("ext:RAR", size));
             Assert.Same(icon, CatalogIconConverter.Resolve("missing.RAR", size));
         }
 
-        var small = FileIconResolver.ResolveExtension("rar", 16);
+        var small = FileTypeIconResolver.ResolveExtension("rar", 16);
         Assert.Same(small, CatalogIconConverter.Resolve("ext:rar", 16));
 
         File.Delete(Path.Combine(iconsDir, "Papirus", "16x16", "apps", "archive-manager.png"));
         Assert.Same(small, CatalogIconConverter.Resolve("ext:rar", 16));
 
-        FileIconResolver.ClearCache();
+        FileTypeIconResolver.ClearCache();
 
         var refreshed = Assert.IsType<Bitmap>(CatalogIconConverter.Resolve("ext:rar", 16));
         Assert.Equal(24, refreshed.PixelSize.Width);
         Assert.Same(refreshed, CatalogIconConverter.Resolve("missing.RAR", 16));
-        Assert.Same(refreshed, FileIconResolver.ResolveExtension(".RAR", 16));
+        Assert.Same(refreshed, FileTypeIconResolver.ResolveExtension(".RAR", 16));
     }
 
     [Fact]
-    public void CatalogIconConverter_UsesPortableArchiveIcon_WhenThemeHasNoRarIcon()
+    public void CatalogIconConverter_UsesSameGenericArtworkWhenDesktopHasNoAssociation()
     {
         LinuxFreeDesktopIconProvider.Instance.ForceEnable = true;
         LinuxFreeDesktopIconProvider.Instance.SearchDirectories = [_testTempDir];
 
-        var document = new SkyCD.Documents.CatalogDocument
+        var generic = Assert.IsType<Bitmap>(FileTypeIconResolver.ResolveExtension(null, 16));
+        using var genericStream = new MemoryStream();
+        generic.Save(genericStream, PngBitmapEncoderOptions.Default);
+        genericStream.Position = 0;
+        using var pixels = SkiaSharp.SKBitmap.Decode(genericStream);
+        Assert.Contains(pixels.Pixels, pixel => pixel.Alpha > 0);
+        foreach (var extension in new[] { "rar", "pdf", "docx", "mp3", "unknown" })
         {
-            Id = "archive",
-            Name = "Game.RAR",
-            Type = SkyCD.Documents.Enum.CatalogDocumentType.File
-        };
-
-        var archive = Assert.IsType<Bitmap>(CatalogIconConverter.Resolve(document.IconGlyph));
-        Assert.Same(FileIconResolver.ResolveExtension("rar"), archive);
-        var archivePng = PortableExtensionIconProvider.Instance.ResolveExtensionIcon("rar");
-        var genericPng = PortableExtensionIconProvider.Instance.ResolveExtensionIcon("file");
-        using var archivePixels = SkiaSharp.SKBitmap.Decode(archivePng);
-        using var genericPixels = SkiaSharp.SKBitmap.Decode(genericPng);
-        Assert.NotEqual(genericPixels.GetPixel(1, 4), archivePixels.GetPixel(1, 4));
+            var image = Assert.IsType<Bitmap>(CatalogIconConverter.Resolve("ext:" + extension));
+            Assert.Same(FileTypeIconResolver.ResolveExtension(extension, 16), image);
+            Assert.Equal(generic.PixelSize, image.PixelSize);
+            using var actual = new MemoryStream();
+            using var expected = new MemoryStream();
+            image.Save(actual, PngBitmapEncoderOptions.Default);
+            generic.Save(expected, PngBitmapEncoderOptions.Default);
+            Assert.Equal(expected.ToArray(), actual.ToArray());
+        }
     }
 
     [Fact]
-    public void InstallerIconContainsArtworkAtLargeIconSize()
+    public void CatalogIconConverter_UsesGenericFileIconWhenNativeArtworkCannotBeDecoded()
     {
-        var bitmap = Assert.IsType<Bitmap>(CatalogIconConverter.Resolve(
-            SkyCD.Documents.CatalogDocument.InstallerIconGlyph, 32));
-        Assert.Equal(new PixelSize(32, 32), bitmap.PixelSize);
-        using var stream = new MemoryStream();
-        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
-        stream.Position = 0;
-        using var pixels = SkiaSharp.SKBitmap.Decode(stream);
-        Assert.NotEqual(0, pixels.GetPixel(16, 16).Alpha);
+        var path = Path.Combine(_testTempDir, "invalid.svg");
+        File.WriteAllText(path, "invalid SVG");
+        var provider = LinuxFreeDesktopIconProvider.Instance;
+        provider.ForceEnable = true;
+        provider.SearchDirectories = [_testTempDir];
+        provider.ApplicationIconNames = _ => [path];
+
+        var image = Assert.IsType<Bitmap>(FileTypeIconResolver.ResolveExtension("invalidicon", 16));
+        var generic = Assert.IsType<Bitmap>(FileTypeIconResolver.ResolveExtension(null, 16));
+        using var actual = new MemoryStream();
+        using var expected = new MemoryStream();
+        image.Save(actual, PngBitmapEncoderOptions.Default);
+        generic.Save(expected, PngBitmapEncoderOptions.Default);
+        Assert.Equal(expected.ToArray(), actual.ToArray());
+    }
+
+    [Theory]
+    [InlineData("exe")]
+    [InlineData("pdf")]
+    public void CatalogIconConverter_UsesDesktopArtworkForFileTypeGlyph(string extension)
+    {
+        var path = Path.Combine(_testTempDir, "application.png");
+        File.WriteAllBytes(path, SamplePngBytes);
+        var provider = LinuxFreeDesktopIconProvider.Instance;
+        provider.ForceEnable = true;
+        provider.SearchDirectories = [_testTempDir];
+        provider.ApplicationIconNames = ext => ext == extension ? [path] : [];
+
+        var image = Assert.IsType<Bitmap>(CatalogIconConverter.Resolve("ext:" + extension, 32));
+        Assert.Same(FileTypeIconResolver.ResolveExtension(extension, 32), image);
+        Assert.Equal(new PixelSize(1, 1), image.PixelSize);
     }
 
     [Fact]
@@ -371,7 +449,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         Assert.NotNull(xlsBitmap);
         Assert.Equal(1, xlsBitmap.PixelSize.Width);
 
-        // Extension not in theme falls back to PortableExtensionIconProvider (16x16 generated bitmap)
+        // Extension not in theme falls back to the resolver’s generic file icon.
         var rustBitmap = (Bitmap?)CatalogIconConverter.Resolve("ext:rs");
         Assert.NotNull(rustBitmap);
         Assert.Equal(16, rustBitmap.PixelSize.Width);

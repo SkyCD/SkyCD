@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using Avalonia;
-using Avalonia.Media;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
@@ -116,30 +115,10 @@ public partial class MainWindow
                 CommandParameter = descriptor.CommandParameter,
                 Text = descriptor.Label,
                 Description = descriptor.Description,
-                ImageSrc = descriptor.Icon is { Length: > 0 } artwork
-                    ? ToolbarIconResolver.ResolvePluginArtwork(artwork) : LoadToolbarIcon(descriptor.IconPath),
+                ImageSrc = IconArtworkResolver.TryResolveImage(descriptor.Icon),
                 IsToggle = descriptor.IsToggle,
                 IsChecked = descriptor.IsChecked
             });
         }
-    }
-
-    private IImage? LoadToolbarIcon(string? iconPath)
-    {
-        if (string.IsNullOrEmpty(iconPath))
-        {
-            return null;
-        }
-
-        if (toolbarIcons.TryGetValue(iconPath, out var cached))
-        {
-            return cached;
-        }
-
-        // Keys of the project-owned glyph dictionary render as vector images; asset paths fall back to bitmaps.
-        var icon = ToolbarIconResolver.Resolve(iconPath)
-            ?? throw new InvalidOperationException($"Toolbar command icon '{iconPath}' could not be resolved.");
-        toolbarIcons[iconPath] = icon;
-        return icon;
     }
 }

@@ -30,6 +30,15 @@
           "SerialQueue": "2.1.0"
         }
       },
+      "IconifyBundle.Twemoji": {
+        "type": "Direct",
+        "requested": "[0.3.1, )",
+        "resolved": "0.3.1",
+        "contentHash": "Tr3eKcpElFbxmZh895ZNedukR1LDij+rYuJsWBfFC2scRcsNb/z1Zj9Ctn83KN+nZDO0vqtjtX3TQtzl6oIYhQ==",
+        "dependencies": {
+          "IconifyBundle": "0.3.1"
+        }
+      },
       "Microsoft.Extensions.Localization.Abstractions": {
         "type": "Direct",
         "requested": "[11.0.0, )",
@@ -48,9 +57,9 @@
       },
       "SkyCD.IO.FileSystem": {
         "type": "Direct",
-        "requested": "[1.6.0, 1.6.0]",
-        "resolved": "1.6.0",
-        "contentHash": "+9jnMit2+hVi5RFr01gv3c6PP6lRxs07G4csVWygCD5YB3cpUhHk/6KAVDiiUYT0mgjzgS1jIbMGTl4zxHBYQA==",
+        "requested": "[1.7.0, 1.7.0]",
+        "resolved": "1.7.0",
+        "contentHash": "mKOqpKJv1wabZi9gXIZWPPZ1JpgtTRujs7OiBcRgAAVptjqX5GOE15irDHGaUZcnS4ctwNkCp8+dUBeqcR8OKw==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
         }
@@ -106,12 +115,13 @@
       },
       "SkyCD.UI.Imaging": {
         "type": "Direct",
-        "requested": "[0.2.1, )",
-        "resolved": "0.2.1",
-        "contentHash": "3fd+kCZH5huL8Iz0z14wWjy01gz1j/iluCkT9BObVu/AI2sO9ty2TOBq1SJnPZqMTuNmszufOiNJyfhC5fA3Ng==",
+        "requested": "[0.5.0, )",
+        "resolved": "0.5.0",
+        "contentHash": "SeTc43aq8ayl40SetuI4Yba2b8U18oph7Za7SgpZn9sZGaXcx+AMB/v8hK8s1kVbGplEtXN240nOzFsARfMFVg==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
+          "SkyCD.Media.Imaging": "0.2.1",
           "Svg.Controls.Skia.Avalonia": "12.0.0.13"
         }
       },
@@ -170,6 +180,11 @@
         "dependencies": {
           "Avalonia": "12.1.6"
         }
+      },
+      "BitMiracle.LibTiff.NET": {
+        "type": "Transitive",
+        "resolved": "2.4.660",
+        "contentHash": "Drd0fDFVrR3v19IJtqiDVnjgcVZoGlzFw/CYni1OQ5/xVYvjPNp18E9eu+dH/RmpIUw6Pn/JhE/H+Yc3kHI89A=="
       },
       "Couchbase.Lite.Support.NetDesktop": {
         "type": "Transitive",
@@ -267,14 +282,6 @@
         "type": "Transitive",
         "resolved": "0.3.1",
         "contentHash": "vrF8hdcHyiojdPtznbv2+QVujk/EE0As9iZjsDNH8szzq+NuI3UcNE5ls/SXkS8o6ztfVDVakTI4+/oeHwlUGg=="
-      },
-      "IconifyBundle.Twemoji": {
-        "type": "Transitive",
-        "resolved": "0.3.1",
-        "contentHash": "Tr3eKcpElFbxmZh895ZNedukR1LDij+rYuJsWBfFC2scRcsNb/z1Zj9Ctn83KN+nZDO0vqtjtX3TQtzl6oIYhQ==",
-        "dependencies": {
-          "IconifyBundle": "0.3.1"
-        }
       },
       "IconPacks.Avalonia.Core": {
         "type": "Transitive",
@@ -545,6 +552,17 @@
           "IconifyBundle.Twemoji": "0.3.1"
         }
       },
+      "SkyCD.Media.Imaging": {
+        "type": "Transitive",
+        "resolved": "0.2.1",
+        "contentHash": "uMw0eEFXgBiYewTBftaGtZHUUrU92qbj69RxZwtmLEJicOcHAyvxdVmYSlgsIe5CNziyxwxhpBr50amoEU6HLQ==",
+        "dependencies": {
+          "BitMiracle.LibTiff.NET": "2.4.660",
+          "SkiaSharp": "3.119.4",
+          "SkiaSharp.NativeAssets.Linux": "3.119.4",
+          "Svg.Skia": "5.1.1"
+        }
+      },
       "SkyCD.Resource.Icons.Lobe": {
         "type": "Transitive",
         "resolved": "6.21.0",
@@ -704,7 +722,7 @@
           "DryIoc.dll": "[5.4.3, )",
           "Microsoft.Security.Utilities.Core": "[1.21.0, 1.21.0]",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
-          "SkyCD.IO.FileSystem": "[1.6.0, 1.6.0]",
+          "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
           "SkyCD.Logging": "[0.1.0-alpha.1, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.122, 3.0.0-alpha.122]",
@@ -743,7 +761,7 @@
           "NuGet.Versioning": "[8.0.0, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
           "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.IO.FileSystem": "[1.6.0, 1.6.0]",
+          "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Runtime.Environments": "[0.1.0-alpha.1, 0.1.0-alpha.1]",
           "SkyCD.Runtime.PluginMarketplace": "[0.1.0-alpha.2, 0.1.0-alpha.2]",
@@ -759,7 +777,7 @@
           "Avalonia.Themes.Simple": "[12.1.6, )",
           "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
           "SkyCD.UI.Components": "[0.2.1, 0.2.1]",
-          "SkyCD.UI.Imaging": "[0.2.1, )",
+          "SkyCD.UI.Imaging": "[0.5.0, )",
           "SkyCD.UI.Localization": "[0.2.1, 0.2.1]",
           "YamlDotNet": "[18.1.2, )"
         }

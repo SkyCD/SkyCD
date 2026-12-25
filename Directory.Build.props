@@ -2,7 +2,7 @@
     <PropertyGroup>
         <!-- Keep the assembly file name identical to the project name so it can never silently diverge. -->
         <AssemblyName>$(MSBuildProjectName)</AssemblyName>
-        <SkyCdFileSystemVersion>1.6.0</SkyCdFileSystemVersion>
+        <SkyCdFileSystemVersion>1.7.0</SkyCdFileSystemVersion>
         <SkyCdSdkVersion>3.0.0-alpha.122</SkyCdSdkVersion>
         <SkyCdUiComponentsVersion>0.2.1</SkyCdUiComponentsVersion>
         <SkyCdUiLocalizationVersion>0.2.1</SkyCdUiLocalizationVersion>

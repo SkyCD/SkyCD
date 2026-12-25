@@ -12,7 +12,7 @@ internal static class TwemojiFlagArtwork
     public static IImage Paint(string? flag) =>
         ResolveIcon(flag) is { } icon
             ? IconArtworkResolver.Create(icon)
-            : IconArtworkResolver.GetTwemoji("globe-with-meridians", static () => Twemoji.GlobeWithMeridians);
+            : IconArtworkResolver.Create(Twemoji.GlobeWithMeridians);
 
     /// <summary>The flag artwork a flag emoji names, or null when the set carries no such country.</summary>
     internal static Icon? ResolveIcon(string? flag) =>

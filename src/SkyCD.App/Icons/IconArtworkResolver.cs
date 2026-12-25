@@ -1,12 +1,12 @@
 using System;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using IconifyBundle;
 using SkyCD.Imaging;
 using SkyCD.Imaging.Converters;
 using SkyCD.Lookup.Twemoji;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Presentation.Icons;
 using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.Exceptions;
 
@@ -14,10 +14,10 @@ namespace SkyCD.App.Icons;
 
 internal sealed class IconArtworkResolver : IPluginIconResolver
 {
-    // Plugin artwork can be released when its reference is no longer used.
-    private static readonly ConditionalWeakTable<byte[], Lazy<IImage?>> PluginImages = new();
+    // Encoded artwork can be released when its reference is no longer used.
+    private static readonly WeakImageCache<byte[]> Images = new();
 
-    private static readonly ConditionalWeakTable<Assembly, Lazy<IImage?>> AssemblyImages = new();
+    private static readonly WeakImageCache<Assembly> AssemblyImages = new();
 
     public static IconArtworkResolver Shared { get; } = new();
 
@@ -31,20 +31,20 @@ internal sealed class IconArtworkResolver : IPluginIconResolver
             : throw new PluginIconResolutionException(emoji);
 
     public object ResolveImage(byte[] encodedImage) =>
-        PluginImages.GetValue(encodedImage, static bytes => new(() => ArtworkRenderer.DecodeArtwork(bytes))).Value
+        TryResolveImage(encodedImage)
         ?? throw new PluginIconResolutionException("encoded artwork");
 
     public object ResolvePluginIcon<T>()
     {
         var assembly = typeof(T).Assembly;
-        return AssemblyImages.GetValue(assembly, static owner => new(() =>
-            PluginIconResolver.Resolve(owner) is { } encoded ? BitmapBytesConverter.Decode(encoded) : null)).Value
+        return AssemblyImages.GetOrLoad(assembly, static owner =>
+            PluginIconResolver.Resolve(owner) is { } encoded ? BitmapBytesConverter.Decode(encoded) : null)
             ?? throw new PluginIconResolutionException(assembly.GetName().Name ?? typeof(T).Name);
     }
 
     internal static IImage Create(Icon icon) =>
-        ArtworkRenderer.GetOrLoad(icon.Prefix, icon.Name, () => ArtworkRenderer.LoadSvg(icon.Svg));
+        TryResolveImage(IconArtworkBytes.Get(icon)) ?? throw new PluginIconResolutionException(icon.Name);
 
-    internal static IImage GetTwemoji(string name, Func<Icon> load) =>
-        ArtworkRenderer.GetOrLoad("twemoji", name, () => ArtworkRenderer.LoadSvg(load().Svg));
+    internal static IImage? TryResolveImage(byte[]? artwork) =>
+        artwork is { Length: > 0 } ? Images.GetOrLoad(artwork, static bytes => ArtworkRenderer.DecodeArtwork(bytes)) : null;
 }

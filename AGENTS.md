@@ -26,7 +26,7 @@
 
 - `src/SkyCD.App`: Avalonia desktop entry point, views and platform integration.
 - `src/SkyCD.Presentation`: desktop view models and UI-facing workflows.
-- `src/SkyCD.UI` and `src/SkyCD.Icons`: UI resources and icon resolution. Shared formatting comes from `SkyCD.Text.Formatting`.
+- `src/SkyCD.UI`: UI resources and controls. The app owns the desktop icon adapter and uses `SkyCD.IO.IconResolver` and `SkyCD.UI.Imaging` for shared icon resolution and imaging. Shared formatting comes from `SkyCD.Text.Formatting`.
 - `src/SkyCD.Core`: shared host services and Couchbase Lite registration. Persistence contracts and their Couchbase Lite implementation come from the published SkyCD database libraries.
 - `src/SkyCD.Documents`: host document models and catalog repository adapters.
 - `src/SkyCD.Cli`: command-line entry point and commands.

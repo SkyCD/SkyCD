@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media;
+using SkyCD.Imaging;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -9,7 +10,7 @@ namespace SkyCD.Presentation.MediaCache;
 public sealed class MediaPreviewImageService : IDisposable
 {
     private readonly IPreviewImageDecoder decoder;
-    private readonly BoundedAsyncCache<IImage> images;
+    private readonly BoundedAsyncImageCache<string> images;
     private bool isDisposed;
 
     public MediaPreviewImageService(
@@ -18,7 +19,7 @@ public sealed class MediaPreviewImageService : IDisposable
     {
         this.decoder = decoder ?? new AvaloniaPreviewImageDecoder();
         policy ??= new();
-        images = new BoundedAsyncCache<IImage>(policy.ImageCacheEntries, policy.ImageCacheBytes, Measure);
+        images = new BoundedAsyncImageCache<string>(policy.ImageCacheEntries, policy.ImageCacheBytes);
     }
 
     /// <summary>Decoded images currently held.</summary>
@@ -43,6 +44,7 @@ public sealed class MediaPreviewImageService : IDisposable
             return Task.FromResult<IImage?>(null);
         }
 
+        ArgumentException.ThrowIfNullOrWhiteSpace(cacheKey);
         return images.GetAsync(
             cacheKey,
             token => decoder.DecodeAsync(data, snapshot.ImageContentType ?? string.Empty, data.LongLength, token),
@@ -59,8 +61,4 @@ public sealed class MediaPreviewImageService : IDisposable
         isDisposed = true;
         images.Dispose();
     }
-
-    private static long Measure(IImage image) => image is Avalonia.Media.Imaging.Bitmap bitmap
-        ? MediaPreviewDisplayPolicy.EstimateDecodedImageBytes(bitmap.PixelSize.Width, bitmap.PixelSize.Height)
-        : 0;
 }

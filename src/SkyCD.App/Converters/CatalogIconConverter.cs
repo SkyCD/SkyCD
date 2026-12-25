@@ -1,16 +1,15 @@
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using IconifyBundle;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Icons;
+using SkyCD.Imaging;
+using FsPath = SkyCD.IO.FileSystem.Path;
 
 namespace SkyCD.App.Converters;
 
@@ -23,20 +22,18 @@ namespace SkyCD.App.Converters;
 public sealed class CatalogIconConverter : IValueConverter
 {
     private const int DefaultIconSize = 16;
-    private static readonly ConcurrentDictionary<int, ConcurrentDictionary<string, IImage?>> IconCaches = new();
-    private static readonly object DefaultIconCacheLock = new();
-    private static IImage? defaultFileIcon;
+    private static readonly ImageCache<(string Key, int PixelSize)> IconCache = new(
+        EqualityComparer<(string Key, int PixelSize)>.Create(
+            static (left, right) => left.PixelSize == right.PixelSize &&
+                StringComparer.OrdinalIgnoreCase.Equals(left.Key, right.Key),
+            static key => HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(key.Key), key.PixelSize)));
 
     public static IIconResolver? CustomResolver { get; set; }
 
     public static void ClearCache()
     {
-        IconCaches.Clear();
-        FileIconResolver.ClearCache();
-        lock (DefaultIconCacheLock)
-        {
-            defaultFileIcon = null;
-        }
+        IconCache.Clear();
+        FileTypeIconResolver.ClearCache();
     }
 
     public static IImage? Resolve(string? key, int pixelSize = DefaultIconSize)
@@ -47,10 +44,9 @@ public sealed class CatalogIconConverter : IValueConverter
         }
 
         pixelSize = Math.Clamp(pixelSize, 1, 256);
-        var cache = IconCaches.GetOrAdd(pixelSize, static _ => new(StringComparer.OrdinalIgnoreCase));
         key = key.Trim();
         // Resolve extension fallbacks through the shared cache on every lookup.
-        return cache.GetOrAdd(key, normalizedKey => ResolveAppIcon(normalizedKey, pixelSize))
+        return IconCache.GetOrLoad((key, pixelSize), static entry => ResolveAppIcon(entry.Key, entry.PixelSize))
                ?? ResolveFileFallback(key, pixelSize);
     }
 
@@ -72,16 +68,6 @@ public sealed class CatalogIconConverter : IValueConverter
             }
         }
 
-        if (key.Equals(CatalogDocument.InstallerIconGlyph, StringComparison.OrdinalIgnoreCase))
-        {
-            return FileIconResolver.ResolveInstaller(pixelSize) ?? GetDefaultFileIcon();
-        }
-
-        if (key.Equals(CatalogDocument.PdfDocumentIconGlyph, StringComparison.OrdinalIgnoreCase))
-        {
-            return FileIconResolver.ResolvePdfDocument() ?? GetDefaultFileIcon();
-        }
-
         if (LoadEmoji(key) is { } emoji)
         {
             return emoji;
@@ -92,16 +78,16 @@ public sealed class CatalogIconConverter : IValueConverter
             return null;
         }
 
-        if (IconBitmapLoader.HasEmbeddedDataPrefix(key))
+        if (BitmapLoader.HasEmbeddedDataPrefix(key))
         {
-            return IconBitmapLoader.TryLoadEmbedded(key) ?? GetDefaultFileIcon();
+            return BitmapLoader.TryLoadEmbedded(key) ?? GetDefaultFileIcon();
         }
 
         if (key.StartsWith("avares://", StringComparison.OrdinalIgnoreCase))
         {
             try
             {
-                return LoadBitmap(key);
+                return BitmapLoader.LoadResource(new Uri(key));
             }
             catch
             {
@@ -111,10 +97,10 @@ public sealed class CatalogIconConverter : IValueConverter
 
         if (File.Exists(key))
         {
-            return IconBitmapLoader.TryLoadFile(key, pixelSize);
+            return BitmapLoader.TryLoadFile(key);
         }
 
-        return IconBitmapLoader.TryLoadEmbedded(key);
+        return BitmapLoader.TryLoadEmbedded(key);
     }
 
     private static IImage? LoadEmoji(string key)
@@ -138,10 +124,10 @@ public sealed class CatalogIconConverter : IValueConverter
 
     public static IImage? ResolveExtensionIcon(string? extension, int pixelSize = DefaultIconSize)
     {
-        var ext = FileIconResolver.NormalizeExtension(extension);
+        var ext = FsPath.NormalizeExtension(extension);
         if (string.IsNullOrWhiteSpace(ext))
         {
-            return GetDefaultFileIcon();
+            return FileTypeIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
         }
 
         if (CustomResolver is not null)
@@ -160,31 +146,19 @@ public sealed class CatalogIconConverter : IValueConverter
             }
         }
 
-        return FileIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
+        return FileTypeIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
     }
 
     private static IImage? GetDefaultFileIcon()
     {
-        lock (DefaultIconCacheLock)
+        try
         {
-            try
-            {
-                // The default file icon paints the Twemoji optical disk, resolved the same way as
-                // every other icon in the shared pipeline.
-                return defaultFileIcon ??= IconArtworkResolver.Create(Twemoji.OpticalDisk);
-            }
-            catch
-            {
-                return null;
-            }
+            return IconArtworkResolver.Create(Twemoji.OpticalDisk);
         }
-    }
-
-    private static Bitmap LoadBitmap(string uri)
-    {
-        var uriObj = new Uri(uri);
-        using var stream = AssetLoader.Open(uriObj);
-        return new Bitmap(stream);
+        catch
+        {
+            return null;
+        }
     }
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)

@@ -13,9 +13,10 @@ using SkyCD.App.Icons;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Icons;
+using SkyCD.Imaging;
 using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.Presentation.Icons;
 using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.Exceptions;
 using SkyCD.TestSupport;
@@ -135,29 +136,6 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         Assert.Equal("network-folder", netFolder.IconGlyph);
     }
 
-    [Theory]
-    [InlineData("pdf")]
-    [InlineData("txt")]
-    [InlineData("docx")]
-    [InlineData("xlsx")]
-    [InlineData("pptx")]
-    [InlineData("cs")]
-    [InlineData("js")]
-    [InlineData("mp3")]
-    [InlineData("mp4")]
-    [InlineData("png")]
-    [InlineData("zip")]
-    [InlineData("iso")]
-    [InlineData("exe")]
-    [InlineData("db")]
-    public void PortableExtensionIconProvider_ResolvesDistinctIconsForMultipleExtensions(string ext)
-    {
-        using var icon = SkiaSharp.SKBitmap.Decode(PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext));
-        Assert.NotNull(icon);
-        Assert.Equal(16, icon.Width);
-        Assert.Equal(16, icon.Height);
-    }
-
     [WindowsFact("Requires the Windows registry and shell icon pipeline.")]
     [SupportedOSPlatform("windows")]
     public void WindowsExtensionIcon_UsesTheRegisteredDefaultApplication()
@@ -177,8 +155,10 @@ public sealed class IconResolutionIntegrationTests : IDisposable
                 openCommand.SetValue(string.Empty, $"\"{application}\" \"%1\"");
             }
 
-            using var expected = FileIconResolver.ResolveWindowsPath(application, 32);
-            var actual = Assert.IsType<Bitmap>(FileIconResolver.ResolveExtension(extension, 32));
+            var nativeIcon = SkyCD.IO.IconResolver.FileIconResolver.ResolveWindowsPath(application, 32);
+            Assert.NotNull(nativeIcon);
+            using var expected = BitmapLoader.TryLoadBytes(nativeIcon.Data);
+            var actual = Assert.IsType<Bitmap>(FileTypeIconResolver.ResolveExtension(extension, 32));
             Assert.NotNull(expected);
             using var expectedPng = new MemoryStream();
             using var actualPng = new MemoryStream();
@@ -222,7 +202,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     {
         var folder = Assert.IsType<Avalonia.Media.DrawingImage>(
             IconArtworkResolver.Shared.ResolveEmoji("📂"));
-        Assert.Same(folder, TwemojiToolbarIcons.Load(ToolbarIconKeys.OpenCatalog));
+        Assert.Same(folder, IconArtworkResolver.TryResolveImage(BuiltInToolbarArtwork.OpenCatalog));
 
         var globe = Assert.IsType<Avalonia.Media.DrawingImage>(
             IconArtworkResolver.Shared.ResolveEmoji("🌐"));
@@ -288,7 +268,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     public void EmbeddedIcon_LoadsThroughSharedLoaderAndConverter(string prefix)
     {
         var input = prefix + Base64Png;
-        using var sharedBitmap = IconBitmapLoader.TryLoadEmbedded(input);
+        using var sharedBitmap = BitmapLoader.TryLoadEmbedded(input);
         using var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(input);
 
         Assert.NotNull(sharedBitmap);
@@ -304,10 +284,10 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
         try
         {
-            Assert.Null(IconBitmapLoader.TryLoadFile(path));
+            Assert.Null(BitmapLoader.TryLoadFile(path));
             File.WriteAllBytes(path, System.Convert.FromBase64String(Base64Png));
 
-            using (var sharedBitmap = IconBitmapLoader.TryLoadFile(path))
+            using (var sharedBitmap = BitmapLoader.TryLoadFile(path))
             using (var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(path))
             {
                 Assert.NotNull(sharedBitmap);
@@ -318,7 +298,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
             CatalogIconConverter.ClearCache();
             File.WriteAllText(path, "corrupt image");
-            Assert.Null(IconBitmapLoader.TryLoadFile(path));
+            Assert.Null(BitmapLoader.TryLoadFile(path));
             using var extensionIcon = new WriteableBitmap(new PixelSize(16, 16), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
             var resolver = new MockTestIconResolver();
             resolver.Register("ext:png", extensionIcon);
@@ -331,18 +311,23 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         }
     }
 
-    [WindowsFact("Requires the Windows executable icon loader.")]
-    [SupportedOSPlatform("windows")]
-    public void WindowsExecutableIcon_LoadsThroughSharedLoaderAndConverter()
+    [Theory]
+    [InlineData("exe")]
+    [InlineData("dll")]
+    public void ExecutableFilePath_UsesNormalExtensionResolution(string extension)
     {
-
-        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-        using var sharedBitmap = IconBitmapLoader.TryLoadFile(path, 32);
-        using var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(path, 32);
-
-        Assert.NotNull(sharedBitmap);
-        Assert.NotNull(converterBitmap);
-        Assert.Equal(sharedBitmap.PixelSize, converterBitmap.PixelSize);
+        var path = Path.Combine(Path.GetTempPath(), $"skycd-icon-{Guid.NewGuid():N}.{extension}");
+        try
+        {
+            File.WriteAllText(path, "not an image");
+            var extensionIcon = FileTypeIconResolver.ResolveExtension(extension, 32);
+            Assert.NotNull(extensionIcon);
+            Assert.Same(extensionIcon, CatalogIconConverter.Resolve(path, 32));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Theory]
@@ -350,7 +335,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     [InlineData("base64:bm90IGFuIGltYWdl")]
     public void InvalidEmbeddedIcon_UsesConverterFallback(string input)
     {
-        Assert.Null(IconBitmapLoader.TryLoadEmbedded(input));
+        Assert.Null(BitmapLoader.TryLoadEmbedded(input));
         var fallback = CatalogIconConverter.Resolve(null);
         Assert.NotNull(fallback);
         Assert.Same(fallback, CatalogIconConverter.Resolve(input));
@@ -478,15 +463,6 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null, "")]
-    [InlineData("", "")]
-    [InlineData(".PDF", "pdf")]
-    [InlineData("  ExE  ", "exe")]
-    [InlineData(".tar.gz", "tar.gz")]
-    public void NormalizeExtension_TrimsDotsWhitespaceAndLowercases(string? extension, string expected) =>
-        Assert.Equal(expected, FileIconResolver.NormalizeExtension(extension));
-
-    [Theory]
     [InlineData("data:image/png;base64,iVBORw0KGgo=", true)]
     [InlineData("DATA:IMAGE/SVG+XML,<svg/>", true)]
     [InlineData("base64:iVBORw0KGgo=", true)]
@@ -495,55 +471,24 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     [InlineData("/Assets/open.png", false)]
     [InlineData("", false)]
     public void HasEmbeddedDataPrefix_DetectsInlineImageData(string data, bool expected) =>
-        Assert.Equal(expected, IconBitmapLoader.HasEmbeddedDataPrefix(data));
-
-    [Fact]
-    public void ResolveInstaller_PaintsTheDownloadArrowOverTheArchiveBox()
-    {
-        var installer = Assert.IsType<Bitmap>(FileIconResolver.ResolveInstaller());
-        Assert.Equal(new PixelSize(16, 16), installer.PixelSize);
-
-        using var arrow = SkiaSharp.SKBitmap.Decode(
-            PortableExtensionIconProvider.Instance.ResolveExtensionIcon("installer"));
-        using var archive = SkiaSharp.SKBitmap.Decode(
-            PortableExtensionIconProvider.Instance.ResolveExtensionIcon("zip"));
-
-        Assert.NotNull(arrow);
-        Assert.NotNull(archive);
-        var arrowPixel = arrow.GetPixel(7, 10);
-        Assert.Equal(0xFF, arrowPixel.Alpha);
-        Assert.Equal(0xFF, arrowPixel.Red);
-        Assert.Equal(0xE6, arrowPixel.Green);
-        Assert.Equal(0xB9, arrowPixel.Blue);
-        Assert.NotEqual(archive.GetPixel(7, 10), arrowPixel);
-    }
-
-    [Fact]
-    public void ResolvePdfDocument_PaintsTheDocumentBadge()
-    {
-        var pdf = Assert.IsType<Bitmap>(FileIconResolver.ResolvePdfDocument());
-        Assert.Equal(new PixelSize(16, 16), pdf.PixelSize);
-    }
+        Assert.Equal(expected, BitmapLoader.HasEmbeddedDataPrefix(data));
 
     [Theory]
-    [InlineData("pdf", 0xE5, 0x39, 0x35)]
-    [InlineData("docx", 0x1E, 0x88, 0xE5)]
-    [InlineData("xlsx", 0x43, 0xA0, 0x47)]
-    [InlineData("mp3", 0xFF, 0xB3, 0x00)]
-    [InlineData("mp4", 0x8E, 0x24, 0xAA)]
-    [InlineData("png", 0xD8, 0x1B, 0x60)]
-    [InlineData("cs", 0x5E, 0x35, 0xB1)]
-    [InlineData("exe", 0x15, 0x65, 0xC0)]
-    public void PortableExtensionIconProvider_PaintsCategoryBadgeColors(string ext, int r, int g, int b)
+    [InlineData("installer", "exe")]
+    [InlineData("installer", "msi")]
+    [InlineData("pdf-document", "pdf")]
+    public void LegacyFileTypeMarker_UsesActualFilenameAssociation(string marker, string extension)
     {
-        using var icon = SkiaSharp.SKBitmap.Decode(
-            PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext));
-
-        Assert.NotNull(icon);
-        var badge = icon.GetPixel(7, 10);
-        Assert.Equal(0xFF, badge.Alpha);
-        Assert.Equal(r, badge.Red);
-        Assert.Equal(g, badge.Green);
-        Assert.Equal(b, badge.Blue);
+        var document = new CatalogDocument
+        {
+            Id = "legacy-file",
+            Name = "file." + extension,
+            Type = CatalogDocumentType.File,
+            Properties = new SkyCD.Documents.Collections.PropertiesCollection { ["Icon"] = marker }
+        };
+        Assert.Equal("ext:" + extension, document.IconGlyph);
+        var expected = FileTypeIconResolver.ResolveExtension(extension, 32);
+        Assert.NotNull(expected);
+        Assert.Same(expected, CatalogIconConverter.Resolve(document.IconGlyph, 32));
     }
 }

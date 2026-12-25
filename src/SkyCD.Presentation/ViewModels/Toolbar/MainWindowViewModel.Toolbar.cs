@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Icons;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -42,11 +43,11 @@ public partial class MainWindowViewModel
     public string ActiveToolbarId => ActivePluginToolbar?.Id ?? FileToolbarId;
 
     public IReadOnlyList<ToolbarCustomizationTarget> CreateToolbarCustomizationTargets(
-        Func<string?, IImage?>? iconResolver = null, Func<byte[], IImage?>? pluginIconResolver = null)
+        Func<byte[]?, IImage?>? iconResolver = null)
     {
         ToolbarCustomizationTarget Target(string id, string title, IReadOnlyList<ToolbarItemDocument> defaults) =>
             new(id, title, new ToolbarCustomizationViewModel(
-                GetToolbarCommands(id), GetToolbarEntries(id), defaults, iconResolver, pluginIconResolver));
+                GetToolbarCommands(id), GetToolbarEntries(id), defaults, iconResolver));
 
         return
         [
@@ -343,32 +344,32 @@ public partial class MainWindowViewModel
         var tools = ToolbarCategory(AppUiKeys.ToolsMenu);
         return
         [
-            Descriptor(ToolbarCommandIds.NewCatalog, file, TextKeys.New, NewCatalogCommand, icon: ToolbarIconKeys.NewCatalog),
-            Descriptor(ToolbarCommandIds.OpenCatalog, file, TextKeys.Open, OpenCatalogCommand, icon: ToolbarIconKeys.OpenCatalog),
-            Descriptor(ToolbarCommandIds.SaveCatalog, file, TextKeys.Save, SaveCatalogCommand, icon: ToolbarIconKeys.SaveCatalog),
-            Descriptor(ToolbarCommandIds.SaveCatalogAs, file, TextKeys.SaveAs, SaveCatalogAsCommand, icon: ToolbarIconKeys.SaveCatalogAs),
-            Descriptor(ToolbarCommandIds.Undo, edit, TextKeys.Undo, UndoCommand, icon: ToolbarIconKeys.Undo),
-            Descriptor(ToolbarCommandIds.Redo, edit, TextKeys.Redo, RedoCommand, icon: ToolbarIconKeys.Redo),
-            Descriptor(ToolbarCommandIds.AddItem, edit, TextKeys.Add, AddItemCommand, icon: ToolbarIconKeys.AddItem),
-            Descriptor(ToolbarCommandIds.DeleteItem, edit, TextKeys.Delete, DeleteItemCommand, icon: ToolbarIconKeys.DeleteItem),
-            Descriptor(ToolbarCommandIds.Properties, edit, TextKeys.Properties, OpenPropertiesCommand, icon: ToolbarIconKeys.Properties),
-            Descriptor(ToolbarCommandIds.ViewTiles, view, TextKeys.Tiles, SetViewModeCommand, "Tiles", ToolbarIconKeys.ViewTiles,
+            Descriptor(ToolbarCommandIds.NewCatalog, file, TextKeys.New, NewCatalogCommand, icon: BuiltInToolbarArtwork.NewCatalog),
+            Descriptor(ToolbarCommandIds.OpenCatalog, file, TextKeys.Open, OpenCatalogCommand, icon: BuiltInToolbarArtwork.OpenCatalog),
+            Descriptor(ToolbarCommandIds.SaveCatalog, file, TextKeys.Save, SaveCatalogCommand, icon: BuiltInToolbarArtwork.SaveCatalog),
+            Descriptor(ToolbarCommandIds.SaveCatalogAs, file, TextKeys.SaveAs, SaveCatalogAsCommand, icon: BuiltInToolbarArtwork.SaveCatalogAs),
+            Descriptor(ToolbarCommandIds.Undo, edit, TextKeys.Undo, UndoCommand, icon: BuiltInToolbarArtwork.Undo),
+            Descriptor(ToolbarCommandIds.Redo, edit, TextKeys.Redo, RedoCommand, icon: BuiltInToolbarArtwork.Redo),
+            Descriptor(ToolbarCommandIds.AddItem, edit, TextKeys.Add, AddItemCommand, icon: BuiltInToolbarArtwork.AddItem),
+            Descriptor(ToolbarCommandIds.DeleteItem, edit, TextKeys.Delete, DeleteItemCommand, icon: BuiltInToolbarArtwork.DeleteItem),
+            Descriptor(ToolbarCommandIds.Properties, edit, TextKeys.Properties, OpenPropertiesCommand, icon: BuiltInToolbarArtwork.Properties),
+            Descriptor(ToolbarCommandIds.ViewTiles, view, TextKeys.Tiles, SetViewModeCommand, "Tiles", BuiltInToolbarArtwork.ViewTiles,
                 isToggle: true, isChecked: IsTilesViewChecked),
-            Descriptor(ToolbarCommandIds.ViewSmallIcons, view, TextKeys.SmallIcons2, SetViewModeCommand, "SmallIcons", ToolbarIconKeys.ViewSmallIcons,
+            Descriptor(ToolbarCommandIds.ViewSmallIcons, view, TextKeys.SmallIcons2, SetViewModeCommand, "SmallIcons", BuiltInToolbarArtwork.ViewSmallIcons,
                 isToggle: true, isChecked: IsSmallIconsViewChecked),
-            Descriptor(ToolbarCommandIds.ViewLargeIcons, view, TextKeys.LargeIconsMenu, SetViewModeCommand, "LargeIcons", ToolbarIconKeys.ViewLargeIcons,
+            Descriptor(ToolbarCommandIds.ViewLargeIcons, view, TextKeys.LargeIconsMenu, SetViewModeCommand, "LargeIcons", BuiltInToolbarArtwork.ViewLargeIcons,
                 isToggle: true, isChecked: IsLargeIconsViewChecked),
-            Descriptor(ToolbarCommandIds.ViewList, view, TextKeys.List, SetViewModeCommand, "List", ToolbarIconKeys.ViewList,
+            Descriptor(ToolbarCommandIds.ViewList, view, TextKeys.List, SetViewModeCommand, "List", BuiltInToolbarArtwork.ViewList,
                 isToggle: true, isChecked: IsListViewChecked),
-            Descriptor(ToolbarCommandIds.ViewDetails, view, TextKeys.Details, SetViewModeCommand, "Details", ToolbarIconKeys.ViewDetails,
+            Descriptor(ToolbarCommandIds.ViewDetails, view, TextKeys.Details, SetViewModeCommand, "Details", BuiltInToolbarArtwork.ViewDetails,
                 isToggle: true, isChecked: IsDetailsViewChecked),
-            Descriptor(ToolbarCommandIds.StatusBar, view, TextKeys.StatusBar, ToggleStatusBarCommand, icon: ToolbarIconKeys.StatusBar,
+            Descriptor(ToolbarCommandIds.StatusBar, view, TextKeys.StatusBar, ToggleStatusBarCommand, icon: BuiltInToolbarArtwork.StatusBar,
                 isToggle: true, isChecked: IsStatusBarVisible),
-            Descriptor(ToolbarCommandIds.Refresh, tools, TextKeys.Refresh, RefreshCommand, icon: ToolbarIconKeys.Refresh),
-            Descriptor(ToolbarCommandIds.Find, tools, TextKeys.Find, ToggleQuickFilterCommand, icon: ToolbarIconKeys.Find,
+            Descriptor(ToolbarCommandIds.Refresh, tools, TextKeys.Refresh, RefreshCommand, icon: BuiltInToolbarArtwork.Refresh),
+            Descriptor(ToolbarCommandIds.Find, tools, TextKeys.Find, ToggleQuickFilterCommand, icon: BuiltInToolbarArtwork.Find,
                 isToggle: true, isChecked: IsQuickFilterOpen),
-            Descriptor(ToolbarCommandIds.AdvancedFind, tools, TextKeys.AdvancedFind, AdvancedFindCatalogCommand, icon: ToolbarIconKeys.AdvancedFind),
-            Descriptor(ToolbarCommandIds.Options, tools, AppUiKeys.Options, OpenOptionsCommand, icon: ToolbarIconKeys.Options),
+            Descriptor(ToolbarCommandIds.AdvancedFind, tools, TextKeys.AdvancedFind, AdvancedFindCatalogCommand, icon: BuiltInToolbarArtwork.AdvancedFind),
+            Descriptor(ToolbarCommandIds.Options, tools, AppUiKeys.Options, OpenOptionsCommand, icon: BuiltInToolbarArtwork.Options),
         ];
     }
 
@@ -378,7 +379,7 @@ public partial class MainWindowViewModel
         string labelKey,
         System.Windows.Input.ICommand command,
         object? parameter = null,
-        string? icon = null,
+        byte[]? icon = null,
         bool isToggle = false,
         bool isChecked = false)
     {
@@ -387,7 +388,7 @@ public partial class MainWindowViewModel
             Id = id,
             Category = category,
             Label = LocalizationService.Current.Get(labelKey),
-            IconPath = icon,
+            Icon = icon,
             Command = command,
             CommandParameter = parameter,
             IsToggle = isToggle,

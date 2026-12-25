@@ -9,9 +9,4 @@ namespace SkyCD.Presentation.MediaCache;
 public sealed record MediaPreviewDisplayPolicy(
     long MaxDecodedArtifactBytes = 8 * 1024 * 1024,
     int ImageCacheEntries = 64,
-    long ImageCacheBytes = 48 * 1024 * 1024)
-{
-    /// <summary>Approximate decoded size of one image, used to enforce <see cref="ImageCacheBytes"/>.</summary>
-    public static long EstimateDecodedImageBytes(int pixelWidth, int pixelHeight) =>
-        (long)pixelWidth * pixelHeight * 4;
-}
+    long ImageCacheBytes = 48 * 1024 * 1024);
