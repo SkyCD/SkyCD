@@ -444,6 +444,56 @@ public sealed class PluginMarketplaceOptionsTests
         Assert.False(vm.ShowMarketplacePluginSummaryEmptyState);
     }
 
+    [AvaloniaFact]
+    public async Task UninstallKeepsPluginListAtItsPreviousScrollOffset()
+    {
+        const string pluginId = "acme.installed";
+        var packages = Enumerable.Range(0, 40).Select(i => Package($"acme.plugin{i:D2}", "1.0.0"));
+        var service = new FakeMarketplaceService
+        {
+            Snapshot = SnapshotAt([Package(pluginId, "1.0.0"), .. packages])
+        };
+        service.States[pluginId] = ActiveState(pluginId, "1.0.0");
+        using var vm = CreateViewModel(service);
+        vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == "plugins");
+        vm.SetPlugins([new OptionsPluginItem("Installed", "Capability", "1.0", id: pluginId, canBeUninstalled: true)]);
+        vm.SetPluginUninstaller(new SuccessfulUninstaller());
+        vm.IsInstalledSectionExpanded = true;
+        vm.IsMarketplaceSectionExpanded = true;
+        await vm.LoadMarketplaceAsync(forceRefresh: false);
+
+        var window = new OptionsWindow { DataContext = vm, Width = 780, Height = 620 };
+        window.Show();
+        try
+        {
+            vm.SelectedPlugin = Assert.Single(vm.FilteredPlugins);
+            Dispatcher.UIThread.RunJobs();
+            var scroll = window.FindControl<ListBox>("InstalledPluginsList")!
+                .GetVisualAncestors().OfType<ScrollViewer>().First();
+            scroll.Offset = new Avalonia.Vector(0, 500);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(500, scroll.Offset.Y);
+
+            vm.ConfirmPluginUninstallAsync = _ => Task.FromResult(true);
+            await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Empty(vm.FilteredPlugins);
+            Assert.Contains(vm.FilteredMarketplacePlugins, item => item.PackageId == pluginId);
+            Assert.Equal(500, scroll.Offset.Y);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private sealed class SuccessfulUninstaller : IPluginPackageUninstaller
+    {
+        public Task<PluginInstallResult> UninstallAsync(string pluginId, CancellationToken cancellationToken) =>
+            Task.FromResult(PluginInstallResult.Success(PluginInstallState.NotInstalled(pluginId)));
+    }
+
     private static OptionsDialogViewModel CreateViewModel(FakeMarketplaceService service)
     {
         var vm = new OptionsDialogViewModel(["English"]);
