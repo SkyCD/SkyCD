@@ -105,6 +105,9 @@ public partial class AboutDialogViewModel : ObservableObject
         LicensePath = ResolveLicensePath(normalizedBaseDirectory) ??
                       Path.Combine(normalizedBaseDirectory, "LICENSE.md");
         LicenseText = LoadLicenseText(normalizedBaseDirectory);
+        LicenseDisplayText = Path.GetFileName(LicensePath) == "LICENSE"
+            ? ReflowPlainLicense(LicenseText)
+            : LicenseText;
 
         LoadedAssemblies = new ObservableCollection<LoadedAssemblyEntry>(
             BuildLoadedAssemblyEntries(loadedAssemblies ?? AppDomain.CurrentDomain.GetAssemblies()));
@@ -139,6 +142,8 @@ public partial class AboutDialogViewModel : ObservableObject
     public string LicensePath { get; }
 
     public string LicenseText { get; }
+
+    public string LicenseDisplayText { get; }
 
     public ObservableCollection<LoadedAssemblyEntry> LoadedAssemblies { get; }
 
@@ -348,6 +353,20 @@ public partial class AboutDialogViewModel : ObservableObject
         var expectedMarkdownPath = Path.Combine(baseDirectory, "LICENSE.md");
         var expectedPlainPath = Path.Combine(baseDirectory, "LICENSE");
         return LocalizationService.Current.Format(TextKeys.NotFoundExpectedAtOr, expectedMarkdownPath, expectedPlainPath);
+    }
+
+    private static string ReflowPlainLicense(string text)
+    {
+        const string paragraphBreak = "\n\n";
+        var paragraphs = text.TrimEnd().ReplaceLineEndings("\n").Split(paragraphBreak);
+
+        // Keep the copyright notice on separate lines. Let the view wrap the remaining paragraphs.
+        for (var index = 1; index < paragraphs.Length; index++)
+        {
+            paragraphs[index] = paragraphs[index].Replace('\n', ' ');
+        }
+
+        return string.Join(paragraphBreak, paragraphs);
     }
 
     private static string? ResolveLicensePath(string baseDirectory)

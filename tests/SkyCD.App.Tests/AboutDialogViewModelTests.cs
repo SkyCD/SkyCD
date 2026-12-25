@@ -159,6 +159,22 @@ public class AboutDialogViewModelTests
     }
 
     [Fact]
+    public void LicenseDisplayText_ReflowsPlainLicenseParagraphs()
+    {
+        using var workspace = new TestWorkspace();
+        var baseDirectory = workspace.CreateDirectory("app");
+        const string license = "Copyright notice\r\nAll rights reserved.\r\n\r\n"
+            + "First paragraph\r\ncontinues.\r\n\r\n1. First condition\r\ncontinues.\r\n";
+        workspace.CreateFile(Path.Combine("app", "LICENSE"), license);
+
+        var vm = new AboutDialogViewModel("SkyCD", "3.0.0", "", baseDirectory: baseDirectory);
+
+        Assert.Equal(license, vm.LicenseText);
+        Assert.Equal("Copyright notice\nAll rights reserved.\n\n"
+            + "First paragraph continues.\n\n1. First condition continues.", vm.LicenseDisplayText);
+    }
+
+    [Fact]
     public void Constructor_PopulatesLoadedAssembliesContract()
     {
         using var workspace = new TestWorkspace();
