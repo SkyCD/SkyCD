@@ -56,6 +56,12 @@
           "YamlDotNet": "18.1.0"
         }
       },
+      "YamlDotNet": {
+        "type": "Direct",
+        "requested": "[18.1.2, )",
+        "resolved": "18.1.2",
+        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
+      },
       "Avalonia": {
         "type": "Transitive",
         "resolved": "12.1.6",
@@ -298,11 +304,6 @@
           "Svg.Model": "5.1.1",
           "Svg.SceneGraph": "5.1.1"
         }
-      },
-      "YamlDotNet": {
-        "type": "Transitive",
-        "resolved": "18.1.0",
-        "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
       },
       "ZString": {
         "type": "Transitive",
