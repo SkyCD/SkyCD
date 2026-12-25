@@ -318,7 +318,7 @@
                                           HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                                           AllowAutoHide="False"
                                           Padding="{DynamicResource SkyInsetSm}">
-                                <TextBox x:Name="LicenseText" Text="{Binding LicenseText}"
+                                <TextBox x:Name="LicenseText" Text="{Binding LicenseDisplayText}"
                                          AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ProjectLicense}}"
                                          IsReadOnly="True"
                                          AcceptsReturn="True"
