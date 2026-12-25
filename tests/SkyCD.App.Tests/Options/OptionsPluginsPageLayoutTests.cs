@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using SkyCD.Presentation.ViewModels;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -24,19 +25,33 @@ public sealed class OptionsPluginsPageLayoutTests
         Assert.Single(page.Descendants(), element => element.Name.LocalName == "SearchTextBox");
         Assert.Contains("Command=\"{Binding UpdateAllPluginsCommand}\"", markup);
 
-        // The settings flyout is gone; the path and repositories live on the Plugins settings page.
-        var filterFlyout = Assert.Single(page.Descendants().OfType<XElement>(),
-            element => element.Name.LocalName == "Flyout" &&
-                       element.Descendants().Any(child =>
-                           (string?)child.Attribute("Command") == "{Binding ShowAllPluginSectionsCommand}"));
-        foreach (var command in new[]
-                 {
-                     "ShowInstalledPluginsOnlyCommand", "ShowMarketplacePluginsOnlyCommand"
-                 })
-        {
-            Assert.Contains(filterFlyout.Descendants(),
-                element => (string?)element.Attribute("Command") == $"{{Binding {command}}}");
-        }
+        var filterFlyout = Assert.Single(page.Descendants(), element => element.Name.LocalName == "Flyout");
+        var checkboxes = filterFlyout.Descendants().Where(element => element.Name.LocalName == "CheckBox");
+        Assert.Collection(checkboxes,
+            installed => Assert.Equal("{Binding IncludeInstalledPlugins, Mode=TwoWay}",
+                (string?)installed.Attribute("IsChecked")),
+            marketplace => Assert.Equal("{Binding IncludeMarketplacePlugins, Mode=TwoWay}",
+                (string?)marketplace.Attribute("IsChecked")));
+    }
+
+    [Fact]
+    public void PluginsPage_FilterTogglesSectionsIndependently()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        Assert.True(vm.ShowInstalledPluginSection);
+        Assert.True(vm.ShowMarketplacePluginSection);
+
+        vm.IncludeInstalledPlugins = false;
+        Assert.False(vm.ShowInstalledPluginSection);
+        Assert.True(vm.ShowMarketplacePluginSection);
+
+        vm.IncludeMarketplacePlugins = false;
+        Assert.False(vm.ShowInstalledPluginSection);
+        Assert.False(vm.ShowMarketplacePluginSection);
+
+        vm.IncludeInstalledPlugins = true;
+        Assert.True(vm.ShowInstalledPluginSection);
+        Assert.False(vm.ShowMarketplacePluginSection);
     }
 
     [Fact]

@@ -15,7 +15,6 @@ window:
     scan_in_progress: "Scanning for plug-ins..."
     marketplace_list_loading: "Loading marketplace plug-ins…"
     title: "Plug-ins"
-    filter_all: "All"
     filter_installed: "Installed"
     filter_marketplace: "Marketplace"
     update_all: "Update All"

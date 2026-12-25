@@ -351,10 +351,12 @@
                                                  PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.FilterPlugins}}"
                                                  AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.FilterPlugins}}" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
-                            <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginUpdateAll}}"
+                            <Button Classes="text-action"
+                                    Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginUpdateAll}}"
                                     Command="{Binding UpdateAllPluginsCommand}"
                                     AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginUpdateAll}}" />
-                            <Button AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginFilterAll}}"
+                            <Button Classes="icon-action"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.FilterPlugins}}"
                                     ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginManageHint}}">
                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Funnel}"
                                                            Width="14"
@@ -362,18 +364,10 @@
                                 <Button.Flyout>
                                     <Flyout Placement="BottomEdgeAlignedRight">
                                         <StackPanel Spacing="{DynamicResource SkySpaceXs}">
-                                            <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginFilterAll}}"
-                                                    Command="{Binding ShowAllPluginSectionsCommand}"
-                                                    HorizontalAlignment="Stretch"
-                                                    HorizontalContentAlignment="Left" />
-                                            <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginFilterInstalled}}"
-                                                    Command="{Binding ShowInstalledPluginsOnlyCommand}"
-                                                    HorizontalAlignment="Stretch"
-                                                    HorizontalContentAlignment="Left" />
-                                            <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginFilterMarketplace}}"
-                                                    Command="{Binding ShowMarketplacePluginsOnlyCommand}"
-                                                    HorizontalAlignment="Stretch"
-                                                    HorizontalContentAlignment="Left" />
+                                            <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginFilterInstalled}}"
+                                                      IsChecked="{Binding IncludeInstalledPlugins, Mode=TwoWay}" />
+                                            <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginFilterMarketplace}}"
+                                                      IsChecked="{Binding IncludeMarketplacePlugins, Mode=TwoWay}" />
                                         </StackPanel>
                                     </Flyout>
                                 </Button.Flyout>

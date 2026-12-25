@@ -15,7 +15,6 @@ window:
     scan_in_progress: "Nuskaitomi papildiniai..."
     marketplace_list_loading: "Įkeliami rinkos papildiniai…"
     title: "Papildiniai"
-    filter_all: "Visi"
     filter_installed: "Įdiegti"
     filter_marketplace: "Rinka"
     update_all: "Atnaujinti visus"
