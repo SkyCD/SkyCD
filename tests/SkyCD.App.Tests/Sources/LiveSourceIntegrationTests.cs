@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Couchbase.Lite;
@@ -164,6 +165,22 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(date, restored.Date);
         Assert.Equal(date.Offset, restored.Date.Offset);
         Assert.Equal(123456L, restored.Date.Ticks % TimeSpan.TicksPerSecond / 10);
+    }
+
+    [Fact]
+    public void ActionLogResolvesDocumentTypesFromBeforeAssemblyConsolidation()
+    {
+        const string json = """
+            {
+                "model_type": "SkyCD.Documents.CatalogDocument, SkyCD.Documents, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+                "item_id": "entry",
+                "collection_name": "catalog"
+            }
+            """;
+
+        var restored = SkyCD.Plugin.Runtime.Storage.PluginModelSerializer.Deserialize<ActionLogItem>(JsonNode.Parse(json)!.AsObject());
+
+        Assert.Equal(typeof(CatalogDocument), restored.ModelType);
     }
 
     [Fact]

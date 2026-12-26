@@ -17,7 +17,6 @@
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <PackageReference Include="SkyCD.UI.Localization" Version="[$(SkyCdUiLocalizationVersion)]" />
         <ProjectReference Include="..\..\src\SkyCD.Core\SkyCD.Core.csproj"/>
-        <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
     </ItemGroup>
     <ItemGroup>
         <None Update="Fixtures\Scd\*.scd">

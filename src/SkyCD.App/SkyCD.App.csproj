@@ -56,7 +56,6 @@
         <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
     <ItemGroup>
-        <ProjectReference Include="..\SkyCD.Documents\SkyCD.Documents.csproj" />
         <ProjectReference Include="../SkyCD.UI/SkyCD.UI.csproj" />
         <ProjectReference Include="..\SkyCD.Cli\SkyCD.Cli.csproj" />
         <ProjectReference Include="..\SkyCD.Core\SkyCD.Core.csproj" />
@@ -71,7 +70,6 @@
         <PackageReference Include="SkyCD.IO.OpticalDrives" Version="[1.0.0]" />
         <PackageReference Include="SkyCD.Text.Encodings" Version="1.0.0" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
-        <ProjectReference Include="..\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj" />
         <PackageReference Include="SkyCD.UI.Localization" Version="[$(SkyCdUiLocalizationVersion)]" />
         <PackageReference Include="SkyCD.Text.Formatting" Version="[$(SkyCdTextFormattingVersion)]" />
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />

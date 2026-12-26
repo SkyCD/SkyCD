@@ -10,7 +10,6 @@
     <PackageReference Include="Microsoft.Security.Utilities.Core" Version="[1.21.0]" />
     <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
     <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.1]" />
-    <ProjectReference Include="..\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Override the transitive version affected by GHSA-r5w3-c3gf-w53h. -->
@@ -25,7 +24,7 @@
   <ItemGroup>
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="SkyCD.Plugin.Runtime.Tests" />
+    <InternalsVisibleTo Include="SkyCD.Core.Tests" />
     <InternalsVisibleTo Include="SkyCD.App" />
     <InternalsVisibleTo Include="SkyCD.App.Tests" />
     <InternalsVisibleTo Include="SkyCD.Cli" />
@@ -33,5 +32,25 @@
     <InternalsVisibleTo Include="SkyCD.Plugin.FileFormat.LegacySkyCD.Tests" />
     <PackageReference Include="DryIoc.dll" Version="5.4.3" />
     <PackageReference Include="SkyCD.Logging" Version="0.1.0-alpha.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SkyCD.Runtime.PluginMarketplace" Version="[0.1.0-alpha.2]" />
+    <PackageReference Include="SkyCD.Runtime.Environments" Version="[0.1.0-alpha.1]" />
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Couchbase.Lite" Version="4.1.3" />
+    <PackageReference Include="NuGet.Versioning" Version="8.0.0" />
+    <PackageReference Include="AsyncKeyedLock" Version="8.1.3" />
+    <PackageReference Include="NuGet.Packaging" Version="8.0.0" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
+    <!-- Override the transitive version affected by CVE-2026-128145. -->
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
+    <PackageReference Include="MimeDb.Net" Version="[1.54.0]" GeneratePathProperty="true" />
+    <Content Include="$(PkgMimeDb_Net)/db.json" Link="db.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SkyCD.Text.Formatting" Version="[$(SkyCdTextFormattingVersion)]" />
+    <PackageReference Include="IconifyBundle.Twemoji" Version="0.3.1" />
   </ItemGroup>
 </Project>
