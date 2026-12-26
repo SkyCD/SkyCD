@@ -4,7 +4,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - 'src/SkyCD.App/CatalogPasswordStore.cs'
+      - 'src/SkyCD.App/Presentation/Catalog/Persistence/CatalogPasswordStore.cs'
       - 'src/SkyCD.App/Views/MainWindow.CatalogProtection.cs'
       - 'src/SkyCD.App/Views/MainWindow.Options.cs'
       - 'src/SkyCD.App/SkyCD.App.csproj'

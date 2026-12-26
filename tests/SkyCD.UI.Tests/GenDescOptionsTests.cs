@@ -65,8 +65,8 @@ public sealed class GenDescOptionsTests
     {
         public IReadOnlyList<ConfiguredAutomaticTranslator> ConfiguredAutomaticTranslators { get; } =
         [
-            new("google/web", "Google Translate", "Google", new("web", "Unofficial"), []),
-            new("deepl/free", "DeepL API Free", "DeepL", new("free", "Free"), [])
+            new("google/web", "Google Translate", "Google", []),
+            new("deepl/free", "DeepL API Free", "DeepL", [])
         ];
 
         public void RegisterCatalog(EmbeddedTranslationCatalog catalog) { }
