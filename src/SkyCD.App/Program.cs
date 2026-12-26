@@ -5,12 +5,14 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using Avalonia;
+using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.Cli;
 using SkyCD.Cli.Enum;
 using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.App;
 
@@ -25,7 +27,7 @@ sealed class Program
             return;
         }
 
-        var localizer = AppContainer.InitializeHost();
+        var localizer = AppContainer.CreateContainer().Resolve<ILocalizationService>();
 
         var windowsConsoleAvailable = args.Length > 0 && CliStdIo.TryAttachWindowsConsole();
 

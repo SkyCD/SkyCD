@@ -89,7 +89,7 @@ public partial class App : Avalonia.Application
             PluginFailure.Reported += startupPluginFailures.Enqueue;
             try
             {
-                appServiceProvider = AppContainer.CreateDesktopScope();
+                appServiceProvider = AppContainer.CreateContainer(desktop: true);
                 databaseInitializationIsActive = true;
                 appServiceProvider.Resolve<DatabaseManager>();
                 databaseInitializationIsActive = false;

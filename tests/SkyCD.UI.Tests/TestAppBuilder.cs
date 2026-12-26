@@ -16,7 +16,7 @@ public static class TestAppBuilder
 {
     static TestAppBuilder()
     {
-        AppContainer.InitializeHost();
+        AppContainer.CreateContainer();
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

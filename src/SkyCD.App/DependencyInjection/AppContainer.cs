@@ -1,3 +1,4 @@
+using System;
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.Connectivity;
@@ -31,10 +32,20 @@ namespace SkyCD.App.DependencyInjection;
 
 internal static class AppContainer
 {
-    internal static ILocalizationService InitializeHost()
+    private static readonly Lazy<IContainer> HostContainer = new(() =>
     {
-        ServiceProvider.RegisterHostServices(RegisterSharedServices);
-        return ServiceProvider.ResolveHost<ILocalizationService>();
+        var container = ServiceProvider.RegisterHostServices(RegisterSharedServices);
+        container.Resolve<ILocalizationService>();
+        return container;
+    });
+
+    /// <summary>
+    /// Returns the process-owned host container or creates a desktop scope owned by the caller.
+    /// </summary>
+    public static IContainer CreateContainer(bool desktop = false)
+    {
+        var host = HostContainer.Value;
+        return desktop ? CreateDesktopScope() : host;
     }
 
     private static void RegisterSharedServices(IRegistrator registrator)
@@ -42,7 +53,7 @@ internal static class AppContainer
         registrator.RegisterDelegate<ILocalizationService>(static _ =>
         {
             var localizer = LocalizationService.Current;
-            RegisterControlCatalog(localizer);
+            localizer.RegisterEmbeddedCoreCatalog(typeof(AppContainer).Assembly, "SkyCD.App.Translations.");
             CoreTranslations.Register(localizer);
             localizer.RegisterEmbeddedCoreCatalog(typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
 
@@ -50,13 +61,7 @@ internal static class AppContainer
         }, Reuse.Singleton);
     }
 
-    internal static void RegisterControlCatalog(LocalizationService localizer) =>
-        localizer.RegisterEmbeddedCoreCatalog(typeof(AppContainer).Assembly, "SkyCD.App.Translations.");
-
-    /// <summary>
-    /// Builds the desktop scope. Desktop-scoped services are resolved from the returned container.
-    /// </summary>
-    internal static IContainer CreateDesktopScope()
+    private static IContainer CreateDesktopScope()
     {
         ServiceProvider.RegisterInstance(new DesktopStatusBarService());
         ServiceProvider.RegisterInstance<PluginMenuExceptionTranslator>(

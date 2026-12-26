@@ -44,7 +44,7 @@ public sealed class CatalogSaveMissingFormatTests
         using var workspace = new TestWorkspace();
         var target = workspace.CreateFile("old.scd", "old");
         using var sandbox = new AppDataSandbox();
-        using var services = AppContainer.CreateDesktopScope();
+        using var services = AppContainer.CreateContainer(desktop: true);
         var (window, viewModel, state) = CreateWindow(services, out var pickerCalls, out _);
         using var viewModelScope = viewModel;
         window.Show();
@@ -84,7 +84,7 @@ public sealed class CatalogSaveMissingFormatTests
         var target = workspace.CreateFile("old.scd", "old");
         var newPath = workspace.GetPath("converted.new");
         using var sandbox = new AppDataSandbox();
-        using var services = AppContainer.CreateDesktopScope();
+        using var services = AppContainer.CreateContainer(desktop: true);
         var (window, viewModel, state) = CreateWindow(services, out var pickerCalls, out var pickedOptions, newPath);
         using var viewModelScope = viewModel;
         window.Show();

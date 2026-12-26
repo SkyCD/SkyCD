@@ -25,7 +25,7 @@ public sealed class PluginRuntimeContainerScopeIntegrationTests : IDisposable
         @"(?<![A-Za-z0-9_])appServiceProvider!?\.Resolve(?:<\s*(?<type>[A-Za-z0-9_.]+)\s*>|\(\s*typeof\(\s*(?<type>[A-Za-z0-9_.]+)\s*\)\s*\))",
         RegexOptions.Compiled);
 
-    private readonly IContainer appContainer = AppContainer.CreateDesktopScope();
+    private readonly IContainer appContainer = AppContainer.CreateContainer(desktop: true);
 
     public void Dispose() => appContainer.Dispose();
 

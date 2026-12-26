@@ -20,7 +20,7 @@ public sealed class OptionsOpenIntegrationTests
     public void OpenOptions_ShowsTheDialogWithoutAServiceResolutionFailure()
     {
         using var sandbox = new AppDataSandbox();
-        using var services = AppContainer.CreateDesktopScope();
+        using var services = AppContainer.CreateContainer(desktop: true);
         using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
         var window = services.Resolve<MainWindow>();
         window.DataContext = viewModel;

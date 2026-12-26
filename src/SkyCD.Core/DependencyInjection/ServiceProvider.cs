@@ -102,10 +102,11 @@ public static class ServiceProvider
     }
 
     /// <summary>Registers services in the root container so both host and child scopes can resolve them.</summary>
-    public static void RegisterHostServices(Action<IRegistrator> configure)
+    public static IContainer RegisterHostServices(Action<IRegistrator> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
         configure(MainContainer);
+        return MainContainer;
     }
 
     /// <summary>Shares a host service with application and plugin child containers.</summary>
