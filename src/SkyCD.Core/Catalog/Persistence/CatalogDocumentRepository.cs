@@ -1,3 +1,5 @@
+using SkyCD.Documents.Repository;
+using SkyCD.Documents;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,7 +14,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.SDK.Database.ActionLog;
 using SkyCD.SDK.Database.Catalog.Items;
 
-namespace SkyCD.Documents.Repository;
+namespace SkyCD.Core.Catalog.Persistence;
 
 public class CatalogDocumentRepository : TreeRepository<CatalogDocument>
 {

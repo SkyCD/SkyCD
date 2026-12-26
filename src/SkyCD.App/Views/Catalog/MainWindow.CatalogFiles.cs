@@ -1,10 +1,13 @@
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Catalog.Scope;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
+using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
 using SkyCD.Core.Diagnostics;
 using SkyCD.App.PluginHost;
 using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Core.Localization;
 using SkyCD.Plugin.Host.Modal;
-using SkyCD.Core.Catalog;
 using SkyCD.App.Localization;
 using SkyCD.Presentation.Localization;
 using System;

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using SkyCD.Core.Catalog;
+using SkyCD.Core.Catalog.Scope;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Presentation.Catalog;

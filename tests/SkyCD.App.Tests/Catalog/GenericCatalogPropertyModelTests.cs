@@ -1,3 +1,8 @@
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Scope;
+using SkyCD.Core.Catalog.Writing;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using static SkyCD.App.Tests.DataLossFixture;
 using System;
 using System.Collections.Generic;
@@ -10,7 +15,6 @@ using System.Threading.Tasks;
 using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
-using SkyCD.Core.Catalog;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;

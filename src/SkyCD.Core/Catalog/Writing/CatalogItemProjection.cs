@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text.Json;
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Catalog.Scope;
 using Couchbase.Lite;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Documents;
@@ -15,7 +17,7 @@ using SkyCD.SDK.Sources.Live.Configuration;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using SkyCD.SDK.Database.Catalog.Items;
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.Writing;
 
 internal static class CatalogItemProjection
 {

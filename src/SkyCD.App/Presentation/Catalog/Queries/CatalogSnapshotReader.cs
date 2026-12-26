@@ -1,9 +1,10 @@
-using SkyCD.Core.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Writing;
 using Couchbase.Lite;
 using Couchbase.Lite.Query;
 using SkyCD.Database.CouchbaseLite;

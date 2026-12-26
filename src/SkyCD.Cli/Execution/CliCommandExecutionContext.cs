@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Cli.Console.Plugins;
 using System.Threading;
 using SkyCD.Plugin.Runtime.Managers;

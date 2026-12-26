@@ -1,9 +1,10 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.FileFormats;
 
 public sealed class CatalogLoadService(FileFormatManager formats)
 {

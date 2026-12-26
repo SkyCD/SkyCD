@@ -8,7 +8,7 @@ using Couchbase.Lite.Query;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.Scope;
 
 /// <summary>Reserves one persistent application catalog identifier until the database owner shuts down.</summary>
 internal sealed class CatalogCollectionLease : IDisposable

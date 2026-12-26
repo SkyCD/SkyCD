@@ -1,3 +1,4 @@
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.SDK.FileFormats.DataLoss;
 using System;
 using System.Collections.Generic;
@@ -6,7 +7,6 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;

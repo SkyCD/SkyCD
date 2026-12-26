@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using SkyCD.Core.Catalog;
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Writing;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;

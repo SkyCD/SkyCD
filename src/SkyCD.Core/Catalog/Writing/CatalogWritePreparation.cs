@@ -1,3 +1,5 @@
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -13,7 +15,7 @@ using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
 using SdkProperties = SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection;
 using SkyCD.SDK.Database.Catalog.Items;
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.Writing;
 
 internal static class CatalogWritePreparation
 {

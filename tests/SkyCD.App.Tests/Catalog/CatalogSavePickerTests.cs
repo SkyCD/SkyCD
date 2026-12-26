@@ -1,3 +1,5 @@
+using SkyCD.Core.Plugins.Runtime.FileFormats;
+using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.Database.Catalog;
 

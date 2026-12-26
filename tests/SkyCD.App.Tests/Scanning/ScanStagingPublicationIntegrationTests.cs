@@ -1,4 +1,3 @@
-using SkyCD.Core.Catalog;
 using System;
 using System.IO;
 using System.Collections;
@@ -6,6 +5,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Scope;
 using Couchbase.Lite;
 using DryIoc;
 using SkyCD.Core.UndoRedo;

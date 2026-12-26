@@ -1,4 +1,4 @@
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.FileFormats;
 
 internal static class CatalogImportTextKeys
 {

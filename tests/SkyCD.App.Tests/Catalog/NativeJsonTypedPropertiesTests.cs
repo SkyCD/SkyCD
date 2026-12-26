@@ -1,4 +1,3 @@
-using SkyCD.Core.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -6,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;

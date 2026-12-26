@@ -1,3 +1,5 @@
+using SkyCD.Documents.Repository;
+using SkyCD.Documents;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -5,7 +7,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents.Enum;
 
-namespace SkyCD.Documents.Repository;
+namespace SkyCD.Core.Catalog.Persistence;
 
 public sealed class StatusVariantDocumentRepository : RepositoryBase<StatusVariantDocument>
 {

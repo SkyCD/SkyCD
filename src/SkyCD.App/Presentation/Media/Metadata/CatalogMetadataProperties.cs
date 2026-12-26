@@ -1,7 +1,8 @@
-using SkyCD.Core.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SkyCD.Core.Catalog.Scope;
+using SkyCD.Core.Catalog.Writing;
 using Couchbase.Lite;
 using SkyCD.Documents.Collections;
 using SkyCD.Plugin.Runtime.Security;
