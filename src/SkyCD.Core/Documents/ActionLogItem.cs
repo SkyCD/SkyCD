@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Text.Json.Serialization;
 using SkyCD.SDK.Database.ActionLog;
 
@@ -14,7 +15,12 @@ public sealed class ActionLogItem : IActionLogItem
     public required string ModelTypeName { get; init; }
 
     [JsonIgnore]
-    public Type ModelType => Type.GetType(ModelTypeName, throwOnError: true)!;
+    public Type ModelType => Type.GetType(ModelTypeName, ResolveModelAssembly, null, throwOnError: true)!;
+
+    private static Assembly ResolveModelAssembly(AssemblyName assemblyName) =>
+        string.Equals(assemblyName.Name, "SkyCD.Documents", StringComparison.OrdinalIgnoreCase)
+            ? typeof(ActionLogItem).Assembly
+            : Assembly.Load(assemblyName);
 
     [JsonPropertyName("item_id")]
     public required string ItemId { get; init; }

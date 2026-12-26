@@ -8,7 +8,6 @@ using Couchbase.Lite;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
-using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -142,7 +141,6 @@ public sealed class PluginLoadContextTests : IDisposable
 
     [Theory]
     [InlineData(typeof(LocalizationService))]
-    [InlineData(typeof(CatalogDocumentRepository))]
     [InlineData(typeof(DatabaseManager))]
     [InlineData(typeof(Collection))]
     [InlineData(typeof(ITranslationService))]

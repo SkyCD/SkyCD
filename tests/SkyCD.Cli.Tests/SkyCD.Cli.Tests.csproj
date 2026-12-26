@@ -17,7 +17,7 @@
         <ProjectReference Include="../Fixtures/SkyCD.Plugin.Sample.CatalogFixture/SkyCD.Plugin.Sample.CatalogFixture.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Cli\SkyCD.Cli.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
-        <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
+        <ProjectReference Include="..\..\src\SkyCD.Core\SkyCD.Core.csproj"/>
         <ProjectReference Include="../SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
     </ItemGroup>
     <Target Name="DeployCliTestPlugins" AfterTargets="Build">

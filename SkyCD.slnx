@@ -5,8 +5,6 @@
         <Project Path="src/SkyCD.App/SkyCD.App.csproj"/>
         <Project Path="src/SkyCD.Cli/SkyCD.Cli.csproj"/>
         <Project Path="src/SkyCD.Core/SkyCD.Core.csproj"/>
-        <Project Path="src/SkyCD.Documents/SkyCD.Documents.csproj"/>
-        <Project Path="src/SkyCD.Plugin.Runtime/SkyCD.Plugin.Runtime.csproj"/>
         <Project Path="src/SkyCD.UI/SkyCD.UI.csproj"/>
     </Folder>
     <Folder Name="/tests/">
