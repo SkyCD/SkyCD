@@ -1,5 +1,6 @@
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Writing;
 using SkyCD.Core.Catalog.Exceptions;
-using SkyCD.Core.Catalog;
 using System;
 using System.Collections;
 using System.Collections.Generic;

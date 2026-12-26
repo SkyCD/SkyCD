@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog.Persistence;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System.Linq;
 using System.Threading.Tasks;

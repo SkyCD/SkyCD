@@ -11,7 +11,7 @@ using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.SDK.Database.Catalog;
 
-namespace SkyCD.Plugin.Runtime.Managers;
+namespace SkyCD.Core.Plugins.Runtime.FileFormats;
 
 public sealed partial class FileFormatManager : IFileFormatService
 {

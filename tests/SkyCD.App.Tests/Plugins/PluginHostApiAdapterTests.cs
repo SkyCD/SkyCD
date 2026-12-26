@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.Persistence;
 using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;

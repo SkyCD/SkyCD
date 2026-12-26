@@ -1,4 +1,3 @@
-using SkyCD.Core.Catalog;
 using System.Text.Json;
 using System;
 using System.Collections.Generic;
@@ -10,6 +9,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using Couchbase.Lite;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;

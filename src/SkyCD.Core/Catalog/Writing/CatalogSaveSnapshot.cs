@@ -4,7 +4,7 @@ using System.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.Writing;
 
 /// <summary>
 /// Builds the single catalog snapshot consumed by both the loss assessment and the write, so the

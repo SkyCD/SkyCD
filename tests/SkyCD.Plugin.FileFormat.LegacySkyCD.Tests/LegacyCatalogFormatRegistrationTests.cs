@@ -1,4 +1,5 @@
 using System.Linq;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Managers;

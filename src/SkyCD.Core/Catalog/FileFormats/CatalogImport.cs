@@ -1,3 +1,5 @@
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Writing;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -21,7 +23,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 
 using FsPath = SkyCD.IO.FileSystem.Path;
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.FileFormats;
 
 internal static class CatalogImport
 {

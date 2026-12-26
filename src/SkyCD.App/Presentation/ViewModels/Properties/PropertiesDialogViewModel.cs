@@ -1,4 +1,4 @@
-using SkyCD.Core.Catalog;
+using SkyCD.Core.Catalog.Scope;
 using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
@@ -660,7 +660,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     }
 
     private static bool IsHiddenInfoProperty(string key, bool hasExactAliases) =>
-        SkyCD.Core.Catalog.InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
+        InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
         (key.Equals(KnownPropertyKeys.Rating, StringComparison.OrdinalIgnoreCase)
             ? key.Equals(KnownPropertyKeys.Rating, StringComparison.Ordinal)
             : hasExactAliases

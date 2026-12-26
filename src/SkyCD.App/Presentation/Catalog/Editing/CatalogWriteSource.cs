@@ -1,3 +1,6 @@
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Scope;
+using SkyCD.Core.Catalog.Writing;
 using SkyCD.SDK.FileFormats.DataLoss;
 using System;
 using System.Collections;
@@ -7,7 +10,6 @@ using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Couchbase.Lite.Query;
-using SkyCD.Core.Catalog;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;

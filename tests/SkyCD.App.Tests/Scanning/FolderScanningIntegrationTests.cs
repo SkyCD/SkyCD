@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog.Persistence;
 using SkyCD.SDK.Database.Catalog.Properties;
 using System;
 using System.Collections.Generic;

@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Linq;
 using System.Threading.Tasks;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.SDK.Database.Catalog;

@@ -1,3 +1,5 @@
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Media;
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.Core.Localization;

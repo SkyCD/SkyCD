@@ -1,4 +1,4 @@
-using SkyCD.Core.Catalog;
+using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Presentation.Catalog;
 using System.Collections.Generic;
 using SkyCD.App.Views;

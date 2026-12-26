@@ -1,5 +1,7 @@
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.SDK.FileFormats.DataLoss;
-using SkyCD.Core.Catalog;
 using System.Text.Json;
 using System;
 using System.Collections.Generic;

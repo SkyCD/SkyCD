@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using SkyCD.Core.Catalog;
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Scope;
+using SkyCD.Core.Catalog.Writing;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.IO;

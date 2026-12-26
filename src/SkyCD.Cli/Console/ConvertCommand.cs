@@ -1,10 +1,11 @@
-using SkyCD.Core.Catalog;
 using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using CommandDotNet;
 using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;

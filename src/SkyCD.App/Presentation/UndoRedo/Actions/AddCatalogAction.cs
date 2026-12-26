@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.Persistence;
 using Couchbase.Lite;
 using System;
 using System.Collections.Generic;

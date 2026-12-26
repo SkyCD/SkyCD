@@ -1,6 +1,7 @@
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Writing;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.SDK.Database.Catalog.Queries;
-using SkyCD.Core.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;

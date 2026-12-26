@@ -8,7 +8,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Attributes;
 using SkyCD.Documents;
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.Scope;
 
 internal static class CatalogCollectionNames
 {

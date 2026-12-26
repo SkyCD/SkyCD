@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
+using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Documents.Repository;
 

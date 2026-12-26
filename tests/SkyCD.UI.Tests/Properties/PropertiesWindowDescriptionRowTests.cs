@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Presentation.Localization;
 using System.Collections.Generic;
 using System.Globalization;

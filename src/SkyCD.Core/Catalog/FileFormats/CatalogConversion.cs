@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Scope;
+using SkyCD.Core.Catalog.Writing;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
@@ -12,7 +16,7 @@ using SkyCD.SDK.FileFormats.DataLoss;
 
 using FsDirectory = SkyCD.IO.FileSystem.Directory;
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.FileFormats;
 
 internal sealed class CatalogConversion(FileFormatManager formats)
 {

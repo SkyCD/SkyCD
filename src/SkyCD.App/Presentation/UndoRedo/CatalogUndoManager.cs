@@ -2,6 +2,7 @@ using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.UndoRedo;
 using SkyCD.Documents.Repository;
 using SkyCD.Documents;

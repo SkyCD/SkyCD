@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
-using SkyCD.Core.Catalog;
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Scope;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;

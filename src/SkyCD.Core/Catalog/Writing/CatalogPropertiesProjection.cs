@@ -2,13 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Catalog.Scope;
 using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.FileFormats.DataLoss;
 using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
 using SdkProperties = SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection;
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.Writing;
 
 internal static class CatalogPropertiesProjection
 {

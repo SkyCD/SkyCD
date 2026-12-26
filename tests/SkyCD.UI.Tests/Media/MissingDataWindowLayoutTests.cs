@@ -1,4 +1,5 @@
 using System.Linq;
+using SkyCD.Core.Catalog.Persistence;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;

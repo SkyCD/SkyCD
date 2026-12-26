@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Database.CouchbaseLite.Attributes;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;

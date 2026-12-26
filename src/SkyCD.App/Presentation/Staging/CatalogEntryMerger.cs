@@ -1,9 +1,9 @@
+using SkyCD.Core.Catalog.Writing;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
-using SkyCD.Core.Catalog;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;

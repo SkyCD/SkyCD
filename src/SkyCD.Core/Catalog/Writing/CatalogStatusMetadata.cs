@@ -1,6 +1,6 @@
 using SkyCD.Documents;
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.Writing;
 
 internal static class CatalogStatusMetadata
 {
