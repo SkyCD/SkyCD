@@ -1,3 +1,4 @@
+using SkyCD.Plugin.Runtime.Managers;
 
 using System;
 using System.Collections.Generic;
@@ -8,6 +9,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
 using Avalonia.Platform.Storage;
 using Microsoft.Extensions.Logging;
 using SkyCD.Documents;
@@ -27,7 +29,7 @@ using SkyCD.SDK.Database.Catalog;
 using FsDirectory = SkyCD.IO.FileSystem.Directory;
 using TemporaryDirectory = SkyCD.IO.FileSystem.TemporaryDirectory;
 
-namespace SkyCD.Plugin.Runtime.Managers;
+namespace SkyCD.Core.Plugins.Runtime.FileFormats;
 
 /// <summary>
 /// Shared catalog facade for file-format metadata and read/write operations.

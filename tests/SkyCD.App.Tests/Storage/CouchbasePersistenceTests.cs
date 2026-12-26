@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.Persistence;
 using Avalonia.Controls;
 using Couchbase.Lite;
 using DryIoc;

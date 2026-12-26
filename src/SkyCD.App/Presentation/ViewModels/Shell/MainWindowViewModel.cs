@@ -1,4 +1,6 @@
-using SkyCD.Core.Catalog;
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Scope;
+using SkyCD.Core.Catalog.Writing;
 using SkyCD.Core.Diagnostics;
 using SkyCD.Documents.Exceptions;
 using SkyCD.SDK.Sources;

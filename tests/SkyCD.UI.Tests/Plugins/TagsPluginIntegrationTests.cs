@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.Persistence;
 using Avalonia.Headless.XUnit;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;

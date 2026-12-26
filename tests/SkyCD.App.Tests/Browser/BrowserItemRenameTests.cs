@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.Persistence;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.DependencyInjection;

@@ -1,4 +1,6 @@
 
+using SkyCD.Core.Plugins.Runtime.FileFormats;
+using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
 using SkyCD.SDK.Database.Catalog.Items;
 using System;
 using System.Collections;

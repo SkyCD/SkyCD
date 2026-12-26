@@ -1,3 +1,5 @@
+using SkyCD.Core.Plugins.Runtime.FileFormats;
+using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
 using static SkyCD.App.Tests.DataLossFixture;
 using System;
 using System.Collections.Generic;

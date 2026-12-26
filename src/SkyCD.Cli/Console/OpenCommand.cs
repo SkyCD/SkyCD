@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using CommandDotNet;
 using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;

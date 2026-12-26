@@ -5,7 +5,7 @@ using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.SDK.FileFormats.DataLoss;
 
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.FileFormats;
 
 internal static class CatalogPayloadMetadata
 {

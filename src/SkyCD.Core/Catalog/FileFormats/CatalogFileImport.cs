@@ -9,7 +9,7 @@ using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.FileFormats;
 
 internal sealed record CatalogFileImport(
     IReadOnlyList<CatalogItem> Records, IReadOnlyDictionary<string, JsonElement> Sections)

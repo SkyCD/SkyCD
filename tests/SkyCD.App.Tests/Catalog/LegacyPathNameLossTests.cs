@@ -1,6 +1,7 @@
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.TestFixtures;
 using static SkyCD.App.Tests.DataLossFixture;
-using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Catalog;
 using System;

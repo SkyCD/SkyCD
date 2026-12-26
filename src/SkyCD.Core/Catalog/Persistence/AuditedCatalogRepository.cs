@@ -1,9 +1,10 @@
+using SkyCD.Documents.Repository;
 using System;
 using Couchbase.Lite;
 using SkyCD.SDK.Database.ActionLog;
 using SkyCD.Database.CouchbaseLite.Repository;
 
-namespace SkyCD.Documents.Repository;
+namespace SkyCD.Core.Catalog.Persistence;
 
 /// <summary>Persists catalog-owned records and their action log in the same transaction.</summary>
 public abstract class AuditedCatalogRepository<TDocument> : RepositoryBase<TDocument> where TDocument : class, new()

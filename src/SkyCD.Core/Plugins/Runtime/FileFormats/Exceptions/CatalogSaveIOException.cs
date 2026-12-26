@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace SkyCD.Plugin.Runtime.Exceptions;
+namespace SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
 
 /// <summary>
 /// Saving failed because the destination folder denied an operation. Carries the folder — never the

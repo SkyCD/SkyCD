@@ -1,3 +1,4 @@
+using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Presentation.Localization;
 using System;

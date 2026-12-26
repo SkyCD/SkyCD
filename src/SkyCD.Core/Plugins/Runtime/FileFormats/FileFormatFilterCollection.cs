@@ -4,7 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using Avalonia.Platform.Storage;
 
-namespace SkyCD.Plugin.Runtime.Managers;
+namespace SkyCD.Core.Plugins.Runtime.FileFormats;
 
 public sealed class FileFormatFilterCollection(IReadOnlyList<FilePickerFileType> items)
     : ReadOnlyCollection<FilePickerFileType>(PrepareItems(items))

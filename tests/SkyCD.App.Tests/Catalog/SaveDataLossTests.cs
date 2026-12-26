@@ -1,8 +1,12 @@
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Scope;
+using SkyCD.Core.Catalog.Writing;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using static SkyCD.App.Tests.DataLossFixture;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using SkyCD.SDK.Database.Catalog;
 
-using SkyCD.Core.Catalog;
 using SkyCD.App.Localization;
 
 using System;
@@ -217,7 +221,7 @@ public sealed class SaveDataLossTests
         var repositories = new RepositoryManager(databaseManager);
         CatalogImport.ReplaceContents(repositories, payload, formatId, () => { });
 
-        var catalogRepository = Assert.IsType<SkyCD.Documents.Repository.CatalogDocumentRepository>(
+        var catalogRepository = Assert.IsType<CatalogDocumentRepository>(
             repositories.For<CatalogDocument>());
         var saved = catalogRepository.Get("disc")!;
         var location = Assert.IsType<Dictionary<string, object?>>(saved.Properties["skycd.item_location"]);

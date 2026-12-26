@@ -1,10 +1,12 @@
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Catalog.Scope;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.Database.Catalog.Queries;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.App.Exceptions;
-using SkyCD.Core.Catalog;
 using System;
 using System.IO;
 using System.Collections.Generic;

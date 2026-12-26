@@ -1,8 +1,8 @@
-using SkyCD.Core.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.Persistence;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.DependencyInjection;

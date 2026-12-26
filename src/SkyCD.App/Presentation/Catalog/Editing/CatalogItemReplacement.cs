@@ -1,8 +1,9 @@
-using SkyCD.Core.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Catalog.Writing;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;

@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using SkyCD.Core.Catalog.Writing;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Catalog.Scope;
 
 public static class InternetSourceRefreshSettings
 {

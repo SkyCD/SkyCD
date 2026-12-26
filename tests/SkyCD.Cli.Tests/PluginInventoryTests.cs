@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using CommandDotNet;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.Console.Plugins;

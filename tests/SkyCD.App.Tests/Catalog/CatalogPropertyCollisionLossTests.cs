@@ -1,8 +1,10 @@
+using SkyCD.Core.Catalog.FileFormats;
+using SkyCD.Core.Catalog.Persistence;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.Database.Catalog;
 
-using SkyCD.Core.Catalog;
 
 using System;
 using System.Collections.Generic;
