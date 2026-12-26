@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -70,7 +71,6 @@ public sealed class AboutPresentationTests
         var vm = new AboutDialogViewModel { SelectedTabIndex = 1 };
         var window = new AboutWindow
         {
-            Width = 620,
             Height = 300,
             RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
             DataContext = vm
@@ -83,6 +83,11 @@ public sealed class AboutPresentationTests
             var cards = window.GetVisualDescendants().OfType<Border>().Where(card => card.Classes.Contains("ThanksCard")).ToArray();
             Assert.Equal(5, cards.Length);
             Assert.All(cards, card => Assert.True(card.Bounds.Width > 0 && card.Bounds.Height > 0));
+            var tabs = window.FindControl<TabControl>("MainTabs")!;
+            var scrollbar = Assert.Single(scroll.GetVisualDescendants().OfType<ScrollBar>(), bar => bar.IsVisible);
+            var cardsRight = cards.Max(card => card.TranslatePoint(new Point(card.Bounds.Width, 0), scroll)!.Value.X);
+            var scrollbarLeft = scrollbar.TranslatePoint(new Point(0, 0), scroll)!.Value.X;
+            Assert.Equal(tabs.Padding.Left, scrollbarLeft - cardsRight, precision: 1);
             Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
             scroll.Offset = new Vector(0, scroll.Extent.Height);
             Dispatcher.UIThread.RunJobs();

@@ -5,7 +5,6 @@
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <PackageReference Include="SkyCD.Runtime.PluginMarketplace" Version="[0.1.0-alpha.2]"/>
         <PackageReference Include="SkyCD.Runtime.Environments" Version="[0.1.0-alpha.1]"/>
-        <ProjectReference Include="..\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj"/>
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.1.6"/>
@@ -33,4 +32,10 @@
     </PropertyGroup>
     <!-- Substitutes an unpublished plugin-owned contracts package with its in-repo project during
          standalone plugin host integration runs; inert otherwise. -->
+    <ItemGroup>
+        <PackageReference Include="MimeDb.Net" Version="[1.54.0]" GeneratePathProperty="true" />
+        <Content Include="$(PkgMimeDb_Net)/db.json" Link="db.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <InternalsVisibleTo Include="SkyCD.Presentation" />
+        <InternalsVisibleTo Include="SkyCD.App" />
+    </ItemGroup>
 </Project>

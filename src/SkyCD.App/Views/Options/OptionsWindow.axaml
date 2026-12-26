@@ -428,7 +428,8 @@
                                                      IsVisible="{Binding !ShowInstalledPluginsEmptyState}"
                                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                                     SelectionChanged="OnInstalledPluginsSelectionChanged">
+                                                     SelectionChanged="OnInstalledPluginsSelectionChanged"
+                                                     Tapped="OnInstalledPluginRowTapped">
                                                 <ListBox.Styles>
                                                     <Style Selector="ListBoxItem">
                                                         <Setter Property="Padding" Value="0" />
@@ -553,7 +554,8 @@
                                                      IsVisible="{Binding ShowMarketplacePaneList}"
                                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                                     SelectionChanged="OnMarketplacePluginsSelectionChanged">
+                                                     SelectionChanged="OnMarketplacePluginsSelectionChanged"
+                                                     Tapped="OnMarketplacePluginRowTapped">
                                                 <ListBox.Styles>
                                                     <Style Selector="ListBoxItem">
                                                         <Setter Property="Padding" Value="0" />

@@ -1,7 +1,9 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using SkyCD.Presentation.ViewModels;
@@ -11,6 +13,9 @@ namespace SkyCD.App.Views;
 
 public partial class AboutWindow : Window
 {
+    public static FuncValueConverter<Thickness, Thickness> ThanksScrollbarMarginConverter { get; } =
+        new(inset => new Thickness(inset.Left, 0, 0, 0));
+
     private const string AuthorContactUrl = "mailto:skycd@mekdrop.name";
     private readonly Action<string> openLink;
     private readonly DispatcherTimer statsTimer = new()

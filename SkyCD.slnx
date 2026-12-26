@@ -6,7 +6,6 @@
         <Project Path="src/SkyCD.Cli/SkyCD.Cli.csproj"/>
         <Project Path="src/SkyCD.Core/SkyCD.Core.csproj"/>
         <Project Path="src/SkyCD.Documents/SkyCD.Documents.csproj"/>
-        <Project Path="src/SkyCD.Plugin.Host/SkyCD.Plugin.Host.csproj"/>
         <Project Path="src/SkyCD.Plugin.Runtime/SkyCD.Plugin.Runtime.csproj"/>
         <Project Path="src/SkyCD.Presentation/SkyCD.Presentation.csproj"/>
         <Project Path="src/SkyCD.UI/SkyCD.UI.csproj"/>
@@ -16,7 +15,6 @@
         <Project Path="tests/SkyCD.App.Tests/SkyCD.App.Tests.csproj"/>
         <Project Path="tests/SkyCD.Cli.Tests/SkyCD.Cli.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Host.Tests/SkyCD.Plugin.Host.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Runtime.Tests/SkyCD.Plugin.Runtime.Tests.csproj"/>
         <Project Path="tests/SkyCD.TestSupport.Tests/SkyCD.TestSupport.Tests.csproj"/>
         <Project Path="tests/SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
@@ -25,8 +23,8 @@
         <Project Path="tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj"/>
     </Folder>
     <Folder Name="/tests/fixtures/">
-        <Project Path="tests/SkyCD.Plugin.Host.Tests/Fixtures/SkyCD.Plugin.Host.ConfigurationFixture/SkyCD.Plugin.Host.ConfigurationFixture.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Host.Tests/Fixtures/SkyCD.Plugin.Host.SettingsFixture/SkyCD.Plugin.Host.SettingsFixture.csproj"/>
+        <Project Path="tests/SkyCD.Plugin.Runtime.Tests/Fixtures/SkyCD.Plugin.Host.ConfigurationFixture/SkyCD.Plugin.Host.ConfigurationFixture.csproj"/>
+        <Project Path="tests/SkyCD.Plugin.Runtime.Tests/Fixtures/SkyCD.Plugin.Host.SettingsFixture/SkyCD.Plugin.Host.SettingsFixture.csproj"/>
     </Folder>
     <Folder Name="/tests/slices/">
         <Project Path="tests/SkyCD.UI.Tests/Slice/SkyCD.UI.Standalone.Tests/SkyCD.UI.Standalone.Tests.csproj"/>

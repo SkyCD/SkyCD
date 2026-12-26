@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using IconPacks.Avalonia;
@@ -37,6 +40,40 @@ public sealed class PluginMarketplaceOptionsTests
         item.ErrorMessage = "Test failure";
         Assert.Equal("Installation failed", item.DetailStatusLabel);
         Assert.Equal("Retry", item.PrimaryActionLabel);
+    }
+
+    [AvaloniaFact]
+    public async Task ClickingPreselectedMarketplaceRowShowsItsDetails()
+    {
+        var service = new FakeMarketplaceService { Snapshot = SnapshotAt(Package("acme.one", "1.2.0")) };
+        using var vm = CreateViewModel(service);
+        vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == "plugins");
+        await vm.ShowInstalledPluginsCommand.ExecuteAsync(null);
+        vm.IsMarketplaceSectionExpanded = true;
+        var item = Assert.Single(vm.FilteredMarketplacePlugins);
+        Assert.Same(item, vm.SelectedMarketplacePlugin);
+        var window = new OptionsWindow { DataContext = vm, Width = 780, Height = 620 };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            await vm.ShowInstalledPluginsCommand.ExecuteAsync(null);
+            Assert.False(vm.IsMarketplaceBrowseSelected);
+            var title = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
+                label => label.IsEffectivelyVisible && label.Text == item.Title);
+            var point = title.TranslatePoint(new(title.Bounds.Width / 2, title.Bounds.Height / 2), window);
+            Assert.NotNull(point);
+
+            window.MouseDown(point.Value, MouseButton.Left);
+            window.MouseUp(point.Value, MouseButton.Left);
+
+            Assert.True(vm.IsMarketplaceBrowseSelected);
+            Assert.Same(item, vm.SelectedMarketplacePlugin);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
