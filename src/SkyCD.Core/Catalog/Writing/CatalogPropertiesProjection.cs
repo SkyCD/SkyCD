@@ -16,7 +16,7 @@ internal static class CatalogPropertiesProjection
 {
     private static readonly HashSet<string> ReservedSections = new(StringComparer.Ordinal)
     {
-        "nodes", "items", "entries", "catalogScope", "importSummary"
+        "nodes", "items", "entries", "importSummary"
     };
 
     internal static bool IsReservedSection(string name) => ReservedSections.Contains(name);

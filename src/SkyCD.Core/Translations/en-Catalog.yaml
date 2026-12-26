@@ -8,9 +8,6 @@ window:
     native_json_file_path_conflict: "a file also appears as a folder in the path hierarchy"
 file_formats:
   data_loss:
-    legacy_virtual_collections: "Virtual collections"
-    legacy_active_loans: "Active loans"
-    legacy_borrowers: "Borrowers"
     item_line: "{0} ({1:N0})"
     categories:
       entries: "Catalog entries"
