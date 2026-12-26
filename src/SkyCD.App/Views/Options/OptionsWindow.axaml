@@ -927,7 +927,7 @@
                                                            Classes="caption" />
                                                 <SelectableTextBlock Grid.Row="3"
                                                                      Grid.Column="1"
-                                                                     Text="{Binding SelectedMarketplacePlugin.StatusLabel}"
+                                                                     Text="{Binding SelectedMarketplacePlugin.DetailStatusLabel}"
                                                                      TextWrapping="Wrap" />
                                             </Grid>
                                         </StackPanel>

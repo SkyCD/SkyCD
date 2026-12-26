@@ -267,6 +267,9 @@ public static class TextKeys
     public const string PluginUnknownPublisher = "core.window.plugins.unknown_publisher";
     public const string PluginNoRelease = "core.window.plugins.no_release";
     public const string PluginInstallAction = "core.window.plugins.install_action";
+    public const string PluginStatusAvailable = "core.window.plugins.status.available";
+    public const string PluginStatusUpdateAvailable = "core.window.plugins.status.update_available";
+    public const string PluginStatusInstallFailed = "core.window.plugins.status.install_failed";
     public const string PluginUpdateAction = "core.window.plugins.update_action";
     public const string PluginRetryAction = "core.window.plugins.retry_action";
     public const string PluginInstalledAction = "core.window.plugins.installed_action";

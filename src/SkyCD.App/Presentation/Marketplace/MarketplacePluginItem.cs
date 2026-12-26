@@ -163,6 +163,14 @@ public sealed partial class MarketplacePluginItem : ObservableObject
             ? LocalizationService.Current.Get(TextKeys.PluginUpdateAction)
             : LocalizationService.Current.Get(TextKeys.PluginInstallAction);
 
+    public string DetailStatusLabel => State switch
+    {
+        MarketplacePluginItemState.Available => LocalizationService.Current.Get(TextKeys.PluginStatusAvailable),
+        MarketplacePluginItemState.UpdateAvailable => LocalizationService.Current.Get(TextKeys.PluginStatusUpdateAvailable),
+        MarketplacePluginItemState.Failed => LocalizationService.Current.Get(TextKeys.PluginStatusInstallFailed),
+        _ => StatusLabel
+    };
+
     public string InstalledVersionLabel => IsInstalled
         ? ActiveVersion!
         : LocalizationService.Current.Get(TextKeys.PluginNotInstalled);
@@ -286,6 +294,7 @@ public sealed partial class MarketplacePluginItem : ObservableObject
         OnPropertyChanged(nameof(IsCatalogOwned));
         OnPropertyChanged(nameof(InstalledPluginId));
         OnPropertyChanged(nameof(StatusLabel));
+        OnPropertyChanged(nameof(DetailStatusLabel));
         OnPropertyChanged(nameof(PrimaryActionLabel));
         OnPropertyChanged(nameof(InstalledVersionLabel));
         OnPropertyChanged(nameof(VersionSummary));
