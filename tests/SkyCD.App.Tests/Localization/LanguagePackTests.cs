@@ -295,7 +295,7 @@ public sealed class LanguagePackTests : IDisposable
     private static LocalizationService CreateLocalizer(string? languageDirectory = null, string? userDirectory = null)
     {
         var service = new LocalizationService(languageDirectory, userDirectory);
-        AppControlTranslations.Register(service);
+        HostLocalization.RegisterControlCatalog(service);
         return service;
     }
 }

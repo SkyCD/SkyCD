@@ -1,5 +1,4 @@
 using SkyCD.App.Localization;
-using SkyCD.Core.Localization;
 using System;
 using Avalonia;
 using Avalonia.Headless;
@@ -7,8 +6,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml.Styling;
 using SkyCD.UI.Styles;
 using SkyCD.App.Icons;
-using SkyCD.Presentation.Localization;
-using SkyCD.UI.Localization;
 using SkyCD.Presentation.ViewModels;
 
 [assembly: AvaloniaTestApplication(typeof(SkyCD.UI.Tests.TestAppBuilder))]
@@ -19,10 +16,7 @@ public static class TestAppBuilder
 {
     static TestAppBuilder()
     {
-        AppControlTranslations.Register(LocalizationService.Current);
-        CoreTranslations.Register(LocalizationService.Current);
-        LocalizationService.Current.RegisterEmbeddedCoreCatalog(
-            typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
+        HostLocalization.Register(userLanguageDirectory: null);
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

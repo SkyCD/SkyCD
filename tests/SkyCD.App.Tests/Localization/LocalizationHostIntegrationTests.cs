@@ -25,7 +25,9 @@ public sealed class LocalizationHostIntegrationTests
     [Fact]
     public void SharedHostRegistration_IsAvailableToSiblingContainersAndPluginRefresh()
     {
-        ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
+        var localizer = ServiceProvider.ResolveHost<ILocalizationService>();
+        Assert.Same(LocalizationService.Current, localizer);
+        Assert.Equal("Catalog password", localizer.Get(AppUiKeys.CatalogPasswordTitle, CultureInfo.GetCultureInfo("en")));
         using var application = ServiceProvider.RegisterChildContainer(static registrator =>
             registrator.Register<LocalizationConsumer>());
         using var sibling = ServiceProvider.RegisterChildContainer(static registrator =>
@@ -44,7 +46,7 @@ public sealed class LocalizationHostIntegrationTests
     public void EmbeddedHostCatalogSuppliesAppStringsWithoutInstalledLanguagePacks()
     {
         var service = new LocalizationService(languageDirectory: string.Empty);
-        AppControlTranslations.Register(service);
+        HostLocalization.RegisterControlCatalog(service);
         var english = CultureInfo.GetCultureInfo("en");
 
         Assert.Equal(AppUiKeys.CatalogPasswordTitle, service.Get(AppUiKeys.CatalogPasswordTitle, english));

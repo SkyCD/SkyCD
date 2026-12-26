@@ -15,7 +15,10 @@ namespace SkyCD.Core.DependencyInjection;
 public static class ServiceProvider
 {
     private static readonly IContainer MainContainer;
-    private static IContainer _pluginServiceProvider;
+    private static readonly Lazy<IContainer> InitialPluginContainer = new(() =>
+        CreatePluginsChildContainer(ResolveHost<PluginManager>().Plugins.ToList()));
+    private static IContainer? _pluginServiceProvider;
+    private static IContainer PluginContainer => _pluginServiceProvider ?? InitialPluginContainer.Value;
     private static bool pluginsRegistered;
 
     static ServiceProvider()
@@ -26,8 +29,6 @@ public static class ServiceProvider
         AddRegistrator<CommonRuntimeServiceRegistrator>();
         AddRegistrator<CouchbaseServiceRegistrator>();
         AddRegistrator<PluginServiceRegistrator>();
-
-        _pluginServiceProvider = CreatePluginsChildContainer();
     }
 
     /// <summary>
@@ -38,17 +39,14 @@ public static class ServiceProvider
 
     public static void ReregisterPluginsService()
     {
-        var oldPluginServiceProvider = _pluginServiceProvider;
-        _pluginServiceProvider = CreatePluginsChildContainer();
+        var oldPluginServiceProvider = PluginContainer;
+        _pluginServiceProvider = CreatePluginsChildContainer(ResolveHost<PluginManager>().Plugins.ToList());
         pluginsRegistered = true;
         oldPluginServiceProvider.Dispose();
     }
 
-    private static IContainer CreatePluginsChildContainer()
+    private static IContainer CreatePluginsChildContainer(IReadOnlyList<DiscoveredPlugin> plugins)
     {
-        var pluginManager = Resolve<PluginManager>();
-        var plugins = pluginManager.Plugins.ToList();
-
         var child = MainContainer.CreateChild();
         PluginServiceRegistrator.RegisterServices(child, plugins);
 
@@ -75,16 +73,8 @@ public static class ServiceProvider
     public static T Resolve<T>()
         where T : notnull
     {
-        if (_pluginServiceProvider is not null)
-        {
-            var pluginService = _pluginServiceProvider.Resolve<T>(IfUnresolved.ReturnDefault);
-            if (pluginService is not null)
-            {
-                return pluginService;
-            }
-        }
-
-        return MainContainer.Resolve<T>();
+        var pluginService = PluginContainer.Resolve<T>(IfUnresolved.ReturnDefault);
+        return pluginService is not null ? pluginService : MainContainer.Resolve<T>();
     }
 
     /// <summary>Resolves an application-lifetime service outside the replaceable plugin container.</summary>
@@ -95,20 +85,28 @@ public static class ServiceProvider
     /// container and cannot see these registrations, so hosts must resolve them through this facade.
     /// </summary>
     internal static IReadOnlyCollection<Type> PluginRuntimeServiceTypes =>
-        _pluginServiceProvider is null
-            ? []
-            : _pluginServiceProvider.GetServiceRegistrations()
-                .Select(static registration => registration.ServiceType)
-                .Where(static type => type is not null)
-                .Distinct()
-                .ToArray();
+        PluginContainer.GetServiceRegistrations()
+            .Select(static registration => registration.ServiceType)
+            .Where(static type => type is not null)
+            .Distinct()
+            .ToArray();
 
     public static IContainer RegisterChildContainer(Action<IRegistrator> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
+        // Resolve runtime dependencies from the host before a child can resolve them.
+        _ = PluginContainer;
         var child = MainContainer.CreateChild();
         configure(child);
         return child;
+    }
+
+    /// <summary>Registers a singleton shared by host and child containers.</summary>
+    public static void RegisterHostSingleton<TService>(Func<TService> factory)
+        where TService : class
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        MainContainer.RegisterDelegate<TService>(_ => factory(), Reuse.Singleton);
     }
 
     /// <summary>Shares a host service with application and plugin child containers.</summary>
@@ -122,16 +120,8 @@ public static class ServiceProvider
     public static object Resolve(Type serviceType, object? serviceKey = null)
     {
         ArgumentNullException.ThrowIfNull(serviceType);
-        if (_pluginServiceProvider is not null)
-        {
-            var pluginService = _pluginServiceProvider.Resolve(serviceType, serviceKey: serviceKey, ifUnresolved: IfUnresolved.ReturnDefault);
-            if (pluginService is not null)
-            {
-                return pluginService;
-            }
-        }
-
-        return MainContainer.Resolve(serviceType, serviceKey: serviceKey);
+        return PluginContainer.Resolve(serviceType, serviceKey: serviceKey, ifUnresolved: IfUnresolved.ReturnDefault)
+            ?? MainContainer.Resolve(serviceType, serviceKey: serviceKey);
     }
 }
 

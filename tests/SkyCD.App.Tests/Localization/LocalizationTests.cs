@@ -29,7 +29,7 @@ public class LocalizationTests : IDisposable
     public void ComponentRegistration_LoadsEmbeddedCoreCatalog()
     {
         var service = new LocalizationService();
-        AppControlTranslations.Register(service);
+        HostLocalization.RegisterControlCatalog(service);
 
         Assert.Equal("Cancel", service.Get(UiKeys.Cancel, CultureInfo.GetCultureInfo("en")));
     }

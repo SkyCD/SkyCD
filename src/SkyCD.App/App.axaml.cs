@@ -380,7 +380,6 @@ public partial class App : Avalonia.Application
     internal static IContainer CreateAppServiceProvider()
     {
         ServiceProvider.RegisterInstance(new DesktopStatusBarService());
-        ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
         ServiceProvider.RegisterInstance<PluginMenuExceptionTranslator>(
             (pluginId, exception) => LocalizationService.Current.FindExceptionTranslation(exception, pluginId));
         ServiceProvider.RegisterInstance<PluginTranslationResolver>(
