@@ -23,6 +23,23 @@ namespace SkyCD.UI.Tests;
 public sealed class PluginMarketplaceOptionsTests
 {
     [AvaloniaFact]
+    public void AdditionalInfoStatusDescribesTheStateRatherThanTheAction()
+    {
+        var package = Package("acme.one", "2.0.0");
+        var item = new MarketplacePluginItem(package);
+        Assert.Equal("Available", item.DetailStatusLabel);
+        Assert.Equal("Install", item.PrimaryActionLabel);
+
+        var installed = new MarketplacePluginItem(package, ActiveState(package.PackageId, "1.0.0"));
+        Assert.Equal("Update available", installed.DetailStatusLabel);
+        Assert.Equal("Update", installed.PrimaryActionLabel);
+
+        item.ErrorMessage = "Test failure";
+        Assert.Equal("Installation failed", item.DetailStatusLabel);
+        Assert.Equal("Retry", item.PrimaryActionLabel);
+    }
+
+    [AvaloniaFact]
     public async Task CachedRowsStayVisibleWithoutLoadingIndicatorDuringRefresh()
     {
         var refresh = new TaskCompletionSource<PluginCatalogSnapshot>();

@@ -71,6 +71,10 @@ window:
     unknown_publisher: "Unknown publisher"
     no_release: "No release"
     install_action: "Install"
+    status:
+      available: "Available"
+      update_available: "Update available"
+      install_failed: "Installation failed"
     update_action: "Update"
     retry_action: "Retry"
     installed_action: "Installed"

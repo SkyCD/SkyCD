@@ -71,6 +71,10 @@ window:
     unknown_publisher: "Nežinomas leidėjas"
     no_release: "Nėra leidimo"
     install_action: "Įdiegti"
+    status:
+      available: "Galima įdiegti"
+      update_available: "Yra naujinys"
+      install_failed: "Įdiegti nepavyko"
     update_action: "Atnaujinti"
     retry_action: "Bandyti dar kartą"
     installed_action: "Įdiegta"
