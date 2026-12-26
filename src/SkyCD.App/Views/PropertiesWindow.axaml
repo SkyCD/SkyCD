@@ -4,7 +4,7 @@
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
-        xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
+        xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels"
         xmlns:g="clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI.Components"
         xmlns:rt="clr-namespace:SkyCD.UI.Controls.RichText;assembly=SkyCD.UI.Components"
         xmlns:rating="clr-namespace:SkyCD.UI.Controls.Rating;assembly=SkyCD.UI.Components"

@@ -21,7 +21,7 @@ public sealed class PreviewPaneUiContractTests
 
         Assert.DoesNotContain("MediaPreviewPane", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"PreviewTabContent\"", xaml, StringComparison.Ordinal);
-        var code = ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "PropertiesTabs", "PreviewPropertiesTab.cs");
+        var code = ReadRepoFile("src", "SkyCD.App", "Presentation", "ViewModels", "PropertiesTabs", "PreviewPropertiesTab.cs");
         Assert.Contains("Preview?.HasPreview == true", code, StringComparison.Ordinal);
         Assert.Contains("<Image Source=\"{Binding Preview.PreviewImage}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.Name=\"{Binding Preview.PreviewAutomationName}\"", xaml, StringComparison.Ordinal);
@@ -67,7 +67,7 @@ public sealed class PreviewPaneUiContractTests
     {
         foreach (var culture in new[] { "en", "lt" })
         {
-            var yaml = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{culture}-Preview.yaml");
+            var yaml = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{culture}-Preview.yaml");
 
             Assert.Contains("pane:", yaml, StringComparison.Ordinal);
             Assert.Contains("state_stale:", yaml, StringComparison.Ordinal);

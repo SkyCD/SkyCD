@@ -41,8 +41,8 @@ overlay, so in-app drags are unaffected.
 
 ## Code map
 
-- `src/SkyCD.Presentation/ViewModels/DropSourceResolver.cs` — payload classification.
-- `src/SkyCD.Presentation/ViewModels/Scanning/AddToListDialogViewModel.cs` — `ApplyDroppedSources` prefill and
+- `src/SkyCD.App/Presentation/ViewModels/DropSourceResolver.cs` — payload classification.
+- `src/SkyCD.App/Presentation/ViewModels/Scanning/AddToListDialogViewModel.cs` — `ApplyDroppedSources` prefill and
   the dropped-root picker.
 - `src/SkyCD.App/Views/Shell/MainWindow.axaml(.cs)` — window-level drop handlers and the overlay.
 - `src/SkyCD.App/Views/Scanning/AddToListWindow.axaml` — the picker shown for multiple dropped roots.

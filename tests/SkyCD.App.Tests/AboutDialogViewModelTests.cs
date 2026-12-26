@@ -215,8 +215,8 @@ public class AboutDialogViewModelTests
     }
 
     [Theory]
-    [InlineData("presentation")]
-    [InlineData("PRESENTATION")]
+    [InlineData("skycd.app")]
+    [InlineData("SKYCD.APP")]
     public void AssemblyFilterText_FiltersByNameCaseInsensitive(string filter)
     {
         using var workspace = new TestWorkspace();
@@ -263,7 +263,7 @@ public class AboutDialogViewModelTests
             loadedAssemblies: [typeof(string).Assembly, typeof(AboutDialogViewModel).Assembly],
             baseDirectory: workspace.Root);
 
-        vm.AssemblyFilterText = "presentation";
+        vm.AssemblyFilterText = "skycd.app";
         vm.AssemblyFilterText = string.Empty;
 
         Assert.Equal(vm.LoadedAssemblies.Count, vm.FilteredAssemblies.Count);

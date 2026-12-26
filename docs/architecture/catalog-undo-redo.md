@@ -6,10 +6,10 @@ multi-selection deletion from #406 and the media cache from #436/#437.
 Code:
 
 - `src/SkyCD.Core/UndoRedo/` — the generic bounded history, action contract and capacity notifications
-- `src/SkyCD.Presentation/UndoRedo/` — catalog-specific manager, actions and cache pins
-- `src/SkyCD.Presentation/ViewModels/Shell/MainWindowViewModel.cs` — deletion snapshots, undo/redo commands,
+- `src/SkyCD.App/Presentation/UndoRedo/` — catalog-specific manager, actions and cache pins
+- `src/SkyCD.App/Presentation/ViewModels/Shell/MainWindowViewModel.cs` — deletion snapshots, undo/redo commands,
   retention reclaim
-- `src/SkyCD.Presentation/Staging/CatalogScanPublisher.cs` — publication reporting whether undo was recorded
+- `src/SkyCD.App/Presentation/Staging/CatalogScanPublisher.cs` — publication reporting whether undo was recorded
 
 ## What is reversible
 

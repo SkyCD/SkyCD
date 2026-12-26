@@ -31,7 +31,6 @@
         <ProjectReference Include="../Fixtures/SkyCD.Plugin.Sample.CatalogFixture/SkyCD.Plugin.Sample.CatalogFixture.csproj"/>
         <ProjectReference Include="../SkyCD.Plugin.Runtime.Tests/Fixtures/SkyCD.Plugin.Host.SettingsFixture/SkyCD.Plugin.Host.SettingsFixture.csproj" />
         <ProjectReference Include="..\..\src\SkyCD.App\SkyCD.App.csproj" />
-        <ProjectReference Include="..\..\src\SkyCD.Presentation\SkyCD.Presentation.csproj" />
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj" />
     </ItemGroup>
     <ItemGroup>

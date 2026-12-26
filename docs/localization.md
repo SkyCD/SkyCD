@@ -74,7 +74,7 @@ An explicit culture passed to `Get` only controls that lookup.
 
 The `SkyCD.UI.Components` package owns the labels used by reusable controls.
 SkyCD registers those catalogs with `ComponentTranslations.Register` before
-adding its desktop and CLI catalogs from `SkyCD.Presentation/Translations`.
+adding its desktop and CLI catalogs from `SkyCD.App/Presentation/Translations`.
 Application entries can override component defaults. When changing a shared
 control label, update the corresponding SkyCD entry when the app overrides it.
 The desktop plugin management screen ships its own labels in

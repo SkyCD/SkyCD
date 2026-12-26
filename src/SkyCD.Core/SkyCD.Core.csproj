@@ -26,7 +26,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SkyCD.Plugin.Runtime.Tests" />
-    <InternalsVisibleTo Include="SkyCD.Presentation" />
     <InternalsVisibleTo Include="SkyCD.App" />
     <InternalsVisibleTo Include="SkyCD.App.Tests" />
     <InternalsVisibleTo Include="SkyCD.Cli" />
