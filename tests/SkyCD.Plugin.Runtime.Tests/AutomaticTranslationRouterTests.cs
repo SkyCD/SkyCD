@@ -36,8 +36,16 @@ public sealed class AutomaticTranslationRouterTests
         var router = new PluginAutomaticTranslationServices(() => active, NullLogger.Instance);
 
         Assert.Collection(router.Configured,
-            free => Assert.Equal("provider/free", free.Id),
-            paid => Assert.Equal("provider/paid", paid.Id));
+            free =>
+            {
+                Assert.Equal("provider/free", free.Id);
+                Assert.Equal(provider.Icon, free.Icon);
+            },
+            paid =>
+            {
+                Assert.Equal("provider/paid", paid.Id);
+                Assert.Equal(provider.PaidIcon, paid.Icon);
+            });
 
         Assert.Equal("paid:hello:en:de", await router.TranslateAsync("provider/paid", "hello", "en", "de", default));
         await Assert.ThrowsAsync<AutomaticTranslatorUnavailableException>(
@@ -54,8 +62,10 @@ public sealed class AutomaticTranslationRouterTests
     private sealed class TranslationProvider : IAutomaticTranslatorCapability
     {
         public string Name => "Provider";
-        public byte[] Icon => [];
-        public IReadOnlyList<AutomaticTranslationMethod> Methods => [new("free", "Free"), new("paid", "Paid")];
+        public byte[] Icon { get; } = [1];
+        public byte[] PaidIcon { get; } = [2];
+        public IReadOnlyList<AutomaticTranslationMethod> Methods =>
+            [new("free", "Free"), new("paid", "Paid") { Icon = PaidIcon }];
 
         public bool PaidConfigured { get; set; }
 
