@@ -1130,11 +1130,6 @@
         "resolved": "0.2.3",
         "contentHash": "Cmd8uQa9zy/6YaCUvIXwcwXZrRPWDqm8tbdcvk/M0nghoHFxeDjfC9+1O7/4aEwH004JWQdEuNI46myn3mwFJQ=="
       },
-      "SkyCD.Resource.Icons.Lobe": {
-        "type": "Transitive",
-        "resolved": "6.21.0",
-        "contentHash": "kSmfXXndfpWSGTISvsAp9qP0Y8Fm0v2+UiL97Gi4L6R+NOLbKFfQVMGH/aXkVe34RAD8fN7WsYePppDT93BtWg=="
-      },
       "SkyCD.Runtime.Environments": {
         "type": "Transitive",
         "resolved": "0.1.0-alpha.1",
@@ -1596,9 +1591,7 @@
         "type": "Project",
         "dependencies": {
           "Avalonia.Themes.Simple": "[12.1.6, )",
-          "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
           "SkyCD.UI.Components": "[0.2.1, 0.2.1]",
-          "SkyCD.UI.Imaging": "[0.5.0, )",
           "SkyCD.UI.Localization": "[0.2.1, 0.2.1]",
           "YamlDotNet": "[18.1.2, )"
         }
