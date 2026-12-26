@@ -99,6 +99,5 @@ flat-geometry approach as the Twemoji pipeline:
 
 ## Attribution
 
-The app ships the package notice and MIT license under
-`src/SkyCD.App/third-party-licenses/SkyCD.Resource.Icons.LlmBackends/`.
-The accompanying artwork notices are in separate folders by upstream project.
+The OpenAI Compatible plugin ships the local backend artwork notices in its
+[third-party license folders](https://github.com/SkyCD/SkyCD.Plugin.Ai.OpenAiCompatible/tree/main/third-party-licenses).

@@ -1,4 +1,0 @@
-vLLM documentation logo (resized)
-Source: https://github.com/vllm-project/vllm/blob/f9d1824a770f01e681fef8adb4b4bbe506e080aa/docs/assets/logos/vllm-logo-only-light.png
-License: Apache License 2.0
-Usage guidelines: https://github.com/vllm-project/media-kit

@@ -209,12 +209,6 @@
           "IconifyBundle.Twemoji": "0.3.1"
         }
       },
-      "SkyCD.Resource.Icons.LlmBackends": {
-        "type": "Direct",
-        "requested": "[0.2.3, )",
-        "resolved": "0.2.3",
-        "contentHash": "Cmd8uQa9zy/6YaCUvIXwcwXZrRPWDqm8tbdcvk/M0nghoHFxeDjfC9+1O7/4aEwH004JWQdEuNI46myn3mwFJQ=="
-      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.124, 3.0.0-alpha.124]",

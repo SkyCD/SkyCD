@@ -1,4 +1,0 @@
-llama.cpp earlier server favicon (resized)
-Copyright (c) 2023-2024 The ggml authors
-Source: https://github.com/ggml-org/llama.cpp/blob/296901983700f3c37449bcb555d85d27150a679d/examples/server/public_legacy/favicon.ico
-License: MIT

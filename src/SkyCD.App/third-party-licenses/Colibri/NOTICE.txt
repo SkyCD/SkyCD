@@ -1,5 +1,0 @@
-Colibrì desktop icon
-Copyright 2026 Vincenzo Fornaro
-Source: https://github.com/JustVugg/colibri/tree/main/desktop/src-tauri/icons
-License: Apache License 2.0
-https://www.apache.org/licenses/LICENSE-2.0

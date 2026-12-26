@@ -1,3 +1,0 @@
-SkyCD.Resource.Icons.LlmBackends and bundled artwork
-https://github.com/SkyCD/SkyCD.Resource.Icons.LlmBackends
-Colibrì, Jan, llama.cpp, Ollama, and vLLM artwork is resized proportionally and encoded as multi-frame ICO.
