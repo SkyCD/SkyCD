@@ -73,7 +73,7 @@
         <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.WinCatalog" />
         <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Xml.Export" />
         <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Yaml.Export" />
-        <MarketplaceConformanceSource Include="MarketplaceCatalogImportTests.cs" />
+        <MarketplaceConformanceSource Include="Plugins/MarketplaceCatalogImportTests.cs" />
     </ItemGroup>
     <Import Project="../MarketplaceConformance.targets" />
 </Project>

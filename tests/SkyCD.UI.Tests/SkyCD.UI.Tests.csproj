@@ -24,7 +24,7 @@
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj"/>
     </ItemGroup>
     <ItemGroup Condition="'$(SkyCDLoansTestProject)' == ''">
-        <Compile Remove="OptionsContributedPageLayoutTests.cs" />
+        <Compile Remove="Options/OptionsContributedPageLayoutTests.cs" />
     </ItemGroup>
     <PropertyGroup Condition="'$(SkyCDLoansTestProject)' != ''">
         <NuGetLockFilePath>obj/loans-conformance.packages.lock.json</NuGetLockFilePath>
@@ -33,7 +33,7 @@
         <ProjectReference Include="$(SkyCDLoansTestProject)" />
     </ItemGroup>
     <ItemGroup Condition="'$(SkyCDTagsTestProject)' == ''">
-        <Compile Remove="TagsPluginIntegrationTests.cs" />
+        <Compile Remove="Plugins/TagsPluginIntegrationTests.cs" />
     </ItemGroup>
     <PropertyGroup Condition="'$(SkyCDTagsTestProject)' != ''">
         <NuGetLockFilePath>obj/tags-conformance.packages.lock.json</NuGetLockFilePath>
@@ -42,7 +42,7 @@
         <ProjectReference Include="$(SkyCDTagsTestProject)" />
     </ItemGroup>
     <ItemGroup Condition="'$(SkyCDCollectionsTestProject)' == ''">
-        <Compile Remove="CollectionsPluginIntegrationTests.cs" />
+        <Compile Remove="Plugins/CollectionsPluginIntegrationTests.cs" />
     </ItemGroup>
     <PropertyGroup Condition="'$(SkyCDCollectionsTestProject)' != ''">
         <NuGetLockFilePath>obj/collections-conformance.packages.lock.json</NuGetLockFilePath>
@@ -61,7 +61,7 @@
               SkipUnchangedFiles="true"/>
     </Target>
     <ItemGroup Condition="'$(SkyCDGenDescTestPlugin)' == ''">
-        <Compile Remove="GenDescDialogTests.cs;GenDescOptionsTests.cs" />
+        <Compile Remove="Plugins/GenDescDialogTests.cs;Plugins/GenDescOptionsTests.cs" />
     </ItemGroup>
     <Target Name="CopyGenDescPluginFixture" AfterTargets="Build" Condition="'$(SkyCDGenDescTestPlugin)' != ''">
         <ItemGroup>
