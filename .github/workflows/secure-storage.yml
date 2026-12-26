@@ -9,7 +9,7 @@ on:
       - 'src/SkyCD.App/Views/MainWindow.Options.cs'
       - 'src/SkyCD.App/SkyCD.App.csproj'
       - 'src/SkyCD.App/packages.lock.json'
-      - 'tests/SkyCD.App.Tests/CatalogPasswordStoreTests.cs'
+      - 'tests/SkyCD.App.Tests/Catalog/CatalogPasswordStoreTests.cs'
       - '.github/workflows/secure-storage.yml'
   workflow_dispatch:
 
