@@ -1,10 +1,10 @@
 using System.Runtime.CompilerServices;
-using SkyCD.App.Localization;
+using SkyCD.App.DependencyInjection;
 
 namespace SkyCD.Tests;
 
 internal static class HostTranslationSetup
 {
     [ModuleInitializer]
-    internal static void RegisterCatalogs() => HostLocalization.Register();
+    internal static void RegisterCatalogs() => AppContainer.InitializeHost();
 }

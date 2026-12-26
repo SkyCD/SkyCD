@@ -1,4 +1,4 @@
-using SkyCD.App.Localization;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Localization;
 using System;
 using System.Globalization;
@@ -46,7 +46,7 @@ public sealed class LocalizationHostIntegrationTests
     public void EmbeddedHostCatalogSuppliesAppStringsWithoutInstalledLanguagePacks()
     {
         var service = new LocalizationService(languageDirectory: string.Empty);
-        HostLocalization.RegisterControlCatalog(service);
+        AppContainer.RegisterControlCatalog(service);
         var english = CultureInfo.GetCultureInfo("en");
 
         Assert.Equal(AppUiKeys.CatalogPasswordTitle, service.Get(AppUiKeys.CatalogPasswordTitle, english));

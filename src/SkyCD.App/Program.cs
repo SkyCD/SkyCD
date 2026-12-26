@@ -1,5 +1,5 @@
 using SkyCD.Core.Diagnostics;
-using SkyCD.App.Localization;
+using SkyCD.App.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -25,7 +25,7 @@ sealed class Program
             return;
         }
 
-        var localizer = HostLocalization.Register();
+        var localizer = AppContainer.InitializeHost();
 
         var windowsConsoleAvailable = args.Length > 0 && CliStdIo.TryAttachWindowsConsole();
 

@@ -1,4 +1,4 @@
-using SkyCD.App.Localization;
+using SkyCD.App.DependencyInjection;
 using System;
 using Avalonia;
 using Avalonia.Headless;
@@ -16,7 +16,7 @@ public static class TestAppBuilder
 {
     static TestAppBuilder()
     {
-        HostLocalization.Register();
+        AppContainer.InitializeHost();
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

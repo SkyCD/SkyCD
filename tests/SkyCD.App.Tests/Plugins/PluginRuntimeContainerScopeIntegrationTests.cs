@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -24,7 +25,7 @@ public sealed class PluginRuntimeContainerScopeIntegrationTests : IDisposable
         @"(?<![A-Za-z0-9_])appServiceProvider!?\.Resolve(?:<\s*(?<type>[A-Za-z0-9_.]+)\s*>|\(\s*typeof\(\s*(?<type>[A-Za-z0-9_.]+)\s*\)\s*\))",
         RegexOptions.Compiled);
 
-    private readonly IContainer appContainer = App.CreateAppServiceProvider();
+    private readonly IContainer appContainer = AppContainer.CreateDesktopScope();
 
     public void Dispose() => appContainer.Dispose();
 

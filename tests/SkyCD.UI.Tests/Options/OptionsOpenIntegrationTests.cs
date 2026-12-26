@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using System;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -19,7 +20,7 @@ public sealed class OptionsOpenIntegrationTests
     public void OpenOptions_ShowsTheDialogWithoutAServiceResolutionFailure()
     {
         using var sandbox = new AppDataSandbox();
-        using var services = SkyCD.App.App.CreateAppServiceProvider();
+        using var services = AppContainer.CreateDesktopScope();
         using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
         var window = services.Resolve<MainWindow>();
         window.DataContext = viewModel;

@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,7 +23,7 @@ public sealed class OptionsContainerScopeIntegrationTests : IDisposable
         @"(?<![A-Za-z0-9_.])ServiceProvider\.Resolve<\s*(?<type>[A-Za-z0-9_.]+)\s*>",
         RegexOptions.Compiled);
 
-    private readonly IContainer appContainer = App.CreateAppServiceProvider();
+    private readonly IContainer appContainer = AppContainer.CreateDesktopScope();
     private readonly IContainer hostContainer = ServiceProvider.RegisterChildContainer(static _ => { });
 
     public void Dispose()

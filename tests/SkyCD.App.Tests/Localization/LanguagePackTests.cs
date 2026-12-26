@@ -1,4 +1,4 @@
-using SkyCD.App.Localization;
+using SkyCD.App.DependencyInjection;
 using System;
 using System.Diagnostics;
 using System.Globalization;
@@ -295,7 +295,7 @@ public sealed class LanguagePackTests : IDisposable
     private static LocalizationService CreateLocalizer(string? languageDirectory = null, string? userDirectory = null)
     {
         var service = new LocalizationService(languageDirectory, userDirectory);
-        HostLocalization.RegisterControlCatalog(service);
+        AppContainer.RegisterControlCatalog(service);
         return service;
     }
 }
