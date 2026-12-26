@@ -1,5 +1,7 @@
 # Issue #2420: Provider brand icons
 
+> Historical implementation. Translation providers now own their brand artwork in their standalone plugins. See [issue #3321](https://github.com/SkyCD/SkyCD/issues/3321).
+
 ## Problem
 
 The translation provider picker drew a generic Lucide glyph for every service: a cloud for Google
