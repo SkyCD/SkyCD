@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
@@ -16,7 +15,7 @@ using SkyCD.SDK.UI.Exceptions;
 
 namespace SkyCD.App.Converters;
 
-public sealed class IconConverter : IValueConverter
+public static class IconConverter
 {
     // 400-grade tints stay legible on the dark shell while keeping the sheet colorful.
     private static readonly IBrush[] PackPalette =
@@ -26,30 +25,19 @@ public sealed class IconConverter : IValueConverter
         CreateBrush("#84CC16"), CreateBrush("#2DD4BF"), CreateBrush("#E879F9"), CreateBrush("#FCD34D")
     ];
 
-    private readonly Func<object?, object?, object?> convert;
-
-    private IconConverter(Func<object?, object?, object?> convert)
-    {
-        this.convert = convert;
-    }
-
-    public static IconConverter Catalog { get; } = new(static (value, parameter) =>
+    public static FuncValueConverter<object, object, IImage?> Catalog { get; } = new(static (value, parameter) =>
         CatalogIconResolver.Resolve(value?.ToString(),
             parameter is int pixelSize ? pixelSize : CatalogIconResolver.DefaultIconSize));
 
-    public static IconConverter Menu { get; } = new(static (value, _) => ConvertMenu(value));
+    public static FuncValueConverter<object, object?> Menu { get; } = new(ConvertMenu);
 
-    public static IconConverter Marketplace { get; } = new(static (value, _) => ConvertMarketplace(value));
+    public static FuncValueConverter<object, Control?> Marketplace { get; } = new(ConvertMarketplace);
 
-    public static IconConverter StatusBadge { get; } = new(static (value, _) => ConvertStatus(value, usePackColor: false));
+    public static FuncValueConverter<object, Control?> StatusBadge { get; } =
+        new(static value => ConvertStatus(value, usePackColor: false));
 
-    public static IconConverter StatusPickerTile { get; } = new(static (value, _) => ConvertStatus(value, usePackColor: true));
-
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => convert(value, parameter);
-
-    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => throw new NotSupportedException();
+    public static FuncValueConverter<object, Control?> StatusPickerTile { get; } =
+        new(static value => ConvertStatus(value, usePackColor: true));
 
     private static Control? ConvertStatus(object? value, bool usePackColor) =>
         value is string key
