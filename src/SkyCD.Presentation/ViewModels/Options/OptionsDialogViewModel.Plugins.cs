@@ -79,15 +79,14 @@ public partial class OptionsDialogViewModel
             : "core.window.plugins.installed_expand.tooltip");
 
     public bool ShowMarketplacePaneEmptyState =>
-        IsMarketplaceSectionExpanded && !IsMarketplaceOffline && !IsMarketplaceLoading &&
+        !IsMarketplaceOffline && !IsMarketplaceLoading &&
         (marketplaceCatalogIsEmpty || allMarketplaceItems.Count > 0 && !marketplaceHasBrowseItems);
 
     public bool ShowMarketplacePaneFilterEmptyState =>
-        IsMarketplaceSectionExpanded && !IsMarketplaceOffline && !IsMarketplaceLoading &&
+        !IsMarketplaceOffline && !IsMarketplaceLoading &&
         marketplaceHasBrowseItems && FilteredMarketplacePlugins.Count == 0;
 
-    public bool ShowMarketplacePaneList =>
-        IsMarketplaceSectionExpanded && FilteredMarketplacePlugins.Count > 0;
+    public bool ShowMarketplacePaneList => FilteredMarketplacePlugins.Count > 0;
 
     public bool HasAvailableMarketplaceUpdates =>
         allMarketplaceItems.Any(static item => item.UpdateAvailable);
@@ -164,10 +163,6 @@ public partial class OptionsDialogViewModel
 
     partial void OnIsMarketplaceSectionExpandedChanged(bool value)
     {
-        OnPropertyChanged(nameof(ShowMarketplacePaneEmptyState));
-        OnPropertyChanged(nameof(ShowMarketplacePaneFilterEmptyState));
-        OnPropertyChanged(nameof(ShowMarketplacePaneList));
-
         if (value)
         {
             EnsureMarketplaceSnapshot();
