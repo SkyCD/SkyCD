@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
-        xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
+        xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels"
         xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox;assembly=SkyCD.UI.Components"
         x:Class="SkyCD.App.Views.CatalogFindWindow"
         x:DataType="vm:CatalogFindDialogViewModel"

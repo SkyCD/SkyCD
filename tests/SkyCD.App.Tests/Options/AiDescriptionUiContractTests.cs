@@ -116,7 +116,7 @@ public sealed class AiDescriptionUiContractTests
 
         foreach (var language in new[] { "en", "lt" })
         {
-            var ui = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-UI.yaml");
+            var ui = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{language}-UI.yaml");
             Assert.Contains("ai_provider_category:", ui, StringComparison.Ordinal);
         }
     }
@@ -126,9 +126,9 @@ public sealed class AiDescriptionUiContractTests
     {
         foreach (var language in new[] { "en", "lt" })
         {
-            var ui = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-UI.yaml");
-            var text = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-Text.yaml");
-            var metadata = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-Metadata.yaml");
+            var ui = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{language}-UI.yaml");
+            var text = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{language}-Text.yaml");
+            var metadata = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{language}-Metadata.yaml");
 
             foreach (var key in new[]
                      {

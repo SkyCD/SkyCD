@@ -35,7 +35,7 @@ public sealed class MainWindowStartupRestoreTests
     public void FeatureDataChanges_DoNotRebuildTheViewWhileTheCatalogLoads()
     {
         var handler = ExtractMethod(
-            ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "Scanning", "MainWindowViewModel.LiveSources.cs"),
+            ReadRepoFile("src", "SkyCD.App", "Presentation", "ViewModels", "Scanning", "MainWindowViewModel.LiveSources.cs"),
             "internal void RefreshAfterPluginItemPropertyEdit(");
 
         var loadingGuard = handler.IndexOf("if (IsCatalogLoading)", StringComparison.Ordinal);

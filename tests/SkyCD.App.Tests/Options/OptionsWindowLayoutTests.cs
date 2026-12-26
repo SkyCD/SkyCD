@@ -263,7 +263,7 @@ public class OptionsWindowLayoutTests
     {
         foreach (var culture in new[] { "en", "lt" })
         {
-            var yaml = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{culture}-UI.yaml");
+            var yaml = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{culture}-UI.yaml");
 
             Assert.Contains("toolbars:", yaml, StringComparison.Ordinal);
         }

@@ -29,7 +29,7 @@ public static class PluginRuntimeProfile
         "SkyCD.UI",
         "SkyCD.UI.Components",
         "SkyCD.UI.Localization",
-        "SkyCD.Presentation",
+        "SkyCD.App",
         // The catalog provider exposes Documents types backed by these repository assemblies.
         "SkyCD.Documents",
         "SkyCD.Database.CouchbaseLite",

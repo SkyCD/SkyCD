@@ -202,7 +202,7 @@ public sealed class MenuThemeLayoutTests
     [Fact]
     public void Separators_AreStillDashHeadersInTheViewModel()
     {
-        var viewModel = ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "Shell", "MainWindowViewModel.cs");
+        var viewModel = ReadRepoFile("src", "SkyCD.App", "Presentation", "ViewModels", "Shell", "MainWindowViewModel.cs");
 
         // The framework turns a "-" header into a real separator (non-focusable, not hit-testable),
         // so the separators and keyboard navigation must keep flowing through this contract.

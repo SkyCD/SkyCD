@@ -35,7 +35,6 @@
     <ItemGroup>
         <PackageReference Include="MimeDb.Net" Version="[1.54.0]" GeneratePathProperty="true" />
         <Content Include="$(PkgMimeDb_Net)/db.json" Link="db.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-        <InternalsVisibleTo Include="SkyCD.Presentation" />
         <InternalsVisibleTo Include="SkyCD.App" />
     </ItemGroup>
 </Project>
