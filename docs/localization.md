@@ -4,7 +4,7 @@ SkyCD uses a shared `ILocalizationService` for presentation code and an Avalonia
 `TranslateExtension` for XAML. The `SkyCD.UI.Localization` NuGet package provides
 the service, YAML catalog loading, language packs, and Avalonia bindings.
 SkyCD ships its own translation catalogs. The host adapters in
-[`SkyCD.Core/Localization`](../src/SkyCD.Core/Localization) load plugin catalogs
+[`SkyCD.App/Core/Localization`](../src/SkyCD.App/Core/Localization) load plugin catalogs
 and resolve translated plugin exceptions using the contracts in
 `SkyCD.SDK.Localization`.
 
@@ -74,7 +74,7 @@ An explicit culture passed to `Get` only controls that lookup.
 
 The `SkyCD.UI.Components` package owns the labels used by reusable controls.
 SkyCD registers those catalogs with `ComponentTranslations.Register` before
-adding its desktop and CLI catalogs from `SkyCD.App/Presentation/Translations`.
+adding its desktop and CLI catalogs from `SkyCD.App/Translations/Presentation`.
 Application entries can override component defaults. When changing a shared
 control label, update the corresponding SkyCD entry when the app overrides it.
 The desktop plugin management screen ships its own labels in

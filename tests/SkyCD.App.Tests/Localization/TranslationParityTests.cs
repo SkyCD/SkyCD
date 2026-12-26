@@ -128,17 +128,12 @@ public sealed class TranslationParityTests
 
     private static Dictionary<string, Dictionary<string, string>> TranslationFiles(string culture)
     {
-        var app = Path.Combine(FindRepoRoot(), "src", "SkyCD.App");
-        var catalogs = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
-        foreach (var directory in new[] { app, Path.Combine(app, "Presentation") })
-        {
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(directory, "Translations"), culture + "-*.yaml"))
-            {
-                catalogs.Add(Path.GetFileName(directory) + Path.GetFileName(file)[2..], ReadEntries(File.ReadLines(file)));
-            }
-        }
+        var translations = Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Translations");
+        var catalogs = Directory.EnumerateFiles(translations, culture + "-*.yaml", SearchOption.AllDirectories)
+            .ToDictionary(file => Path.GetFileName(file)[3..], file => ReadEntries(File.ReadLines(file)),
+                StringComparer.Ordinal);
 
-        Assert.Contains("SkyCD.App-Controls.yaml", catalogs.Keys);
+        Assert.Contains("Controls.yaml", catalogs.Keys);
         return catalogs;
     }
 

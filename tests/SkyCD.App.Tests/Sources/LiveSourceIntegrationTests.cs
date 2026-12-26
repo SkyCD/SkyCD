@@ -7,7 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Couchbase.Lite;
@@ -168,20 +167,29 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(123456L, restored.Date.Ticks % TimeSpan.TicksPerSecond / 10);
     }
 
-    [Fact]
-    public void ActionLogResolvesDocumentTypesFromBeforeAssemblyConsolidation()
+    [Theory]
+    [InlineData("SkyCD.Documents")]
+    [InlineData("SkyCD.Core")]
+    public void ActionLogResolvesDocumentTypesFromBeforeAssemblyConsolidation(string assemblyName)
     {
-        const string json = """
+        using var context = new TestContext();
+        var history = context.ActionLog;
+        using var releaseHistory = (IDisposable)history;
+        var id = Guid.NewGuid();
+        using var document = new MutableDocument(id.ToString("N"));
+        document.SetJSON($$"""
             {
-                "model_type": "SkyCD.Documents.CatalogDocument, SkyCD.Documents, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+                "id": "{{id}}",
+                "model_type": "SkyCD.Documents.CatalogDocument, {{assemblyName}}, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
                 "item_id": "entry",
                 "collection_name": "catalog"
             }
-            """;
+            """);
+        ActionLogStore.Open(context.Catalog.Collection.Database).Save(document);
 
-        var restored = SkyCD.Plugin.Runtime.Storage.PluginModelSerializer.Deserialize<ActionLogItem>(JsonNode.Parse(json)!.AsObject());
-
-        Assert.Equal(typeof(CatalogDocument), restored.ModelType);
+        Assert.Equal(typeof(CatalogDocument), history.FindById(id)!.ModelType);
+        Assert.Equal(id, Assert.Single(history.Where(action => action.ModelType == typeof(CatalogDocument))).Id);
+        Assert.DoesNotContain(history.Where(action => action.ModelType != typeof(CatalogDocument)), action => action.Id == id);
     }
 
     [Fact]

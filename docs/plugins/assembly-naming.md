@@ -112,9 +112,11 @@ is [`Feature.WebBrowser`](https://github.com/SkyCD/SkyCD.Plugin.Feature.WebBrows
 - `tools/scripts/ci/check-naming.ps1` fails when a project folder, `.csproj` name and assembly name
   differ, when a plugin name does not match the grammar or uses an unknown kind, when a production
   plugin uses a surface word, when two projects produce the same assembly simple name, or when a test
-  project does not follow `<subject>.Tests`. A test subject may also be a source-linked folder under
-  `Plugins/Shared/`, which has no assembly of its own. It runs in `.github/workflows/test.yml` and
-  `tools/scripts/ci/validate.ps1`.
+  project does not follow `<subject>.Tests`. A test subject may be a component under
+  `src/SkyCD.App/` when the test project references `SkyCD.App.csproj`. For example,
+  `SkyCD.Cli.Tests` covers the source under `src/SkyCD.App/Cli/`. A source-linked folder
+  under `Plugins/Shared/` can also be a test subject. The gate runs in
+  `.github/workflows/test.yml` and `tools/scripts/ci/validate.ps1`.
 
 ## Plugin ids
 
