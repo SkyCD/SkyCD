@@ -8,9 +8,6 @@ window:
     native_json_file_path_conflict: "failas kelių hierarchijoje taip pat nurodytas kaip aplankas"
 file_formats:
   data_loss:
-    legacy_virtual_collections: "Virtualūs rinkiniai"
-    legacy_active_loans: "Aktyvios paskolos"
-    legacy_borrowers: "Skolininkai"
     item_line: "{0} ({1:N0})"
     categories:
       entries: "Katalogo įrašai"
