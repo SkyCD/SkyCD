@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -23,7 +24,7 @@ public sealed class OptionsRuntimesLayoutTests
     [AvaloniaTheory]
     [InlineData("en")]
     [InlineData("lt")]
-    public void RuntimeSelectorsFitAtMinimumOptionsWidth(string language)
+    public async Task RuntimeSelectorsFitAtMinimumOptionsWidth(string language)
     {
         var localization = LocalizationService.Current;
         var originalServiceCulture = localization.CurrentCulture;
@@ -76,8 +77,18 @@ public sealed class OptionsRuntimesLayoutTests
                 var versionBounds = versionCell.Bounds;
                 var row = Assert.IsType<RuntimeInstallationRow>(versionCell.DataContext);
                 row.ValidationMessage = localization.Get(AppUiKeys.RuntimeSelectionRequiresInstall);
-                Dispatcher.UIThread.RunJobs();
-                window.UpdateLayout();
+                // Showing the outline can queue a separate layout pass after the binding updates.
+                for (var attempt = 0; attempt < 10; attempt++)
+                {
+                    await Dispatcher.UIThread.InvokeAsync(window.UpdateLayout, DispatcherPriority.Background);
+                    if (outline.IsArrangeValid && outline.Bounds.Width > 0 && outline.Bounds.Height > 0)
+                    {
+                        break;
+                    }
+                }
+
+                Assert.True(outline.IsArrangeValid && outline.Bounds.Width > 0 && outline.Bounds.Height > 0,
+                    "The visible runtime validation outline was not arranged.");
 
                 Assert.Equal(versionBounds, versionCell.Bounds);
                 Assert.True(outline.IsEffectivelyVisible);

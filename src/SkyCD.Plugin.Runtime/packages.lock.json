@@ -46,6 +46,12 @@
           "System.Diagnostics.DiagnosticSource": "11.0.0"
         }
       },
+      "MimeDb.Net": {
+        "type": "Direct",
+        "requested": "[1.54.0, 1.54.0]",
+        "resolved": "1.54.0",
+        "contentHash": "t2xYpKw08W/vjLrhg2jrN8NugvjMWWFpZbLPE9hzztlmYbG+EtJt7uJsi1sjH8ttuwOq7wpo1uCj0eLBVv9UuA=="
+      },
       "NuGet.Packaging": {
         "type": "Direct",
         "requested": "[8.0.0, )",
@@ -231,11 +237,6 @@
         "resolved": "11.0.0",
         "contentHash": "HH2akbW2HeY/xeZJA5UceuQQX+1Pv/Kxrz/x4XPoH6wYDtgPIlBeOTZlQXlT+b50b1Ym/xfP+WJCX9FW4uLBXQ=="
       },
-      "MimeDb.Net": {
-        "type": "Transitive",
-        "resolved": "1.54.0",
-        "contentHash": "t2xYpKw08W/vjLrhg2jrN8NugvjMWWFpZbLPE9hzztlmYbG+EtJt7uJsi1sjH8ttuwOq7wpo1uCj0eLBVv9UuA=="
-      },
       "Newtonsoft.Json": {
         "type": "Transitive",
         "resolved": "13.0.3",
@@ -305,14 +306,6 @@
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
           "SkyCD.SDK": "[3.0.0-alpha.122, 3.0.0-alpha.122]",
           "SkyCD.Text.Formatting": "[1.1.4, 1.1.4]"
-        }
-      },
-      "skycd.plugin.host": {
-        "type": "Project",
-        "dependencies": {
-          "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "MimeDb.Net": "[1.54.0, 1.54.0]",
-          "SkyCD.SDK": "[3.0.0-alpha.122, 3.0.0-alpha.122]"
         }
       }
     }

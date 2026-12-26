@@ -143,9 +143,16 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
                 continue;
             }
 
+            var (identityName, moduleVersionId) = ReadAssemblyIdentity(entryPath);
+            // The runtime contains built-in capabilities that are registered by the host.
+            if (string.Equals(identityName, typeof(AssembliesListFactory).Assembly.GetName().Name,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             // Reuse a host-loaded copy of this exact build so test seams keep the same static state.
             // A different build with the same assembly name still needs its own context.
-            var moduleVersionId = ReadModuleVersionId(entryPath);
             var alreadyLoaded = AssemblyLoadContext.Default.Assemblies.FirstOrDefault(assembly =>
                 string.Equals(assembly.GetName().Name, assemblyName, StringComparison.OrdinalIgnoreCase) &&
                 assembly.ManifestModule.ModuleVersionId == moduleVersionId);
@@ -174,12 +181,12 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         }
     }
 
-    private static Guid ReadModuleVersionId(string assemblyPath)
+    private static (string Name, Guid ModuleVersionId) ReadAssemblyIdentity(string assemblyPath)
     {
         using var stream = new FileStream(assemblyPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var peReader = new PEReader(stream);
         var reader = peReader.GetMetadataReader();
-        return reader.GetGuid(reader.GetModuleDefinition().Mvid);
+        return (reader.GetString(reader.GetAssemblyDefinition().Name), reader.GetGuid(reader.GetModuleDefinition().Mvid));
     }
 
     private static PathAssemblyResolver CreateMetadataResolver(string directory, IReadOnlyCollection<string> roots,

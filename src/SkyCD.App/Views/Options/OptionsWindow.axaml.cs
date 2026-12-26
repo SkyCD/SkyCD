@@ -430,6 +430,28 @@ public partial class OptionsWindow : Window
         }
     }
 
+    private void OnInstalledPluginRowTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is OptionsDialogViewModel { IsMarketplaceBrowseSelected: true } vm &&
+            e.Source is Visual source &&
+            source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is OptionsPluginItem item &&
+            ReferenceEquals(vm.SelectedPlugin, item))
+        {
+            vm.ShowInstalledPluginsCommand.Execute(null);
+        }
+    }
+
+    private void OnMarketplacePluginRowTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is OptionsDialogViewModel { IsMarketplaceBrowseSelected: false } vm &&
+            e.Source is Visual source &&
+            source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is MarketplacePluginItem item &&
+            ReferenceEquals(vm.SelectedMarketplacePlugin, item))
+        {
+            vm.ShowMarketplacePluginsCommand.Execute(null);
+        }
+    }
+
     private async void OnLoadPages(object? sender, EventArgs e)
     {
         hasOpened = true;

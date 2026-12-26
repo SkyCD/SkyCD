@@ -38,6 +38,9 @@
         <EmbeddedResource Include="Fixtures/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico"/>
     </ItemGroup>
     <ItemGroup>
+        <Compile Remove="Fixtures/**/*.cs"/>
+        <ProjectReference Include="Fixtures/SkyCD.Plugin.Host.ConfigurationFixture/SkyCD.Plugin.Host.ConfigurationFixture.csproj"/>
+        <ProjectReference Include="Fixtures/SkyCD.Plugin.Host.SettingsFixture/SkyCD.Plugin.Host.SettingsFixture.csproj"/>
         <!-- Slice plugin assemblies packaged by staged-install fixtures and copied next to the tests. -->
         <Compile Remove="Slice/**/*.cs"/>
         <None Include="Slice/**/*.cs"/>
