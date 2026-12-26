@@ -142,7 +142,7 @@ public sealed class OptionsPluginAdditionalInfoLayoutTests
         Assert.Contains(grid.Elements(), element =>
             (string?)element.Attribute("Text") == "{Binding SelectedMarketplacePlugin.VersionSummary}");
         Assert.Contains(grid.Elements(), element =>
-            (string?)element.Attribute("Text") == "{Binding SelectedMarketplacePlugin.StatusLabel}");
+            (string?)element.Attribute("Text") == "{Binding SelectedMarketplacePlugin.DetailStatusLabel}");
     }
 
     [Fact]
