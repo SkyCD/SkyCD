@@ -30,8 +30,7 @@
 - `src/SkyCD.Core`: shared host services and Couchbase Lite registration. Persistence contracts and their Couchbase Lite implementation come from the published SkyCD database libraries.
 - `src/SkyCD.Documents`: host document models and catalog repository adapters.
 - `src/SkyCD.Cli`: command-line entry point and commands.
-- `src/SkyCD.Plugin.Runtime`: plugin discovery, loading and runtime management.
-- `src/SkyCD.Plugin.Host`: host-side plugin routing and execution.
+- `src/SkyCD.Plugin.Runtime`: plugin discovery, loading, capability routing and execution.
 - `Plugins/`: bundled implementations and shared source; standalone plugins and the [plugin SDK](https://github.com/SkyCD/SkyCD.SDK) live in their own repositories.
 - `tests/`: test projects grouped by component, with shared fixtures in `SkyCD.TestSupport`.
 - `tools/`: build, validation, release and maintenance tools.
