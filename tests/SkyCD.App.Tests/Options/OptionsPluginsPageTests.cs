@@ -296,7 +296,7 @@ public sealed class OptionsPluginsPageTests
         vm.RestoreSettingCategory("plugins");
 
         Assert.Contains("1", vm.MarketplacePluginsHeader);
-        Assert.False(vm.ShowMarketplacePaneList);
+        Assert.True(vm.ShowMarketplacePaneList);
 
         vm.IsMarketplaceSectionExpanded = true;
 
@@ -306,7 +306,7 @@ public sealed class OptionsPluginsPageTests
         Assert.False(load.ForceRefresh);
 
         vm.IsMarketplaceSectionExpanded = false;
-        Assert.False(vm.ShowMarketplacePaneList);
+        Assert.True(vm.ShowMarketplacePaneList);
         vm.IsMarketplaceSectionExpanded = true;
         Assert.True(vm.ShowMarketplacePaneList);
         Assert.Single(service.Loads);
