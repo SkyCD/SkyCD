@@ -40,14 +40,14 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
     public IconResolutionIntegrationTests()
     {
-        CatalogIconConverter.ClearCache();
-        CatalogIconConverter.CustomResolver = null;
+        CatalogIconResolver.ClearCache();
+        CatalogIconResolver.CustomResolver = null;
     }
 
     public void Dispose()
     {
-        CatalogIconConverter.ClearCache();
-        CatalogIconConverter.CustomResolver = null;
+        CatalogIconResolver.ClearCache();
+        CatalogIconResolver.CustomResolver = null;
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void CatalogIconConverter_RendersDocumentTypeAndCaptureFolderArtwork()
+    public void CatalogIconResolver_RendersDocumentTypeAndCaptureFolderArtwork()
     {
         var keys = System.Enum.GetValues<CatalogDocumentType>()
             .Select(type => type.ResolveIconGlyph())
@@ -182,18 +182,18 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
         foreach (var key in keys)
         {
-            var image = Assert.IsType<Avalonia.Media.DrawingImage>(CatalogIconConverter.Resolve(key.ToUpperInvariant()));
+            var image = Assert.IsType<Avalonia.Media.DrawingImage>(CatalogIconResolver.Resolve(key.ToUpperInvariant()));
             Assert.True(image.Size.Width > 0);
             Assert.True(image.Size.Height > 0);
-            Assert.Same(image, CatalogIconConverter.Resolve(key));
+            Assert.Same(image, CatalogIconResolver.Resolve(key));
         }
     }
 
     [Fact]
-    public void CatalogIconConverter_DefaultFileIconPaintsTheMediaReplacement()
+    public void CatalogIconResolver_DefaultFileIconPaintsTheMediaReplacement()
     {
         // Issue #3129: the deleted add-from-media.png resolves to the optical-disc Twemoji artwork.
-        var fallback = Assert.IsType<Avalonia.Media.DrawingImage>(CatalogIconConverter.Resolve(null));
+        var fallback = Assert.IsType<Avalonia.Media.DrawingImage>(CatalogIconResolver.Resolve(null));
         Assert.Same(IconArtworkResolver.Shared.ResolveEmoji("💿"), fallback);
     }
 
@@ -245,15 +245,15 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void CatalogIconConverter_SupportsDeterministicCustomResolver()
+    public void CatalogIconResolver_SupportsDeterministicCustomResolver()
     {
         var testBitmap = new WriteableBitmap(new PixelSize(16, 16), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
         var testResolver = new MockTestIconResolver();
         testResolver.Register("ext:custom-ext", testBitmap);
 
-        CatalogIconConverter.CustomResolver = testResolver;
+        CatalogIconResolver.CustomResolver = testResolver;
 
-        var converter = new CatalogIconConverter();
+        var converter = IconConverter.Instance;
         var resolved = converter.Convert("ext:custom-ext", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
 
         Assert.Same(testBitmap, resolved);
@@ -269,7 +269,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     {
         var input = prefix + Base64Png;
         using var sharedBitmap = BitmapLoader.TryLoadEmbedded(input);
-        using var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(input);
+        using var converterBitmap = (Bitmap?)CatalogIconResolver.Resolve(input);
 
         Assert.NotNull(sharedBitmap);
         Assert.NotNull(converterBitmap);
@@ -288,7 +288,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             File.WriteAllBytes(path, System.Convert.FromBase64String(Base64Png));
 
             using (var sharedBitmap = BitmapLoader.TryLoadFile(path))
-            using (var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(path))
+            using (var converterBitmap = (Bitmap?)CatalogIconResolver.Resolve(path))
             {
                 Assert.NotNull(sharedBitmap);
                 Assert.NotNull(converterBitmap);
@@ -296,14 +296,14 @@ public sealed class IconResolutionIntegrationTests : IDisposable
                 Assert.Equal(sharedBitmap.PixelSize, converterBitmap.PixelSize);
             }
 
-            CatalogIconConverter.ClearCache();
+            CatalogIconResolver.ClearCache();
             File.WriteAllText(path, "corrupt image");
             Assert.Null(BitmapLoader.TryLoadFile(path));
             using var extensionIcon = new WriteableBitmap(new PixelSize(16, 16), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
             var resolver = new MockTestIconResolver();
             resolver.Register("ext:png", extensionIcon);
-            CatalogIconConverter.CustomResolver = resolver;
-            Assert.Same(extensionIcon, CatalogIconConverter.Resolve(path));
+            CatalogIconResolver.CustomResolver = resolver;
+            Assert.Same(extensionIcon, CatalogIconResolver.Resolve(path));
         }
         finally
         {
@@ -322,7 +322,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             File.WriteAllText(path, "not an image");
             var extensionIcon = FileTypeIconResolver.ResolveExtension(extension, 32);
             Assert.NotNull(extensionIcon);
-            Assert.Same(extensionIcon, CatalogIconConverter.Resolve(path, 32));
+            Assert.Same(extensionIcon, CatalogIconResolver.Resolve(path, 32));
         }
         finally
         {
@@ -336,15 +336,15 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     public void InvalidEmbeddedIcon_UsesConverterFallback(string input)
     {
         Assert.Null(BitmapLoader.TryLoadEmbedded(input));
-        var fallback = CatalogIconConverter.Resolve(null);
+        var fallback = CatalogIconResolver.Resolve(null);
         Assert.NotNull(fallback);
-        Assert.Same(fallback, CatalogIconConverter.Resolve(input));
+        Assert.Same(fallback, CatalogIconResolver.Resolve(input));
     }
 
     [Fact]
-    public void CatalogIconConverter_HandlesMissingFileAndCorruptDataGracefullyWithoutThrowing()
+    public void CatalogIconResolver_HandlesMissingFileAndCorruptDataGracefullyWithoutThrowing()
     {
-        var converter = new CatalogIconConverter();
+        var converter = IconConverter.Instance;
 
         // Non-existent file path
         var nonExistentPath = Path.Combine(Path.GetTempPath(), "skycd-nonexistent-" + Guid.NewGuid().ToString("N") + ".png");
@@ -361,9 +361,9 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void CatalogIconConverter_CachesResultsAppropriately()
+    public void CatalogIconResolver_CachesResultsAppropriately()
     {
-        var converter = new CatalogIconConverter();
+        var converter = IconConverter.Instance;
 
         var first = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
         var second = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
@@ -371,7 +371,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         Assert.NotNull(first);
         Assert.Same(first, second);
 
-        CatalogIconConverter.ClearCache();
+        CatalogIconResolver.ClearCache();
 
         var afterClear = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
         Assert.NotNull(afterClear);
@@ -489,6 +489,6 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         Assert.Equal("ext:" + extension, document.IconGlyph);
         var expected = FileTypeIconResolver.ResolveExtension(extension, 32);
         Assert.NotNull(expected);
-        Assert.Same(expected, CatalogIconConverter.Resolve(document.IconGlyph, 32));
+        Assert.Same(expected, CatalogIconResolver.Resolve(document.IconGlyph, 32));
     }
 }

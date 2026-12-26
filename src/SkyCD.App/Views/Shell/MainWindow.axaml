@@ -49,8 +49,6 @@
     </Window.Styles>
 
     <Window.Resources>
-        <converters:CatalogIconConverter x:Key="IconConverter" />
-        <converters:StatusBadgeIconConverter x:Key="StatusBadgeIconConverter" />
         <!-- Menu row metrics live in Styles/MenuStyles.axaml so every menu surface shares them. -->
         <ContextMenu x:Key="BrowserContextMenu" ItemsSource="{Binding BrowserContextMenuItems}" Opening="OnPluginContextMenuOpening" />
         <ContextMenu x:Key="DetailsHeaderContextMenu" ItemsSource="{Binding DetailsHeaderMenuItems}" />
@@ -148,7 +146,7 @@
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}" ToolTip.Tip="{Binding Title}">
                                 <Image Width="16" Height="16"
                                        VerticalAlignment="Center"
-                                       Source="{Binding IconGlyph, Converter={StaticResource IconConverter}}" />
+                                       Source="{Binding IconGlyph, Converter={x:Static converters:IconConverter.Instance}}" />
                                 <TextBlock Text="{Binding Title}" VerticalAlignment="Center"
                                            IsVisible="{Binding !IsRenaming}" />
                                 <TextBox Classes="rename-editor"
@@ -211,8 +209,8 @@
                                          IsSortDescending="{Binding IsSortDescending}"
                                          BrowserGridItemWidth="{Binding BrowserGridItemWidth}"
                                          BrowserGridItemHeight="{Binding BrowserGridItemHeight}"
-                                         IconConverter="{StaticResource IconConverter}"
-                                         StatusIconConverter="{StaticResource StatusBadgeIconConverter}"
+                                         IconConverter="{x:Static converters:IconConverter.Instance}"
+                                         StatusIconConverter="{x:Static converters:IconConverter.Instance}"
                                          ThumbnailProvider="{Binding BrowserThumbnailProvider}"
                                          ContextRequested="OnBrowserContextRequested"
                                          ListContextMenu="{DynamicResource BrowserContextMenu}"

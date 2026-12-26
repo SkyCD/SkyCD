@@ -4887,9 +4887,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static object CheckedIcon(bool isChecked)
+    private static char CheckedIcon(bool isChecked)
     {
-        return isChecked ? "✓" : "\u00A0";
+        return isChecked ? '✓' : '\u00A0';
     }
 
     private static MainMenuItemViewModel CheckedMenuItem(
@@ -5407,7 +5407,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new()
             {
                 Header = LocalizationService.Current.Get(TextKeys.Default),
-                Icon = "○",
+                Icon = '○',
                 Command = ApplyBrowserItemStatusCommand,
                 CommandParameter = null,
                 IsEnabled = anyStatusAssigned

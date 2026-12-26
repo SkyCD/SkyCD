@@ -1,27 +1,24 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
-using Avalonia.Data.Converters;
 using Avalonia.Media;
 using IconifyBundle;
-using SkyCD.App.Icons;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Imaging;
 using FsPath = SkyCD.IO.FileSystem.Path;
 
-namespace SkyCD.App.Converters;
+namespace SkyCD.App.Icons;
 
 /// <summary>
-/// Converts a catalog icon glyph key (e.g. "folder", "ext:pdf", base64/file path) to an image.
+/// Resolves a catalog icon glyph key (e.g. "folder", "ext:pdf", base64/file path) to an image.
 /// Semantic glyph keys paint fitting colored Twemoji artwork through the shared emoji pipeline; per-file
 /// extension keys, captured/embedded custom icons, file paths and plugin custom icons keep resolving through
 /// the platform/portable icon pipeline.
 /// </summary>
-public sealed class CatalogIconConverter : IValueConverter
+public static class CatalogIconResolver
 {
-    private const int DefaultIconSize = 16;
+    internal const int DefaultIconSize = 16;
     private static readonly ImageCache<(string Key, int PixelSize)> IconCache = new(
         EqualityComparer<(string Key, int PixelSize)>.Create(
             static (left, right) => left.PixelSize == right.PixelSize &&
@@ -160,12 +157,4 @@ public sealed class CatalogIconConverter : IValueConverter
             return null;
         }
     }
-
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        return Resolve(value?.ToString(), parameter is int pixelSize ? pixelSize : DefaultIconSize);
-    }
-
-    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => throw new NotSupportedException();
 }
