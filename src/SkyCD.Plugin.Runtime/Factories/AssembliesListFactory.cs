@@ -193,11 +193,16 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         CancellationToken cancellationToken)
     {
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var hostLibraryDirectory = Path.GetDirectoryName(typeof(IPluginCapability).Assembly.Location);
         if (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is string trustedAssemblies)
         {
             foreach (var candidate in trustedAssemblies.Split(Path.PathSeparator))
             {
-                AddIfFile(paths, candidate);
+                // The build can move host dependencies beside the SDK while leaving their
+                // original paths in the runtime's trusted assembly list.
+                AddIfFile(paths, File.Exists(candidate) || hostLibraryDirectory is null
+                    ? candidate
+                    : Path.Combine(hostLibraryDirectory, Path.GetFileName(candidate)));
             }
         }
 
@@ -248,7 +253,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
 
     private static void AddIfFile(HashSet<string> paths, string? candidate)
     {
-        if (!string.IsNullOrWhiteSpace(candidate))
+        if (File.Exists(candidate))
         {
             try
             {

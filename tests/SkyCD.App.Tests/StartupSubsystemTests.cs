@@ -40,6 +40,13 @@ public sealed class StartupSubsystemTests
         var databaseDirectory = Directory.CreateTempSubdirectory("skycd-gathered-cli-");
         try
         {
+            var pluginState = Path.Combine(databaseDirectory.FullName, "plugin-state");
+            var pluginDirectory = Path.Combine(pluginState, "plugins", "catalog", "lib", "net10.0");
+            Directory.CreateDirectory(pluginDirectory);
+            const string fixtureAssembly = "SkyCD.Plugin.Sample.CatalogFixture.dll";
+            File.Copy(Path.Combine(AppContext.BaseDirectory, fixtureAssembly),
+                Path.Combine(pluginDirectory, fixtureAssembly));
+
             var startInfo = new ProcessStartInfo(Path.Combine(appDirectory, "SkyCD.App.exe"))
             {
                 UseShellExecute = false,
@@ -51,6 +58,7 @@ public sealed class StartupSubsystemTests
             startInfo.ArgumentList.Add("list");
             startInfo.ArgumentList.Add("--json");
             startInfo.Environment["SKYCD_DATABASE_DIRECTORY"] = databaseDirectory.FullName;
+            startInfo.Environment["SKYCD_PLUGIN_STATE_DIRECTORY"] = pluginState;
 
             using var process = Process.Start(startInfo)!;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -60,7 +68,9 @@ public sealed class StartupSubsystemTests
             {
                 await process.WaitForExitAsync(timeout.Token);
                 Assert.True(process.ExitCode == 0, $"The built application could not list plugins: {await stderr}");
-                Assert.Contains("\"cliCommands\"", await stdout);
+                var output = await stdout;
+                Assert.Contains("\"cliCommands\"", output);
+                Assert.Contains("\"PluginId\": \"SkyCD.TestFixtures.Catalog\"", output);
                 Assert.True(Directory.Exists(Path.Combine(databaseDirectory.FullName, "default.cblite2")));
             }
             finally
