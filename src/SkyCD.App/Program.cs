@@ -25,7 +25,7 @@ sealed class Program
             return;
         }
 
-        var localizer = HostLocalization.Register(Environment.GetEnvironmentVariable("SKYCD_I18N_DIRECTORY"));
+        var localizer = HostLocalization.Register();
 
         var windowsConsoleAvailable = args.Length > 0 && CliStdIo.TryAttachWindowsConsole();
 

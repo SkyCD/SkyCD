@@ -91,12 +91,9 @@ across a pack's files. A malformed or unreadable pack is skipped with a warning;
 empty and metadata-only packs are not offered.
 
 Add a new culture directory to the deployed `Data/i18n` folder to offer another
-language without rebuilding. The host discovers packs at startup. Set
-`SKYCD_I18N_DIRECTORY` to an optional user pack root with the same layout to merge
-overrides after installed packs. Overrides retain unspecified installed strings
-and metadata. Embedded resources supply missing strings; English always remains
-available even when the language directory is absent or corrupt. Plugin
-translation namespaces remain independent.
+language without rebuilding. The host discovers packs at startup. Embedded
+resources supply missing strings, and English is available even when the language
+directory is absent or corrupt. Plugin translation namespaces remain independent.
 
 Options uses `GetAvailableLanguages()` and applies `SetLanguage(code)` as soon
 as the selection changes. Cancel, Escape, or closing the window restores the

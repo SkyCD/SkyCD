@@ -1,3 +1,4 @@
+using DryIoc;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Localization;
 using SkyCD.Presentation.Localization;
@@ -7,23 +8,23 @@ namespace SkyCD.App.Localization;
 
 internal static class HostLocalization
 {
-    internal static ILocalizationService Register(string? userLanguageDirectory)
+    internal static ILocalizationService Register()
     {
-        ServiceProvider.RegisterHostSingleton<ILocalizationService>(() =>
+        ServiceProvider.RegisterHostServices(RegisterServices);
+        return ServiceProvider.ResolveHost<ILocalizationService>();
+    }
+
+    private static void RegisterServices(IRegistrator registrator)
+    {
+        registrator.RegisterDelegate<ILocalizationService>(static _ =>
         {
             var localizer = LocalizationService.Current;
             RegisterControlCatalog(localizer);
             CoreTranslations.Register(localizer);
             localizer.RegisterEmbeddedCoreCatalog(typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
-            if (userLanguageDirectory is { Length: > 0 })
-            {
-                localizer.AddLanguagePacks(userLanguageDirectory);
-            }
 
             return localizer;
-        });
-
-        return ServiceProvider.ResolveHost<ILocalizationService>();
+        }, Reuse.Singleton);
     }
 
     internal static void RegisterControlCatalog(LocalizationService localizer) =>

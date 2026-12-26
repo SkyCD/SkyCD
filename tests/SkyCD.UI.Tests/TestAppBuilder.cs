@@ -16,7 +16,7 @@ public static class TestAppBuilder
 {
     static TestAppBuilder()
     {
-        HostLocalization.Register(userLanguageDirectory: null);
+        HostLocalization.Register();
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

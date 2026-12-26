@@ -101,12 +101,11 @@ public static class ServiceProvider
         return child;
     }
 
-    /// <summary>Registers a singleton shared by host and child containers.</summary>
-    public static void RegisterHostSingleton<TService>(Func<TService> factory)
-        where TService : class
+    /// <summary>Registers services in the root container so both host and child scopes can resolve them.</summary>
+    public static void RegisterHostServices(Action<IRegistrator> configure)
     {
-        ArgumentNullException.ThrowIfNull(factory);
-        MainContainer.RegisterDelegate<TService>(_ => factory(), Reuse.Singleton);
+        ArgumentNullException.ThrowIfNull(configure);
+        configure(MainContainer);
     }
 
     /// <summary>Shares a host service with application and plugin child containers.</summary>
