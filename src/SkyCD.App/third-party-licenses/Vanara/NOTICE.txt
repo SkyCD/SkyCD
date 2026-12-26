@@ -1,0 +1,4 @@
+Vanara.Core and Vanara.PInvoke libraries
+Copyright (c) 2017 David Hall
+https://github.com/dahall/Vanara
+License: MIT

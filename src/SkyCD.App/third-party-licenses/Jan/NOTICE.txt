@@ -1,0 +1,5 @@
+Jan desktop icon (resized)
+Copyright 2025 Menlo Research
+Source: https://github.com/janhq/jan/blob/main/src-tauri/icons/icon.png
+License: Apache License 2.0
+https://www.apache.org/licenses/LICENSE-2.0

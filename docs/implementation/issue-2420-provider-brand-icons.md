@@ -99,5 +99,6 @@ flat-geometry approach as the Twemoji pipeline:
 
 ## Attribution
 
-`src/SkyCD.App/THIRD-PARTY-NOTICES.txt` records the package source, the MIT license, the upstream
-Lobe Icons attribution and the trademark statement.
+The app ships the package notice and MIT license under
+`src/SkyCD.App/third-party-licenses/SkyCD.Resource.Icons.LlmBackends/`.
+The accompanying artwork notices are in separate folders by upstream project.

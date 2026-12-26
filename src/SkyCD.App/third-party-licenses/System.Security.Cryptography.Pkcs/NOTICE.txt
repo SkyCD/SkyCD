@@ -1,0 +1,4 @@
+System.Security.Cryptography.Pkcs
+Copyright (c) .NET Foundation and Contributors
+https://github.com/dotnet/runtime
+License: MIT

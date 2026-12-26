@@ -70,7 +70,7 @@ scope of this issue.
 is approved at the `CRITICAL,HIGH` threshold and does not fail the license job. The package has no
 transitive dependencies, and it ships unmodified as a separate assembly next to the plugins that
 use it, which is the same arrangement the project already applies to other weak-copyleft packages.
-`src/SkyCD.App/THIRD-PARTY-NOTICES.txt` records the attribution.
+`src/SkyCD.App/third-party-licenses/UTF.Unknown/NOTICE.txt` records the attribution.
 
 ## Tests
 

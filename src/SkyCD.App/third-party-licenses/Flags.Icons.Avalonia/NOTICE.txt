@@ -1,0 +1,6 @@
+Country flag artwork (Locations plugin)
+Source: https://www.nuget.org/packages/Flags.Icons.Avalonia/3.4.3
+License: MIT
+The Locations plugin renders country flags with Flags.Icons.Avalonia, which embeds the Twemoji
+flag artwork set (see ../Twemoji/NOTICE.txt). The package itself is MIT; the bundled
+Twemoji graphics stay CC BY 4.0 and are attributed to Twitter, Inc. and other contributors.

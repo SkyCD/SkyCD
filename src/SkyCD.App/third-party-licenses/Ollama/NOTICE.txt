@@ -1,0 +1,2 @@
+Ollama documentation favicon
+Source: https://github.com/ollama/ollama/blob/main/docs/images/favicon.png
