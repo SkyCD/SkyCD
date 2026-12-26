@@ -8,7 +8,7 @@ on:
       - '.github/workflows/release-standalone-plugins.yml'
       - '.github/workflows/plugin-package-host.yml'
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
-      - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
+      - 'tests/SkyCD.Core.Tests/Installation/StandalonePackageTests.cs'
       - 'tools/SkyCD.Plugin.Release/**'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
   push:
@@ -18,7 +18,7 @@ on:
       - '.github/workflows/release-standalone-plugins.yml'
       - '.github/workflows/plugin-package-host.yml'
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
-      - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
+      - 'tests/SkyCD.Core.Tests/Installation/StandalonePackageTests.cs'
       - 'tools/SkyCD.Plugin.Release/**'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
   workflow_dispatch:
@@ -69,4 +69,4 @@ jobs:
       - name: Test release package installation against the host
         env:
           NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
-        run: dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --filter FullyQualifiedName~StandalonePackageTests
+        run: dotnet test tests/SkyCD.Core.Tests --configuration Release --filter FullyQualifiedName~StandalonePackageTests

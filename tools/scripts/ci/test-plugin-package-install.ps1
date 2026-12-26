@@ -16,8 +16,8 @@ try {
     $env:SKYCD_RELEASE_HOST_VERSION = dotnet msbuild src/SkyCD.App/SkyCD.App.csproj -getProperty:Version
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release `
-        --filter 'FullyQualifiedName=SkyCD.Plugin.Runtime.Tests.Installation.StandalonePackageTests.ReleasePackageInstallsInTheHost' `
+    dotnet test tests/SkyCD.Core.Tests --configuration Release `
+        --filter 'FullyQualifiedName=SkyCD.Core.Tests.Installation.StandalonePackageTests.ReleasePackageInstallsInTheHost' `
         --results-directory $results --logger 'trx;LogFileName=install.trx'
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

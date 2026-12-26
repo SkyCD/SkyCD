@@ -19,7 +19,7 @@
     <ItemGroup>
         <Compile Remove="Slice/**/*.cs" />
         <ProjectReference Include="..\..\src\SkyCD.App\SkyCD.App.csproj"/>
-        <ProjectReference Include="../SkyCD.Plugin.Runtime.Tests/Fixtures/SkyCD.Plugin.Host.SettingsFixture/SkyCD.Plugin.Host.SettingsFixture.csproj" />
+        <ProjectReference Include="../SkyCD.Core.Tests/Fixtures/SkyCD.Plugin.Host.SettingsFixture/SkyCD.Plugin.Host.SettingsFixture.csproj" />
         <PackageReference Include="SkyCD.UI.Components" Version="[$(SkyCdUiComponentsVersion)]" />
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj"/>
     </ItemGroup>

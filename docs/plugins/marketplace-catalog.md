@@ -192,7 +192,7 @@ not adopted:
 The custom reader also keeps the HTTPS-only, redirect, size and timeout rules above under our control.
 
 ## Tests
-`tests/SkyCD.Plugin.Runtime.Tests/Marketplace` runs the full resolution against a deterministic in-memory
+`tests/SkyCD.Core.Tests/Marketplace` runs the full resolution against a deterministic in-memory
 HTTP handler (`FakePluginFeed`) with a manual clock: catalog and manifest documents, NuGet service indexes
 and version lists are all served from fixtures, so tests cover duplicate package IDs across feeds,
 prereleases, version ordering, offline fallback and malformed documents without touching the network.
