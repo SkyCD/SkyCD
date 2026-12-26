@@ -52,7 +52,6 @@ Use a **parallel rewrite** with a controlled compatibility bridge for legacy fil
 |   |-- SkyCD.EndToEnd.Tests/
 |
 |-- tools/
-|   |-- SkyCD.Migration.Cli/               # Legacy conversion/import tooling
 |   |-- scripts/
 |       |-- ci/
 |       |-- release/
