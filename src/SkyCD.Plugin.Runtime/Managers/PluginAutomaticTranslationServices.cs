@@ -16,7 +16,8 @@ internal sealed class PluginAutomaticTranslationServices(Func<DiscoveredPlugin[]
 {
     public IReadOnlyList<ConfiguredAutomaticTranslator> Configured =>
         GetRoutes().Select(route => new ConfiguredAutomaticTranslator(route.Id,
-            route.Method.Name, route.Provider.Name, route.Method, route.Provider.Icon)).ToArray();
+            route.Method.Name, route.Provider.Name,
+            route.Method.Icon is { Length: > 0 } icon ? icon : route.Provider.Icon)).ToArray();
 
     public Task<string> TranslateAsync(string serviceId, string text, string? langFrom, string langTo,
         CancellationToken cancellationToken)
