@@ -259,7 +259,7 @@ Source: https://github.com/mono/taglib-sharp
 Version: 2.3.0
 License: GNU Lesser General Public License 2.1 (LGPL-2.1-only)
 https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt
-Full license text: Licenses/LGPL-2.1.txt
+Full license text: Licenses/TagLibSharp/LGPL-2.1.txt
 
 The audio metadata plugin reads tags and stream facts with TagLibSharp 2.3.0:
 https://www.nuget.org/packages/TagLibSharp/2.3.0

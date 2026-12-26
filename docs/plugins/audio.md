@@ -279,7 +279,7 @@ TagLibSharp 2.3.0 (`TagLibSharp` on NuGet) supplies all tag and stream parsing. 
 **LGPL-2.1-only** and is accepted under the #925 allowance for unmodified weak-copyleft assemblies, which
 #1237 encoded as a category rule — LGPL-2.1 passes as Reciprocal in `trivy.yaml`, with no per-package entry,
 and the policy forbids reintroducing one. Attribution, the license link and the full LGPL-2.1 text ship in
-`src/SkyCD.App/THIRD-PARTY-NOTICES.txt` and `src/SkyCD.App/Licenses/LGPL-2.1.txt`.
+`src/SkyCD.App/THIRD-PARTY-NOTICES.txt` and `src/SkyCD.App/Licenses/TagLibSharp/LGPL-2.1.txt`.
 
 SkyCD publishes framework-dependent builds without single-file bundling or trimming, so `TagLibSharp.dll`
 stays a separate, unmodified assembly beside the plugin and can be replaced by the operator, which is what
