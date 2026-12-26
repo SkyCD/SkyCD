@@ -99,11 +99,8 @@
         <x:Double x:Key="RuntimeHeaderHeight">27</x:Double>
         <!-- Five rows, the header, and the two grid border edges. -->
         <x:Double x:Key="RuntimeGridHeight">234</x:Double>
-        <converters:IconConverter x:Key="MarketplaceIconConverter" Mode="Marketplace" />
         <imaging:BitmapBytesConverter x:Key="PluginBitmapConverter" />
         <converters:LanguageFlagImageConverter x:Key="LanguageFlagImageConverter" />
-        <converters:IconConverter x:Key="StatusBadgeIconConverter" Mode="StatusBadge" />
-        <converters:IconConverter x:Key="StatusPickerTileIconConverter" Mode="StatusPickerTile" />
     </Window.Resources>
 
     <Grid RowDefinitions="*,Auto">
@@ -574,7 +571,7 @@
                                                                                     Classes="marketplace-row-icon"
                                                                                     HorizontalContentAlignment="Stretch"
                                                                                     VerticalContentAlignment="Stretch"
-                                                                                    Content="{Binding ., Converter={StaticResource MarketplaceIconConverter}}" />
+                                                                                    Content="{Binding ., Converter={x:Static converters:IconConverter.Marketplace}}" />
                                                                 </Panel>
                                                                 <StackPanel Grid.Column="1"
                                                                             VerticalAlignment="Center"
@@ -830,7 +827,7 @@
                                                         Classes="marketplace-details-icon"
                                                         HorizontalContentAlignment="Stretch"
                                                         VerticalContentAlignment="Stretch"
-                                                        Content="{Binding SelectedMarketplacePlugin, Converter={StaticResource MarketplaceIconConverter}}" />
+                                                        Content="{Binding SelectedMarketplacePlugin, Converter={x:Static converters:IconConverter.Marketplace}}" />
                                     </Panel>
                                     <StackPanel Grid.Column="1"
                                                 VerticalAlignment="Center"
@@ -1233,7 +1230,7 @@
                                                                         Foreground="{DynamicResource ThemeForegroundBrush}"
                                                                         HorizontalContentAlignment="Stretch"
                                                                         VerticalContentAlignment="Stretch"
-                                                                        Content="{Binding ., Converter={StaticResource StatusBadgeIconConverter}}" />
+                                                                        Content="{Binding ., Converter={x:Static converters:IconConverter.StatusBadge}}" />
                                                     </DataTemplate>
                                                 </multiSelect:MultiSelectDropdown.ItemPreviewTemplate>
                                                 <multiSelect:MultiSelectDropdown.ItemTileTemplate>
@@ -1241,7 +1238,7 @@
                                                         <ContentControl Width="16" Height="16"
                                                                         HorizontalContentAlignment="Stretch"
                                                                         VerticalContentAlignment="Stretch"
-                                                                        Content="{Binding ., Converter={StaticResource StatusPickerTileIconConverter}}" />
+                                                                        Content="{Binding ., Converter={x:Static converters:IconConverter.StatusPickerTile}}" />
                                                     </DataTemplate>
                                                 </multiSelect:MultiSelectDropdown.ItemTileTemplate>
                                             </multiSelect:MultiSelectDropdown>

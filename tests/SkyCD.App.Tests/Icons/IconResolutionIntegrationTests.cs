@@ -253,7 +253,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
         CatalogIconResolver.CustomResolver = testResolver;
 
-        var converter = new IconConverter();
+        var converter = IconConverter.Catalog;
         var resolved = converter.Convert("ext:custom-ext", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
 
         Assert.Same(testBitmap, resolved);
@@ -344,7 +344,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     [Fact]
     public void CatalogIconResolver_HandlesMissingFileAndCorruptDataGracefullyWithoutThrowing()
     {
-        var converter = new IconConverter();
+        var converter = IconConverter.Catalog;
 
         // Non-existent file path
         var nonExistentPath = Path.Combine(Path.GetTempPath(), "skycd-nonexistent-" + Guid.NewGuid().ToString("N") + ".png");
@@ -363,7 +363,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     [Fact]
     public void CatalogIconResolver_CachesResultsAppropriately()
     {
-        var converter = new IconConverter();
+        var converter = IconConverter.Catalog;
 
         var first = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
         var second = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);

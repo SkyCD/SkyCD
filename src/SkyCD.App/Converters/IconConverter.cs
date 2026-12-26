@@ -26,19 +26,27 @@ public sealed class IconConverter : IValueConverter
         CreateBrush("#84CC16"), CreateBrush("#2DD4BF"), CreateBrush("#E879F9"), CreateBrush("#FCD34D")
     ];
 
-    public IconConversionMode Mode { get; init; }
+    private readonly Func<object?, object?, object?> convert;
 
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        Mode switch
-        {
-            IconConversionMode.Catalog => CatalogIconResolver.Resolve(value?.ToString(),
-                parameter is int pixelSize ? pixelSize : CatalogIconResolver.DefaultIconSize),
-            IconConversionMode.Menu => ConvertMenu(value),
-            IconConversionMode.Marketplace => ConvertMarketplace(value),
-            IconConversionMode.StatusBadge => ConvertStatus(value, usePackColor: false),
-            IconConversionMode.StatusPickerTile => ConvertStatus(value, usePackColor: true),
-            _ => throw new ArgumentOutOfRangeException(nameof(Mode), Mode, null)
-        };
+    private IconConverter(Func<object?, object?, object?> convert)
+    {
+        this.convert = convert;
+    }
+
+    public static IconConverter Catalog { get; } = new(static (value, parameter) =>
+        CatalogIconResolver.Resolve(value?.ToString(),
+            parameter is int pixelSize ? pixelSize : CatalogIconResolver.DefaultIconSize));
+
+    public static IconConverter Menu { get; } = new(static (value, _) => ConvertMenu(value));
+
+    public static IconConverter Marketplace { get; } = new(static (value, _) => ConvertMarketplace(value));
+
+    public static IconConverter StatusBadge { get; } = new(static (value, _) => ConvertStatus(value, usePackColor: false));
+
+    public static IconConverter StatusPickerTile { get; } = new(static (value, _) => ConvertStatus(value, usePackColor: true));
+
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => convert(value, parameter);
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => throw new NotSupportedException();

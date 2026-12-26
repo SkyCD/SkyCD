@@ -6,7 +6,6 @@
         xmlns:system="clr-namespace:System;assembly=System.Runtime">
 
     <Styles.Resources>
-        <converters:IconConverter x:Key="MenuIconConverter" Mode="Menu" />
         <converters:MenuHotKeyConverter x:Key="MenuHotKeyConverter" />
         <conv:PlatformKeyGestureConverter x:Key="SkyMenuGestureTextConverter" />
 
@@ -31,7 +30,7 @@
             <Setter Property="InputGesture"
                     Value="{ReflectionBinding DataContext.InputGesture, RelativeSource={RelativeSource Self}, Converter={StaticResource MenuHotKeyConverter}}" />
             <Setter Property="Icon"
-                    Value="{ReflectionBinding DataContext.Icon, RelativeSource={RelativeSource Self}, Converter={StaticResource MenuIconConverter}}" />
+                    Value="{ReflectionBinding DataContext.Icon, RelativeSource={RelativeSource Self}, Converter={x:Static converters:IconConverter.Menu}}" />
             <Setter Property="Command"
                     Value="{ReflectionBinding DataContext.Command, RelativeSource={RelativeSource Self}}" />
             <Setter Property="CommandParameter"
@@ -150,7 +149,7 @@
 
     <Style Selector="Menu.plugin-menu > MenuItem">
             <Setter Property="Header" Value="{ReflectionBinding DataContext.Header, RelativeSource={RelativeSource Self}}" />
-            <Setter Property="Icon" Value="{ReflectionBinding DataContext.Icon, RelativeSource={RelativeSource Self}, Converter={StaticResource MenuIconConverter}}" />
+            <Setter Property="Icon" Value="{ReflectionBinding DataContext.Icon, RelativeSource={RelativeSource Self}, Converter={x:Static converters:IconConverter.Menu}}" />
             <Setter Property="Command" Value="{ReflectionBinding DataContext.Command, RelativeSource={RelativeSource Self}}" />
             <Setter Property="IsVisible" Value="{ReflectionBinding DataContext.IsVisible, RelativeSource={RelativeSource Self}}" />
             <Setter Property="IsEnabled" Value="{ReflectionBinding DataContext.IsEnabled, RelativeSource={RelativeSource Self}}" />
