@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -30,7 +31,7 @@ public sealed class CatalogDeleteShortcutTests
     public async Task DeleteKey_UsesFocusedPane(bool treeFocused, bool rootSelected)
     {
         using var sandbox = new AppDataSandbox();
-        using var services = SkyCD.App.App.CreateAppServiceProvider();
+        using var services = AppContainer.CreateContainer(desktop: true);
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
         [
             new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },

@@ -18,7 +18,8 @@ public sealed class ActionLogItem : IActionLogItem
     public Type ModelType => Type.GetType(ModelTypeName, ResolveModelAssembly, null, throwOnError: true)!;
 
     private static Assembly ResolveModelAssembly(AssemblyName assemblyName) =>
-        string.Equals(assemblyName.Name, "SkyCD.Documents", StringComparison.OrdinalIgnoreCase)
+        string.Equals(assemblyName.Name, "SkyCD.Documents", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(assemblyName.Name, "SkyCD.Core", StringComparison.OrdinalIgnoreCase)
             ? typeof(ActionLogItem).Assembly
             : Assembly.Load(assemblyName);
 

@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -19,7 +20,7 @@ public sealed class PluginStatusBarTests
     public void TemporaryStatusRestoresTheHostDisplay()
     {
         using var sandbox = new AppDataSandbox();
-        using var services = SkyCD.App.App.CreateAppServiceProvider();
+        using var services = AppContainer.CreateContainer(desktop: true);
         using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
         var window = services.Resolve<MainWindow>();
         window.DataContext = viewModel;

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DryIoc;
 using SkyCD.Cli.DependencyInjection;
+using SkyCD.Core.Plugins.Installation;
 using SkyCD.Plugin.Runtime.Discovery;
 using Xunit;
 
@@ -14,6 +15,7 @@ public sealed class CliRuntimeServiceRegistratorTests
         var container = new Container();
         new CliRuntimeServiceRegistrator().RegisterServices(container);
 
+        Assert.True(container.IsRegistered<ConfiguredPluginInstaller>());
         var first = container.Resolve<CliContributionRegistry>();
         Assert.Same(first, container.Resolve<CliContributionRegistry>());
         Assert.Empty(container.Resolve<IReadOnlyCollection<DiscoveredPlugin>>());

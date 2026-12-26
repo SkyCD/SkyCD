@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using System;
 using System.IO;
 using System.Linq;
@@ -38,7 +39,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
     public async Task OpenOptions_UsesRuntimeSnapshot_AndExplicitRefreshStillDiscoversPlugins()
     {
         using var sandbox = new AppDataSandbox();
-        using var services = SkyCD.App.App.CreateAppServiceProvider();
+        using var services = AppContainer.CreateContainer(desktop: true);
 
         var pluginFolder = Directory.CreateDirectory(Path.Combine(sandbox.Root, "plugins")).FullName;
         var fixture = typeof(FixtureConfigurationCapability).Assembly.Location;
@@ -108,7 +109,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
     public async Task Uninstall_RemovesOnlyTheRowAndRefreshesTheRuntimeWithoutRescanningTheList()
     {
         using var sandbox = new AppDataSandbox();
-        using var services = SkyCD.App.App.CreateAppServiceProvider();
+        using var services = AppContainer.CreateContainer(desktop: true);
 
         var pluginFolder = Directory.CreateDirectory(Path.Combine(sandbox.Root, "plugins")).FullName;
         var pluginDirectory = Directory.CreateDirectory(
