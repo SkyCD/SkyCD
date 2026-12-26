@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using DryIoc;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -14,7 +13,7 @@ namespace SkyCD.Core.DependencyInjection;
 /// </summary>
 public static class ServiceProvider
 {
-    private static readonly IContainer MainContainer;
+    internal static IContainer HostContainer { get; }
     private static readonly Lazy<IContainer> InitialPluginContainer = new(() =>
         CreatePluginsChildContainer(ResolveHost<PluginManager>().Plugins.ToList()));
     private static IContainer? _pluginServiceProvider;
@@ -23,12 +22,10 @@ public static class ServiceProvider
 
     static ServiceProvider()
     {
-        var mainContainer = new DryIoc.Container();
-        MainContainer = mainContainer;
-
-        AddRegistrator<CommonRuntimeServiceRegistrator>();
-        AddRegistrator<CouchbaseServiceRegistrator>();
-        AddRegistrator<PluginServiceRegistrator>();
+        HostContainer = new Container();
+        new CommonRuntimeServiceRegistrator().RegisterServices(HostContainer);
+        new CouchbaseServiceRegistrator().RegisterServices(HostContainer);
+        new PluginServiceRegistrator().RegisterServices(HostContainer);
     }
 
     /// <summary>
@@ -47,38 +44,21 @@ public static class ServiceProvider
 
     private static IContainer CreatePluginsChildContainer(IReadOnlyList<DiscoveredPlugin> plugins)
     {
-        var child = MainContainer.CreateChild();
+        var child = HostContainer.CreateChild();
         PluginServiceRegistrator.RegisterServices(child, plugins);
 
         return child;
-    }
-
-    private static void AddRegistrator<TRegistrator>()
-        where TRegistrator : new()
-    {
-        var registrator = new TRegistrator();
-        var registerMethod = typeof(TRegistrator).GetMethod(
-            "RegisterServices",
-            BindingFlags.Instance | BindingFlags.Public,
-            [typeof(IRegistrator)]);
-        if (registerMethod is null)
-        {
-            throw new InvalidOperationException(
-                $"Registrator {typeof(TRegistrator).FullName} must expose RegisterServices(IRegistrator).");
-        }
-
-        registerMethod.Invoke(registrator, [MainContainer]);
     }
 
     public static T Resolve<T>()
         where T : notnull
     {
         var pluginService = PluginContainer.Resolve<T>(IfUnresolved.ReturnDefault);
-        return pluginService is not null ? pluginService : MainContainer.Resolve<T>();
+        return pluginService is not null ? pluginService : HostContainer.Resolve<T>();
     }
 
     /// <summary>Resolves an application-lifetime service outside the replaceable plugin container.</summary>
-    public static T ResolveHost<T>() where T : notnull => MainContainer.Resolve<T>();
+    public static T ResolveHost<T>() where T : notnull => HostContainer.Resolve<T>();
 
     /// <summary>
     /// Service types the plugin runtime container provides. The app-scope container is a sibling of the plugin
@@ -96,17 +76,9 @@ public static class ServiceProvider
         ArgumentNullException.ThrowIfNull(configure);
         // Resolve runtime dependencies from the host before a child can resolve them.
         _ = PluginContainer;
-        var child = MainContainer.CreateChild();
+        var child = HostContainer.CreateChild();
         configure(child);
         return child;
-    }
-
-    /// <summary>Registers services in the root container so both host and child scopes can resolve them.</summary>
-    public static IContainer RegisterHostServices(Action<IRegistrator> configure)
-    {
-        ArgumentNullException.ThrowIfNull(configure);
-        configure(MainContainer);
-        return MainContainer;
     }
 
     /// <summary>Shares a host service with application and plugin child containers.</summary>
@@ -114,14 +86,14 @@ public static class ServiceProvider
         where TService : class
     {
         ArgumentNullException.ThrowIfNull(instance);
-        MainContainer.RegisterInstance(instance, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        HostContainer.RegisterInstance(instance, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
     }
 
     public static object Resolve(Type serviceType, object? serviceKey = null)
     {
         ArgumentNullException.ThrowIfNull(serviceType);
         return PluginContainer.Resolve(serviceType, serviceKey: serviceKey, ifUnresolved: IfUnresolved.ReturnDefault)
-            ?? MainContainer.Resolve(serviceType, serviceKey: serviceKey);
+            ?? HostContainer.Resolve(serviceType, serviceKey: serviceKey);
     }
 }
 

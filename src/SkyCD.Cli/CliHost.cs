@@ -348,16 +348,8 @@ public sealed class CliHost(
             : path;
     }
 
-    private static IContainer CreateCliExecutionServiceProvider()
-    {
-        return ServiceProvider.RegisterChildContainer(static registrator =>
-        {
-            new CliRuntimeServiceRegistrator().RegisterServices(registrator);
-            registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
-                GetAppOptionsRepository(resolver), resolver.Resolve<HostVersionProvider>(),
-                resolver.Resolve<ILogger<PluginInstallService>>()), Reuse.Singleton);
-        });
-    }
+    private static IContainer CreateCliExecutionServiceProvider() =>
+        ServiceProvider.RegisterChildContainer(new CliRuntimeServiceRegistrator().RegisterServices);
 
     private static AppOptionsDocumentRepository GetAppOptionsRepository(IResolverContext resolver) =>
         (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>();
