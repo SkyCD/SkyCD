@@ -1,4 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:views="using:SkyCD.App.Views"
         xmlns:componentText="using:SkyCD.Presentation.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
@@ -56,6 +57,10 @@
     </Window.Resources>
 
     <Window.Styles>
+        <Style Selector="ScrollViewer#ThanksScroll /template/ ScrollBar#PART_VerticalScrollBar">
+            <Setter Property="Margin"
+                    Value="{Binding Source={StaticResource SkyInsetMd}, Converter={x:Static views:AboutWindow.ThanksScrollbarMarginConverter}}" />
+        </Style>
         <Style Selector="HyperlinkButton.RepositoryLink">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="FontSize" Value="{DynamicResource SkyFontCaption}" />
