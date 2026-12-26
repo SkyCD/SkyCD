@@ -344,7 +344,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
             bitmap.Save(Path.Combine(directory, "archive-manager.png"), PngBitmapEncoderOptions.Default);
         }
 
-        var converter = IconConverter.Catalog;
+        var converter = IconConverter.Instance;
         foreach (var size in new[] { 16, 32, 24 })
         {
             var icon = Assert.IsType<Bitmap>(converter.Convert(

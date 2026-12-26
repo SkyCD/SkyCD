@@ -33,7 +33,7 @@
                             VerticalAlignment="Top"
                             CornerRadius="{DynamicResource SkyCornerRadiusSmall}">
                         <Image Width="24" Height="24"
-                               Source="{Binding IconGlyph, Converter={x:Static converters:IconConverter.Catalog}}"
+                               Source="{Binding IconGlyph, Converter={x:Static converters:IconConverter.Instance}}"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center" />
                     </Border>
@@ -94,7 +94,7 @@
                                 <TextBlock Text="{Binding Value}" TextWrapping="Wrap" />
                             </Border>
                             <Image IsVisible="{Binding IsIconRow}"
-                                   Source="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).IconGlyph, Converter={x:Static converters:IconConverter.Catalog}}"
+                                   Source="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).IconGlyph, Converter={x:Static converters:IconConverter.Instance}}"
                                    Width="{DynamicResource SkyIconSize}"
                                    Height="{DynamicResource SkyIconSize}"
                                    HorizontalAlignment="Left"

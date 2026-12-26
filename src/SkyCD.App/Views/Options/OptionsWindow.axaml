@@ -571,7 +571,7 @@
                                                                                     Classes="marketplace-row-icon"
                                                                                     HorizontalContentAlignment="Stretch"
                                                                                     VerticalContentAlignment="Stretch"
-                                                                                    Content="{Binding ., Converter={x:Static converters:IconConverter.Marketplace}}" />
+                                                                                    Content="{Binding ., Converter={x:Static converters:IconConverter.Instance}}" />
                                                                 </Panel>
                                                                 <StackPanel Grid.Column="1"
                                                                             VerticalAlignment="Center"
@@ -827,7 +827,7 @@
                                                         Classes="marketplace-details-icon"
                                                         HorizontalContentAlignment="Stretch"
                                                         VerticalContentAlignment="Stretch"
-                                                        Content="{Binding SelectedMarketplacePlugin, Converter={x:Static converters:IconConverter.Marketplace}}" />
+                                                        Content="{Binding SelectedMarketplacePlugin, Converter={x:Static converters:IconConverter.Instance}}" />
                                     </Panel>
                                     <StackPanel Grid.Column="1"
                                                 VerticalAlignment="Center"
@@ -1230,7 +1230,7 @@
                                                                         Foreground="{DynamicResource ThemeForegroundBrush}"
                                                                         HorizontalContentAlignment="Stretch"
                                                                         VerticalContentAlignment="Stretch"
-                                                                        Content="{Binding ., Converter={x:Static converters:IconConverter.StatusBadge}}" />
+                                                                        Content="{Binding ., Converter={x:Static converters:IconConverter.Instance}}" />
                                                     </DataTemplate>
                                                 </multiSelect:MultiSelectDropdown.ItemPreviewTemplate>
                                                 <multiSelect:MultiSelectDropdown.ItemTileTemplate>
@@ -1238,7 +1238,8 @@
                                                         <ContentControl Width="16" Height="16"
                                                                         HorizontalContentAlignment="Stretch"
                                                                         VerticalContentAlignment="Stretch"
-                                                                        Content="{Binding ., Converter={x:Static converters:IconConverter.StatusPickerTile}}" />
+                                                                        Foreground="{Binding ., Converter={x:Static converters:IconConverter.Instance}}"
+                                                                        Content="{Binding ., Converter={x:Static converters:IconConverter.Instance}}" />
                                                     </DataTemplate>
                                                 </multiSelect:MultiSelectDropdown.ItemTileTemplate>
                                             </multiSelect:MultiSelectDropdown>

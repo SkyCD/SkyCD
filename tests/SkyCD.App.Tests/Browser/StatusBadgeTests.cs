@@ -25,7 +25,7 @@ public class StatusBadgeTests
     public void StatusGlyph_RendersIconInsteadOfItsKey()
     {
         const string key = "Lucide:Handshake";
-        var converter = IconConverter.StatusBadge;
+        var converter = IconConverter.Instance;
         Assert.Contains(key, StatusIconCatalog.GetAllKeys());
         Assert.Contains(key, StatusIconResolver.GetAllKeys());
 
@@ -42,7 +42,7 @@ public class StatusBadgeTests
     [InlineData("unknown:status")]
     public void InvalidStatusGlyph_DoesNotRenderText(string key)
     {
-        var converter = IconConverter.StatusBadge;
+        var converter = IconConverter.Instance;
 
         Assert.Null(converter.Convert(key, typeof(object), null, CultureInfo.InvariantCulture));
     }
@@ -51,7 +51,7 @@ public class StatusBadgeTests
     public void MenuStatusIcon_PreservesConfiguredColor()
     {
         const string key = "Lucide:Handshake";
-        var converter = IconConverter.Menu;
+        var converter = IconConverter.Instance;
         var status = new StatusMenuIcon(key, "#FF0000");
 
         var icon = Assert.IsType<PackIconControl>(
@@ -65,7 +65,7 @@ public class StatusBadgeTests
     [InlineData("unknown:status")]
     public void MenuStatusIcon_WithNoRenderableGlyph_HasNoIcon(string key)
     {
-        var converter = IconConverter.Menu;
+        var converter = IconConverter.Instance;
         var status = new StatusMenuIcon(key, "#FF0000");
 
         Assert.Null(converter.Convert(status, typeof(object), null, CultureInfo.InvariantCulture));

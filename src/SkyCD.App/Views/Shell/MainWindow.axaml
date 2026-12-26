@@ -146,7 +146,7 @@
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}" ToolTip.Tip="{Binding Title}">
                                 <Image Width="16" Height="16"
                                        VerticalAlignment="Center"
-                                       Source="{Binding IconGlyph, Converter={x:Static converters:IconConverter.Catalog}}" />
+                                       Source="{Binding IconGlyph, Converter={x:Static converters:IconConverter.Instance}}" />
                                 <TextBlock Text="{Binding Title}" VerticalAlignment="Center"
                                            IsVisible="{Binding !IsRenaming}" />
                                 <TextBox Classes="rename-editor"
@@ -209,8 +209,8 @@
                                          IsSortDescending="{Binding IsSortDescending}"
                                          BrowserGridItemWidth="{Binding BrowserGridItemWidth}"
                                          BrowserGridItemHeight="{Binding BrowserGridItemHeight}"
-                                         IconConverter="{x:Static converters:IconConverter.Catalog}"
-                                         StatusIconConverter="{x:Static converters:IconConverter.StatusBadge}"
+                                         IconConverter="{x:Static converters:IconConverter.Instance}"
+                                         StatusIconConverter="{x:Static converters:IconConverter.Instance}"
                                          ThumbnailProvider="{Binding BrowserThumbnailProvider}"
                                          ContextRequested="OnBrowserContextRequested"
                                          ListContextMenu="{DynamicResource BrowserContextMenu}"

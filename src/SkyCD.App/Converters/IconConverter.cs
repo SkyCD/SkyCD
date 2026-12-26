@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
@@ -15,7 +16,7 @@ using SkyCD.SDK.UI.Exceptions;
 
 namespace SkyCD.App.Converters;
 
-public static class IconConverter
+public sealed class IconConverter : IValueConverter
 {
     // 400-grade tints stay legible on the dark shell while keeping the sheet colorful.
     private static readonly IBrush[] PackPalette =
@@ -25,62 +26,51 @@ public static class IconConverter
         CreateBrush("#84CC16"), CreateBrush("#2DD4BF"), CreateBrush("#E879F9"), CreateBrush("#FCD34D")
     ];
 
-    public static FuncValueConverter<object, object, IImage?> Catalog { get; } = new(static (value, parameter) =>
-        CatalogIconResolver.Resolve(value?.ToString(),
-            parameter is int pixelSize ? pixelSize : CatalogIconResolver.DefaultIconSize));
+    public static IconConverter Instance { get; } = new();
 
-    public static FuncValueConverter<object, object?> Menu { get; } = new(ConvertMenu);
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value switch
+        {
+            IImage image when typeof(IImage).IsAssignableFrom(targetType) => image,
+            string or null when typeof(IImage).IsAssignableFrom(targetType) =>
+                CatalogIconResolver.Resolve((string?)value,
+                    parameter is int pixelSize ? pixelSize : CatalogIconResolver.DefaultIconSize),
+            string key when targetType == typeof(IBrush) => PackPalette[GetPackColorIndex(key)],
+            string key => StatusIconResolver.CreateControl(key),
+            char symbol => symbol.ToString(),
+            byte[] artwork => ConvertArtwork(artwork),
+            StatusMenuIcon status => StatusIconResolver.CreateControl(status.IconGlyph,
+                StatusIconResolver.ResolveBrush(status.IconColor), size: 14),
+            MarketplacePluginItem plugin => ConvertMarketplace(plugin),
+            _ => value
+        };
 
-    public static FuncValueConverter<object, Control?> Marketplace { get; } = new(ConvertMarketplace);
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => throw new NotSupportedException();
 
-    public static FuncValueConverter<object, Control?> StatusBadge { get; } =
-        new(static value => ConvertStatus(value, usePackColor: false));
-
-    public static FuncValueConverter<object, Control?> StatusPickerTile { get; } =
-        new(static value => ConvertStatus(value, usePackColor: true));
-
-    private static Control? ConvertStatus(object? value, bool usePackColor) =>
-        value is string key
-            ? StatusIconResolver.CreateControl(key, usePackColor ? PackPalette[GetPackColorIndex(key)] : null)
-            : null;
-
-    private static object? ConvertMenu(object? value)
+    private static Image? ConvertArtwork(byte[] bytes)
     {
-        if (value is byte[] bytes)
+        try
         {
-            try
-            {
-                return IconArtworkResolver.Shared.ResolveImage(bytes) is IImage image ? new Image { Source = image } : null;
-            }
-            catch (PluginIconResolutionException)
-            {
-                return null;
-            }
+            return IconArtworkResolver.Shared.ResolveImage(bytes) is IImage image ? new Image { Source = image } : null;
         }
-
-        if (value is not StatusMenuIcon statusIcon)
+        catch (PluginIconResolutionException)
         {
-            return value;
+            return null;
         }
-
-        return StatusIconResolver.CreateControl(statusIcon.IconGlyph,
-            StatusIconResolver.ResolveBrush(statusIcon.IconColor), size: 14);
     }
 
-    private static Control? ConvertMarketplace(object? value)
+    private static Control ConvertMarketplace(MarketplacePluginItem plugin)
     {
-        var iconKey = value is MarketplacePluginItem item ? item.IconKey : value as string;
-        var artwork = value is MarketplacePluginItem plugin ? BitmapBytesConverter.Decode(plugin.Package.IconPng) : null;
-        if ((artwork ?? ResolveKey(iconKey)) is { } source)
+        var artwork = BitmapBytesConverter.Decode(plugin.Package.IconPng);
+        if ((artwork ?? ResolveKey(plugin.IconKey)) is { } source)
         {
             var image = new Image { Source = source };
             RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
             return image;
         }
 
-        return value is MarketplacePluginItem || PluginIconKey.IsGlyph(iconKey)
-            ? new PackIconControl { Kind = ResolveGlyph(iconKey) }
-            : null;
+        return new PackIconControl { Kind = ResolveGlyph(plugin.IconKey) };
     }
 
     private static IImage? ResolveKey(string? iconKey)

@@ -219,14 +219,14 @@ public class MainWindowViewModelTests
         var vm = CreateViewModel();
         var findItem = Assert.Single(vm.EditMenuItems, item => item.Key == "edit_find");
 
-        Assert.Equal("\u00A0", findItem.Icon);
+        Assert.Equal('\u00A0', findItem.Icon);
 
         vm.FindCatalogCommand.Execute(null);
         Assert.True(vm.IsQuickFilterOpen);
-        Assert.Equal("✓", findItem.Icon);
+        Assert.Equal('✓', findItem.Icon);
 
         vm.CloseQuickFilterCommand.Execute(null);
-        Assert.Equal("\u00A0", findItem.Icon);
+        Assert.Equal('\u00A0', findItem.Icon);
     }
 
     [Fact]
@@ -302,10 +302,10 @@ public class MainWindowViewModelTests
 
         vm.SortByColumnCommand.Execute(DetailsColumnsCatalog.TypeId);
 
-        Assert.Equal("✓", SingleByKey(vm.ViewMenuItems, "sort_type").Icon);
-        Assert.Equal("\u00A0", SingleByKey(vm.ViewMenuItems, "sort_name").Icon);
-        Assert.Equal("✓", SingleByKey(vm.BrowserContextMenuItems, "sort_type").Icon);
-        Assert.Equal("✓", SingleByKey(vm.TreeContextMenuItems, "sort_type").Icon);
+        Assert.Equal('✓', SingleByKey(vm.ViewMenuItems, "sort_type").Icon);
+        Assert.Equal('\u00A0', SingleByKey(vm.ViewMenuItems, "sort_name").Icon);
+        Assert.Equal('✓', SingleByKey(vm.BrowserContextMenuItems, "sort_type").Icon);
+        Assert.Equal('✓', SingleByKey(vm.TreeContextMenuItems, "sort_type").Icon);
     }
 
     [Fact]
@@ -1733,11 +1733,11 @@ public class MainWindowViewModelTests
 
         vm.SetViewModeCommand.Execute("Tiles");
 
-        Assert.Equal("✓", SingleByKey(vm.TreeContextMenuItems, "view_tiles").Icon);
-        Assert.Equal("\u00A0", SingleByKey(vm.TreeContextMenuItems, "view_details").Icon);
-        Assert.Equal("✓", SingleByKey(vm.BrowserContextMenuItems, "view_tiles").Icon);
-        Assert.Equal("✓", SingleByKey(vm.ViewMenuItems, "view_tiles").Icon);
-        Assert.Equal("\u00A0", SingleByKey(vm.ViewMenuItems, "view_details").Icon);
+        Assert.Equal('✓', SingleByKey(vm.TreeContextMenuItems, "view_tiles").Icon);
+        Assert.Equal('\u00A0', SingleByKey(vm.TreeContextMenuItems, "view_details").Icon);
+        Assert.Equal('✓', SingleByKey(vm.BrowserContextMenuItems, "view_tiles").Icon);
+        Assert.Equal('✓', SingleByKey(vm.ViewMenuItems, "view_tiles").Icon);
+        Assert.Equal('\u00A0', SingleByKey(vm.ViewMenuItems, "view_details").Icon);
     }
 
     [Fact]
@@ -1747,8 +1747,8 @@ public class MainWindowViewModelTests
 
         vm.SetSortModeCommand.Execute("Size");
 
-        Assert.Equal("✓", SingleByKey(vm.TreeContextMenuItems, "sort_size").Icon);
-        Assert.Equal("\u00A0", SingleByKey(vm.TreeContextMenuItems, "sort_name").Icon);
+        Assert.Equal('✓', SingleByKey(vm.TreeContextMenuItems, "sort_size").Icon);
+        Assert.Equal('\u00A0', SingleByKey(vm.TreeContextMenuItems, "sort_name").Icon);
     }
 
     [Fact]

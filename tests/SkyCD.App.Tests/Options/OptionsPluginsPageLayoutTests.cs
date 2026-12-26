@@ -286,7 +286,7 @@ public sealed class OptionsPluginsPageLayoutTests
         {
             var presenter = Assert.Single(slot.Elements());
             Assert.Equal("ContentControl", presenter.Name.LocalName);
-            Assert.Contains("IconConverter.Marketplace", (string?)presenter.Attribute("Content"));
+            Assert.Contains("IconConverter.Instance", (string?)presenter.Attribute("Content"));
         }
     }
 
