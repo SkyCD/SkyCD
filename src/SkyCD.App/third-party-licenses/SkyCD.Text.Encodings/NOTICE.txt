@@ -1,4 +1,0 @@
-SkyCD.Text.Encodings
-Copyright (c) 2004, MekDrop
-Source: https://github.com/SkyCD/SkyCD.Text.Encodings
-The license for this first-party package is included in the application distribution as LICENSE.
