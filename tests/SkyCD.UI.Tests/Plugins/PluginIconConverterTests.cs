@@ -36,7 +36,7 @@ public sealed class PluginIconConverterTests
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==") : null
         });
 
-        var result = new PluginIconConverter().Convert(item, typeof(object), null, CultureInfo.InvariantCulture);
+        var result = new IconConverter { Mode = IconConversionMode.Marketplace }.Convert(item, typeof(object), null, CultureInfo.InvariantCulture);
 
         if (hasBitmap)
         {
@@ -53,7 +53,7 @@ public sealed class PluginIconConverterTests
     [AvaloniaFact]
     public void Convert_ResolvesExtensionIcon()
     {
-        var converter = new PluginIconConverter();
+        var converter = new IconConverter { Mode = IconConversionMode.Marketplace };
 
         var icon = converter.Convert("ext:json", typeof(object), null, CultureInfo.InvariantCulture);
 
@@ -63,7 +63,7 @@ public sealed class PluginIconConverterTests
     [AvaloniaFact]
     public void Convert_WithoutIconKeyReturnsNull()
     {
-        var converter = new PluginIconConverter();
+        var converter = new IconConverter { Mode = IconConversionMode.Marketplace };
 
         var icon = converter.Convert(null, typeof(object), null, CultureInfo.InvariantCulture);
 

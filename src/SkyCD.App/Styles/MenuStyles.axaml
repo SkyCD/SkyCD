@@ -6,7 +6,7 @@
         xmlns:system="clr-namespace:System;assembly=System.Runtime">
 
     <Styles.Resources>
-        <converters:MenuIconConverter x:Key="MenuIconConverter" />
+        <converters:IconConverter x:Key="MenuIconConverter" Mode="Menu" />
         <converters:MenuHotKeyConverter x:Key="MenuHotKeyConverter" />
         <conv:PlatformKeyGestureConverter x:Key="SkyMenuGestureTextConverter" />
 

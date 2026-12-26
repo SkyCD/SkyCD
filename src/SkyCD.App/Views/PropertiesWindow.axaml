@@ -22,7 +22,7 @@
         Title="{i18n:Translate {x:Static appLoc:AppUiKeys.Properties}}">
 
     <Window.Resources>
-        <converters:CatalogIconConverter x:Key="IconConverter" />
+        <converters:IconConverter x:Key="CatalogIconConverter" Mode="Catalog" />
         <DataTemplate x:Key="GeneralTabContent" x:DataType="vm:PropertiesDialogViewModel">
             <Grid RowDefinitions="Auto,*">
                 <Grid ColumnDefinitions="Auto,8,*" RowDefinitions="Auto,Auto,Auto" Margin="{DynamicResource SkyGapBottomSm}">
@@ -34,7 +34,7 @@
                             VerticalAlignment="Top"
                             CornerRadius="{DynamicResource SkyCornerRadiusSmall}">
                         <Image Width="24" Height="24"
-                               Source="{Binding IconGlyph, Converter={StaticResource IconConverter}}"
+                               Source="{Binding IconGlyph, Converter={StaticResource CatalogIconConverter}}"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center" />
                     </Border>
@@ -95,7 +95,7 @@
                                 <TextBlock Text="{Binding Value}" TextWrapping="Wrap" />
                             </Border>
                             <Image IsVisible="{Binding IsIconRow}"
-                                   Source="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).IconGlyph, Converter={StaticResource IconConverter}}"
+                                   Source="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).IconGlyph, Converter={StaticResource CatalogIconConverter}}"
                                    Width="{DynamicResource SkyIconSize}"
                                    Height="{DynamicResource SkyIconSize}"
                                    HorizontalAlignment="Left"

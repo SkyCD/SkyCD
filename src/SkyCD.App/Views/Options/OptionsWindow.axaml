@@ -99,11 +99,11 @@
         <x:Double x:Key="RuntimeHeaderHeight">27</x:Double>
         <!-- Five rows, the header, and the two grid border edges. -->
         <x:Double x:Key="RuntimeGridHeight">234</x:Double>
-        <converters:CatalogIconConverter x:Key="IconConverter" />
-        <converters:PluginIconConverter x:Key="PluginIconConverter" />
+        <converters:IconConverter x:Key="MarketplaceIconConverter" Mode="Marketplace" />
         <imaging:BitmapBytesConverter x:Key="PluginBitmapConverter" />
         <converters:LanguageFlagImageConverter x:Key="LanguageFlagImageConverter" />
-        <converters:StatusBadgeIconConverter x:Key="StatusBadgeIconConverter" />
+        <converters:IconConverter x:Key="StatusBadgeIconConverter" Mode="StatusBadge" />
+        <converters:IconConverter x:Key="StatusPickerTileIconConverter" Mode="StatusPickerTile" />
     </Window.Resources>
 
     <Grid RowDefinitions="*,Auto">
@@ -574,7 +574,7 @@
                                                                                     Classes="marketplace-row-icon"
                                                                                     HorizontalContentAlignment="Stretch"
                                                                                     VerticalContentAlignment="Stretch"
-                                                                                    Content="{Binding ., Converter={StaticResource PluginIconConverter}}" />
+                                                                                    Content="{Binding ., Converter={StaticResource MarketplaceIconConverter}}" />
                                                                 </Panel>
                                                                 <StackPanel Grid.Column="1"
                                                                             VerticalAlignment="Center"
@@ -830,7 +830,7 @@
                                                         Classes="marketplace-details-icon"
                                                         HorizontalContentAlignment="Stretch"
                                                         VerticalContentAlignment="Stretch"
-                                                        Content="{Binding SelectedMarketplacePlugin, Converter={StaticResource PluginIconConverter}}" />
+                                                        Content="{Binding SelectedMarketplacePlugin, Converter={StaticResource MarketplaceIconConverter}}" />
                                     </Panel>
                                     <StackPanel Grid.Column="1"
                                                 VerticalAlignment="Center"
@@ -1241,7 +1241,7 @@
                                                         <ContentControl Width="16" Height="16"
                                                                         HorizontalContentAlignment="Stretch"
                                                                         VerticalContentAlignment="Stretch"
-                                                                        Content="{Binding ., Converter={StaticResource StatusBadgeIconConverter}, ConverterParameter=PickerTile}" />
+                                                                        Content="{Binding ., Converter={StaticResource StatusPickerTileIconConverter}}" />
                                                     </DataTemplate>
                                                 </multiSelect:MultiSelectDropdown.ItemTileTemplate>
                                             </multiSelect:MultiSelectDropdown>
