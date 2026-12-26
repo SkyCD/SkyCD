@@ -15,7 +15,7 @@
         <Description>, or its title repeats the assembly name;
       - a test project directly under tests/ is not named <subject>.Tests
         (fixture projects are allow-listed; a subject may also name a
-        source-linked shared folder under Plugins/Shared/).
+        component under src/SkyCD.App/ or a shared folder under Plugins/Shared/).
 #>
 param(
     [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
@@ -60,6 +60,28 @@ function Test-SharedSourceSubject([string]$subject) {
     }
 
     return [bool](Get-ChildItem -LiteralPath $sharedPath -Recurse -Filter "*.cs" -File)
+}
+
+function Test-AppSourceSubject([string]$subject, [xml]$testProject, [string]$testDirectory) {
+    if ($subject -cnotmatch '^SkyCD[.](?<Component>[A-Za-z][A-Za-z0-9]*)$') {
+        return $false
+    }
+
+    $appDirectory = Join-Path $RepositoryRoot 'src/SkyCD.App'
+    $sourceDirectory = Join-Path $appDirectory $Matches.Component
+    if (-not (Test-Path -LiteralPath $sourceDirectory -PathType Container)) {
+        return $false
+    }
+
+    $appProject = Join-Path $appDirectory 'SkyCD.App.csproj'
+    foreach ($reference in $testProject.SelectNodes('/Project/ItemGroup/ProjectReference')) {
+        $path = $reference.GetAttribute('Include').Replace('\', '/')
+        if ([System.IO.Path]::GetFullPath($path, $testDirectory) -ceq $appProject) {
+            return [bool](Get-ChildItem -LiteralPath $sourceDirectory -Recurse -Filter '*.cs' -File)
+        }
+    }
+
+    return $false
 }
 
 function Get-PluginMetadataViolations([string]$projectName, [string]$projectText) {
@@ -206,8 +228,9 @@ foreach ($projectFile in $projectFiles) {
             $matchingConformancePlugin = $testProject.SelectNodes('/Project/ItemGroup/MarketplaceTestPlugin') |
                 Where-Object { $_.GetAttribute('Include') -ceq $subject } |
                 Select-Object -First 1
-            if (-not $matchingPackage -and -not ($conformanceImport -and $matchingConformancePlugin)) {
-                Add-Violation "Test project '$projectName' has no matching project, package, or conformance reference named '$subject'."
+            $matchingAppSource = Test-AppSourceSubject $subject $testProject $projectFile.DirectoryName
+            if (-not $matchingPackage -and -not $matchingAppSource -and -not ($conformanceImport -and $matchingConformancePlugin)) {
+                Add-Violation "Test project '$projectName' has no matching project, package, app component, or conformance reference named '$subject'."
             }
         }
     }
