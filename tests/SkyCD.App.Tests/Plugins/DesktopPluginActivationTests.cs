@@ -31,7 +31,7 @@ public sealed class DesktopPluginActivationTests
         database.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(database);
         var manager = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options), new DiscoveredPluginFactory(),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var store = new PluginConfigurationStore(repositories.For<PluginConfigurationDocument>());
         var stops = new List<string>();

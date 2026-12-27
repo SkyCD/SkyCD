@@ -214,7 +214,7 @@ public sealed class ExternalRuntimeServiceTests
         var layout = new PluginInstallLayout(workspace.CreateDirectory("plugins"), workspace.CreateDirectory("staging"));
         var installer = new PluginInstallService(layout, new NuGetVersion(3, 0, 0),
             NullLogger<PluginInstallService>.Instance, packageFeed,
-            runtimeOptions: PluginRuntimeProfile.Options, lifecycle: new PluginInstallLifecycle(service));
+            configuration: PluginRuntimeProfile.Default, lifecycle: new PluginInstallLifecycle(service));
 
         var result = await installer.InstallFreshAsync(
             new PluginPackageRequest(FakeNuGetFeed.ServiceIndexUrl, fixture.PackageId, fixture.Version));

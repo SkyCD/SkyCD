@@ -32,7 +32,7 @@ public sealed class LegacyMarketplacePluginPathTests
         var discoveryPath = PluginRootResolver.AppendLegacyMarketplaceRoot(installedPath, legacyRoot);
 
         Assert.Equal(string.Join(Path.PathSeparator, installedPath, legacyRoot), discoveryPath);
-        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options);
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default);
         var discoveredAssembly = Assert.Single(factory.BuildFromPaths(
             discoveryPath.Split(Path.PathSeparator, System.StringSplitOptions.RemoveEmptyEntries)));
         try

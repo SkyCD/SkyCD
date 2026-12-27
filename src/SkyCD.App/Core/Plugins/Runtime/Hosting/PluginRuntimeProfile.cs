@@ -1,3 +1,4 @@
+using SkyCD.Runtime.PluginMarketplace.Loading;
 using System.Reflection;
 using Microsoft.Extensions.Logging;
 using SkyCD.Runtime.PluginMarketplace.Installation;
@@ -23,20 +24,19 @@ public sealed class PluginRuntimeProfile(
     Func<IPluginCatalogCache>? createCatalogCache = null,
     Func<IPluginInstallLifecycle>? createInstallLifecycle = null) : IMarketplacePluginConfiguration
 {
-    private readonly PluginInstallLayout layout = PluginRootResolver.CreatePluginInstallLayout(hostVersion);
     private readonly PluginCatalogOptions catalog = PluginCatalogDefaults.CreateOptions(hostVersion);
 
     NuGetVersion IMarketplacePluginConfiguration.HostVersion => hostVersion;
-    string IMarketplacePluginConfiguration.InstallRoot => layout.PluginRoot;
-    string IMarketplacePluginConfiguration.StagingRoot => layout.StagingRoot;
-    IReadOnlyList<Type> IMarketplacePluginConfiguration.ContractInterfaces => Options.ContractInterfaces;
-    string IMarketplacePluginConfiguration.PluginIdAttributeFullName => Options.PluginIdAttributeFullName;
-    string IMarketplacePluginConfiguration.MinHostVersionAttributeFullName => Options.MinHostVersionAttributeFullName;
-    string IMarketplacePluginConfiguration.MaxHostVersionAttributeFullName => Options.MaxHostVersionAttributeFullName;
-    string IMarketplacePluginConfiguration.RequiredPluginAttributeFullName => Options.RequiredPluginAttributeFullName;
-    IReadOnlyCollection<string> IMarketplacePluginConfiguration.SharedHostAssemblies => Options.SharedHostAssemblies;
-    Assembly? IMarketplacePluginConfiguration.BuiltInPluginAssembly => Options.BuiltInPluginAssembly;
-    NuGetVersion IMarketplacePluginConfiguration.DefaultMinHostVersion => Options.DefaultMinHostVersion;
+    string IMarketplacePluginConfiguration.InstallRoot => PluginRootResolver.LegacyMarketplaceRoot;
+    string IMarketplacePluginConfiguration.StagingRoot => PluginRootResolver.GetStagingRoot(hostVersion);
+    IReadOnlyList<Type> IMarketplacePluginConfiguration.ContractInterfaces => Contracts;
+    string IMarketplacePluginConfiguration.PluginIdAttributeFullName => PluginIdAttributeFullName;
+    string IMarketplacePluginConfiguration.MinHostVersionAttributeFullName => MinHostVersionAttributeFullName;
+    string IMarketplacePluginConfiguration.MaxHostVersionAttributeFullName => MaxHostVersionAttributeFullName;
+    string IMarketplacePluginConfiguration.RequiredPluginAttributeFullName => typeof(RequiredPluginAttribute).FullName!;
+    IReadOnlyCollection<string> IMarketplacePluginConfiguration.SharedHostAssemblies => SharedHostAssemblies;
+    Assembly? IMarketplacePluginConfiguration.BuiltInPluginAssembly => typeof(PluginRuntimeProfile).Assembly;
+    NuGetVersion IMarketplacePluginConfiguration.DefaultMinHostVersion => DefaultMinHostVersion;
     bool? IMarketplacePluginConfiguration.IsEntryType(Type type) => IsEntryType(type);
     IReadOnlyList<Uri> IMarketplacePluginConfiguration.CatalogEndpoints => catalog.CatalogEndpoints;
     IReadOnlyList<Uri> IMarketplacePluginConfiguration.RetiredCatalogEndpoints => catalog.RetiredCatalogEndpoints;
@@ -103,23 +103,14 @@ public sealed class PluginRuntimeProfile(
         "Svg.SceneGraph",
     };
 
-    public static readonly PluginRuntimeOptions Options = new()
-    {
-        ContractInterfaces = [typeof(IPluginCapability)],
-        PluginIdAttributeFullName = PluginIdAttributeFullName,
-        MinHostVersionAttributeFullName = MinHostVersionAttributeFullName,
-        MaxHostVersionAttributeFullName = MaxHostVersionAttributeFullName,
-        SharedHostAssemblies = SharedHostAssemblies,
-        BuiltInPluginAssembly = typeof(PluginRuntimeProfile).Assembly,
-        RequiredPluginAttributeFullName = typeof(RequiredPluginAttribute).FullName!,
-        DefaultMinHostVersion = DefaultMinHostVersion,
-        EntryTypePredicate = IsEntryType
-    };
+    internal static PluginRuntimeProfile Default { get; } = new(SkyCD.App.Program.HostVersion);
+
+    private static readonly IReadOnlyList<Type> Contracts = Array.AsReadOnly(new[] { typeof(IPluginCapability) });
 
     private static bool IsEntryType(Type type) =>
         !type.IsAbstract &&
         (DiscoveredPluginFactory.IsBackgroundTaskType(type) ||
-         (Options.MatchesMetadataContract(type) &&
+         (PluginEntryScanner.MatchesMetadataContract(type, Contracts) &&
           !type.GetInterfaces().Any(static face =>
               string.Equals(face.FullName, typeof(SkyCD.SDK.Plugins.IBackgroundTask).FullName,
                   StringComparison.Ordinal)))) &&

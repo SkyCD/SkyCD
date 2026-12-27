@@ -47,7 +47,7 @@ public sealed class CliCancellationTests
         var repositories = new RepositoryManager(database);
         var manager = new PluginManager(
             NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var waitingCommand = new WaitingCommand();

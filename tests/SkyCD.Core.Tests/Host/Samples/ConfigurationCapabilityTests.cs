@@ -47,7 +47,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
         configurationStore = new PluginConfigurationStore(configRepo);
 
         var pluginRepo = (IRepository<PluginDocument>)repositoryManager.For<PluginDocument>();
-        var assembliesFactory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options);
+        var assembliesFactory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default);
         var pluginFactory = new DiscoveredPluginFactory(resolveDataStorage: new SkyCD.Core.Storage.AppPluginStorageApiFactory(databaseManager).ForPlugin);
 
         pluginManager = new PluginManager(

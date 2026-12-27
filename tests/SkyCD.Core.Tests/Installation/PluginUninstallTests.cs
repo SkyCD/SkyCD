@@ -44,7 +44,7 @@ public sealed class PluginUninstallTests : IDisposable
 
     private PluginInstallService CreateService() =>
         new(new PluginInstallLayout(PluginRoot, StagingRoot), HostVersion, new TestLogger<PluginInstallService>(),
-            runtimeOptions: PluginRuntimeProfile.Options);
+            configuration: PluginRuntimeProfile.Default);
 
     [Fact]
     public async Task Uninstall_RemovesCatalogFolderReceiptAndInstallState()

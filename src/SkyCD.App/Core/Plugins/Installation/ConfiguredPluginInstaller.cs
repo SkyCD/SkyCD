@@ -176,8 +176,7 @@ public sealed class ConfiguredPluginInstaller(
             return legacy;
         }
 
-        return installers.GetOrAdd(root, destination => marketplace.CreateInstaller(
-            new PluginInstallLayout(destination, Path.Combine(destination + ".skycd-staging",
-                marketplace.HostVersion.Version.ToString(3)))));
+        return installers.GetOrAdd(root, destination => marketplace.CreateInstaller(destination,
+            Path.Combine(destination + ".skycd-staging", marketplace.HostVersion.Version.ToString(3))));
     }
 }

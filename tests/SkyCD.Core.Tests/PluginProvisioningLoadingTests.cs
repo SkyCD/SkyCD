@@ -129,7 +129,7 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
             Guid.NewGuid().ToString("N"))));
         var repositoryManager = new RepositoryManager(databaseManager);
         return new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(),
             (IRepository<PluginDocument>)repositoryManager.For<PluginDocument>());
     }

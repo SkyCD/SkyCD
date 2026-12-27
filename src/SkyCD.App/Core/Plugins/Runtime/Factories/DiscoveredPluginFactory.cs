@@ -195,7 +195,7 @@ public sealed class DiscoveredPluginFactory
         Func<IActionLogCollection>? resolveActionLogCollection = null,
         PackageDiscoveryFactory? discovery = null)
     {
-        this.discovery = discovery ?? new PackageDiscoveryFactory(PluginRuntimeProfile.Options);
+        this.discovery = discovery ?? new PackageDiscoveryFactory(PluginRuntimeProfile.Default);
         this.resolveCliCommandService = resolveCliCommandService;
         this.resolveMimeTypeCollection = resolveMimeTypeCollection;
         this.resolveActionLogCollection = resolveActionLogCollection;

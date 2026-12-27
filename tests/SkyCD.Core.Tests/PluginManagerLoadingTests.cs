@@ -38,7 +38,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
 
         var logger = new TestLogger<PluginManager>();
         var assembliesLogger = new TestLogger<AssembliesListFactory>();
-        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger, PluginRuntimeProfile.Options),
+        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger, PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(), CreatePluginRepository());
         pluginManager.Discover(_root, new NuGetVersion(3, 0, 0));
 
@@ -128,7 +128,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
 
         var logger = new TestLogger<PluginManager>();
         var assembliesLogger = new TestLogger<AssembliesListFactory>();
-        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger, PluginRuntimeProfile.Options),
+        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger, PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(), CreatePluginRepository());
         pluginManager.Discover(_root, new NuGetVersion(3, 0, 0));
 
@@ -148,7 +148,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
         File.Copy(Assembly.GetExecutingAssembly().Location, Path.Combine(pluginDir, assemblyName), overwrite: true);
 
         var logger = new TestLogger<PluginManager>();
-        var pluginManager = new PluginManager(logger, new AssembliesListFactory(new TestLogger<AssembliesListFactory>(), PluginRuntimeProfile.Options),
+        var pluginManager = new PluginManager(logger, new AssembliesListFactory(new TestLogger<AssembliesListFactory>(), PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(), CreatePluginRepository());
         pluginManager.Discover(_root, new NuGetVersion(3, 0, 0));
         var discoveredBefore = pluginManager.AvailablePlugins.ToArray();
@@ -168,7 +168,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
         var missingDirectory = Path.Combine(_root, "missing");
         var logger = new TestLogger<PluginManager>();
         var assembliesLogger = new TestLogger<AssembliesListFactory>();
-        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger, PluginRuntimeProfile.Options),
+        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger, PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(), CreatePluginRepository());
 
         pluginManager.Discover(missingDirectory, new NuGetVersion(3, 0, 0));
@@ -198,7 +198,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
 
         var logger = new TestLogger<PluginManager>();
         var assembliesLogger = new TestLogger<AssembliesListFactory>();
-        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger, PluginRuntimeProfile.Options),
+        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger, PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(), CreatePluginRepository());
         var combinedPaths = string.Join(Path.PathSeparator, pluginA, pluginB);
 
@@ -225,7 +225,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
         File.WriteAllText(brokenPath, "invalid .NET assembly");
 
         var logger = new TestLogger<AssembliesListFactory>();
-        var factory = new AssembliesListFactory(logger, PluginRuntimeProfile.Options);
+        var factory = new AssembliesListFactory(logger, PluginRuntimeProfile.Default);
 
         var assembly = Assert.Single(factory.BuildFromPaths([pluginRoot]));
 
@@ -273,7 +273,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
 
     private PluginManager CreateManager() =>
         new(new TestLogger<PluginManager>(),
-            new AssembliesListFactory(new TestLogger<AssembliesListFactory>(), PluginRuntimeProfile.Options),
+            new AssembliesListFactory(new TestLogger<AssembliesListFactory>(), PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(), CreatePluginRepository());
 
     private IRepository<PluginDocument> CreatePluginRepository()

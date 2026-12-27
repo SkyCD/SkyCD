@@ -122,7 +122,7 @@ public sealed class CatalogPropertyCollisionLossTests
             var state = new OpenCatalogState();
             state.Attach(source);
             var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-                new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options), new DiscoveredPluginFactory(),
+                new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
                 repositories.For<PluginDocument>());
             var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
             using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
@@ -182,7 +182,7 @@ public sealed class CatalogPropertyCollisionLossTests
             var state = new OpenCatalogState();
             state.Attach(source);
             var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-                new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options), new DiscoveredPluginFactory(),
+                new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
                 repositories.For<PluginDocument>());
             var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
             using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),

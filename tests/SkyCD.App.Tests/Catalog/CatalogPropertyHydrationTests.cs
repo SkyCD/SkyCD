@@ -83,7 +83,7 @@ public sealed class CatalogPropertyHydrationTests
         var state = new OpenCatalogState();
         state.Attach(source);
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options), new DiscoveredPluginFactory(),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var liveFormats = formats;
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => liveFormats);

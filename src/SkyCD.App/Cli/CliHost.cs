@@ -355,7 +355,7 @@ public sealed class CliHost(
             .ToArray();
         var sourceKey = string.Join('\n', new[] { "1", catalog.Options.HostVersion.ToString(), catalog.Options.RuntimeIdentifier }
             .Concat(catalog.Options.CatalogEndpoints.Concat(sources).Select(uri => uri.AbsoluteUri)));
-        var stateRoot = Path.GetDirectoryName(PluginRootResolver.CreatePluginInstallLayout().PluginRoot)!;
+        var stateRoot = PluginRootResolver.GetStateRoot();
         var index = new CliMarketplaceCatalog(Path.Combine(stateRoot, "marketplace-index.json"), sourceKey,
             async cancellationToken =>
             {
