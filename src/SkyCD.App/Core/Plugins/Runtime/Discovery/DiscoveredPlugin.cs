@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -24,9 +25,9 @@ public sealed class DiscoveredPlugin
 
     public required Version Version { get; init; }
 
-    public required Version MinHostVersion { get; init; }
+    public required NuGetVersion MinHostVersion { get; init; }
 
-    public Version? MaxHostVersion { get; init; }
+    public NuGetVersion? MaxHostVersion { get; init; }
 
     public string Description { get; init; } = string.Empty;
 

@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,7 +13,7 @@ public static class PluginRuntimeProfile
     /// <summary>Logical name of the ICO icon resource embedded in every plugin assembly.</summary>
     public const string EmbeddedIconResourceName = "SkyCD.Plugin.Icon.ico";
 
-    public static readonly Version DefaultMinHostVersion = new(3, 0, 0);
+    public static readonly NuGetVersion DefaultMinHostVersion = new(3, 0, 0);
 
     private const string PluginIdAttributeFullName = "SkyCD.SDK.Attributes.PluginIdAttribute";
     private const string MinHostVersionAttributeFullName = "SkyCD.SDK.Attributes.MinHostVersionAttribute";

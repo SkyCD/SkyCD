@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -80,7 +81,7 @@ public sealed class DesktopPluginActivationTests
         Id = id,
         Name = id,
         Version = new Version(1, 0),
-        MinHostVersion = new Version(3, 0),
+        MinHostVersion = new NuGetVersion(3, 0, 0),
         FileName = id + ".dll",
         Capabilities = [capability],
         BackgroundTasks = [new SettingsAwareTask(capability)]

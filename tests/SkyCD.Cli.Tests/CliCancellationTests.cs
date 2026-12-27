@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.IO;
 using System.Threading;
@@ -53,7 +54,7 @@ public sealed class CliCancellationTests
             Id = "fixture.cancellation",
             Name = "Cancellation fixture",
             Version = new Version(1, 0),
-            MinHostVersion = new Version(3, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = "CancellationFixture.dll",
             Capabilities = [waitingCommand]
         };

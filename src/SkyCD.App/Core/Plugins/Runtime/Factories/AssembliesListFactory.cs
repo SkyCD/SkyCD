@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -23,7 +24,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
 
     public IReadOnlyCollection<Assembly> BuildFromPaths(
         IEnumerable<string> directories,
-        CancellationToken cancellationToken = default, Version? hostVersion = null)
+        CancellationToken cancellationToken = default, NuGetVersion? hostVersion = null)
     {
         var assemblies = new List<Assembly>();
         var contexts = new List<PluginLoadContext>();
@@ -65,7 +66,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
     }
 
     private void BindDependencyAssemblies(IReadOnlyCollection<Assembly> assemblies,
-        IReadOnlyCollection<PluginLoadContext> contexts, Version? hostVersion, CancellationToken cancellationToken)
+        IReadOnlyCollection<PluginLoadContext> contexts, NuGetVersion? hostVersion, CancellationToken cancellationToken)
     {
         var providers = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
         var dependencyIds = new Dictionary<PluginLoadContext, HashSet<string>>();

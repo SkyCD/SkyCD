@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.IO;
 using System.Linq;
@@ -115,7 +116,7 @@ public sealed class PluginLoadContextTests : IDisposable
         var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
         var manager = new PluginManager(NullLogger<PluginManager>.Instance, factory,
             new DiscoveredPluginFactory(), CreatePluginRepository());
-        var discovery = manager.BuildDiscovery(root, new Version(3, 0, 0));
+        var discovery = manager.BuildDiscovery(root, new NuGetVersion(3, 0, 0));
         try
         {
             Assert.Equal(2, discovery.Discovered.Count);
@@ -184,7 +185,7 @@ public sealed class PluginLoadContextTests : IDisposable
         var manager = new PluginManager(NullLogger<PluginManager>.Instance, factory,
             new DiscoveredPluginFactory(), CreatePluginRepository());
         var entry = DiscoverEntry();
-        manager.Discover(workspace.CreateDirectory("empty"), new Version(3, 0, 0));
+        manager.Discover(workspace.CreateDirectory("empty"), new NuGetVersion(3, 0, 0));
         Assert.Empty(manager.AvailablePlugins);
 
         GC.Collect();
@@ -195,7 +196,7 @@ public sealed class PluginLoadContextTests : IDisposable
         [MethodImpl(MethodImplOptions.NoInlining)]
         Assembly DiscoverEntry()
         {
-            manager.Discover(pluginDir, new Version(3, 0, 0));
+            manager.Discover(pluginDir, new NuGetVersion(3, 0, 0));
             return Assert.Single(Assert.Single(manager.AvailablePlugins).Capabilities).GetType().Assembly;
         }
     }
@@ -267,7 +268,7 @@ public sealed class PluginLoadContextTests : IDisposable
             new DiscoveredPluginFactory(),
             CreatePluginRepository());
 
-        manager.Discover(pluginDir, new Version(3, 0, 0));
+        manager.Discover(pluginDir, new NuGetVersion(3, 0, 0));
 
         Assert.Contains(manager.Plugins, plugin => plugin.Id == "tests.runtime.assembly-plugin");
         for (var attempt = 0; attempt < 3; attempt++)

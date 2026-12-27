@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -68,7 +69,7 @@ public sealed class CliCommandServiceTests
         }
 #endif
         File.Copy(assemblyPath, Path.Combine(pluginPath, Path.GetFileName(assemblyPath)));
-        var version = new Version(3, 0, 0);
+        var version = new NuGetVersion(3, 0, 0);
         var pluginId = marketplace ? "SkyCD.Plugin.Accounts" : "skycd.translation";
         var toolName = marketplace ? "licenses" : "fixture-records";
         var collection = marketplace ? "licenses" : "records";

@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.IO;
 using System.Linq;
@@ -8,7 +9,6 @@ using Avalonia;
 using SkyCD.App.DependencyInjection;
 using SkyCD.App.DependencyInjection.Scopes;
 using SkyCD.Core.Plugins.Installation;
-using SkyCD.Core.Versioning;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -30,7 +30,7 @@ namespace SkyCD.App.Plugins;
 public sealed class PluginRuntimeSynchronizer(
     PluginManager pluginManager,
     IPluginPackageInstaller installer,
-    HostVersionProvider hostVersionProvider,
+    NuGetVersion hostVersion,
     PluginActivationService activation)
 {
     /// <summary>
@@ -64,7 +64,7 @@ public sealed class PluginRuntimeSynchronizer(
     internal PluginDiscovery BuildDiscovery(string? configuredPluginPath, CancellationToken cancellationToken = default) =>
         pluginManager.BuildDiscovery(
             PluginRootResolver.AppendLegacyMarketplaceRoot(ResolveDiscoveryPath(configuredPluginPath)),
-            hostVersionProvider.Current, cancellationToken);
+            hostVersion, cancellationToken);
 
     /// <summary>
     /// Re-registers the plugin runtime and hands the fresh capability instances their host APIs again.

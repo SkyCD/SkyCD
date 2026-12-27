@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Media;
 using SkyCD.Documents.Repository;
@@ -13,7 +14,6 @@ using System.Threading.Tasks;
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
-using SkyCD.Core.Versioning;
 using SkyCD.Core.Storage;
 using SkyCD.SDK.Database.ActionLog;
 using SkyCD.Documents;
@@ -82,7 +82,7 @@ public sealed class PluginServiceRegistrator
             new DiscoveredPluginFactory(
                 () => resolver.Resolve<IPluginIconResolver>(IfUnresolved.ReturnDefault)
                     ?? DiscoveredPluginFactory.HeadlessIconResolver,
-                resolver.Resolve<HostVersionProvider>().Current,
+                resolver.Resolve<NuGetVersion>(),
                 resolver.Resolve<INetworkAvailability>(IfUnresolved.ReturnDefault),
                 resolveDataStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId),
                 resolveTranslations: namespaceName => resolver
@@ -114,8 +114,8 @@ public sealed class PluginServiceRegistrator
         // PluginManager.Discover enumerates the plugin root.
         registrator.RegisterDelegate<IPluginPackageInstaller>(static resolver =>
             new PluginInstallService(
-                PluginRootResolver.CreatePluginInstallLayout(resolver.Resolve<HostVersionProvider>()),
-                resolver.Resolve<HostVersionProvider>().Current,
+                PluginRootResolver.CreatePluginInstallLayout(resolver.Resolve<NuGetVersion>()),
+                resolver.Resolve<NuGetVersion>(),
                 resolver.Resolve<ILogger<PluginInstallService>>(),
                 runtimeOptions: PluginRuntimeProfile.Options,
                 lifecycle: new PluginInstallLifecycle(resolver.Resolve<ExternalRuntimeService>())),
@@ -128,7 +128,7 @@ public sealed class PluginServiceRegistrator
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<PluginCatalogOptions>(static resolver =>
-                PluginCatalogDefaults.CreateOptions(resolver.Resolve<HostVersionProvider>().Current),
+                PluginCatalogDefaults.CreateOptions(resolver.Resolve<NuGetVersion>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<PluginRepositorySourceStore>(static resolver =>
                 new PluginRepositorySourceStore(resolver.Resolve<PluginCatalogOptions>()),

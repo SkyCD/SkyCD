@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -176,7 +177,7 @@ public sealed class DiscoveredPluginFactory
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
-        Version? hostVersion = null,
+        NuGetVersion? hostVersion = null,
         INetworkAvailability? networkAvailability = null,
         Func<IHttpClientService>? resolveHttpClient = null,
         Func<string, IPluginDatabaseService>? resolveDataStorage = null,
@@ -210,8 +211,7 @@ public sealed class DiscoveredPluginFactory
         this.resolveUserInterfaceService = resolveUserInterfaceService ?? (_ => HeadlessUserInterfaceService);
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClientService>(resolveHttpClient ?? (() => SharedHttpClient.Create(
-            hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
-            ?? throw new InvalidOperationException("The host assembly version is unavailable."),
+            hostVersion ?? SkyCD.App.Program.HostVersion,
             this.networkAvailability)));
     }
 
@@ -509,7 +509,7 @@ public sealed class DiscoveredPluginFactory
     }
 
     private static (string Id, string Name, string AuthorName, string? AuthorUrl, string? ProjectUrl, System.Version
-        Version, System.Version MinHostVersion, System.Version? MaxHostVersion, string Description, string FileName)?
+        Version, NuGetVersion MinHostVersion, NuGetVersion? MaxHostVersion, string Description, string FileName)?
         ResolveAssemblyMetadata(Assembly assembly)
     {
         var assemblyName = assembly.GetName();

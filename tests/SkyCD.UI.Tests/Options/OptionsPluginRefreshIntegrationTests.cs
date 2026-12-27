@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using SkyCD.App.DependencyInjection;
 using SkyCD.App.DependencyInjection.Scopes;
 using System;
@@ -9,7 +10,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using DryIoc;
 using SkyCD.App.Views;
-using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents;
@@ -40,6 +40,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
     {
         using var sandbox = new AppDataSandbox();
         using var services = AppContainer.CreateContainer(AppContainerKind.Desktop);
+        services.RegisterInstance(new NuGetVersion(3, 0, 0), ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         var pluginFolder = Directory.CreateDirectory(Path.Combine(sandbox.Root, "plugins")).FullName;
         var fixture = typeof(FixtureConfigurationCapability).Assembly.Location;
@@ -53,7 +54,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
 
         var pluginManager = services.Resolve<PluginManager>();
         pluginManager.SavePluginEnabledStates([(FixtureConfigurationCapability.Id, true)]);
-        pluginManager.Discover(pluginFolder, services.Resolve<HostVersionProvider>().Current);
+        pluginManager.Discover(pluginFolder, services.Resolve<NuGetVersion>());
         PluginRuntimeScope.Refresh();
         var runtimeChanges = 0;
         void OnRuntimeChanged(object? sender, EventArgs args) => runtimeChanges++;
@@ -126,7 +127,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
 
         var pluginManager = services.Resolve<PluginManager>();
         var emptyFolder = Directory.CreateDirectory(Path.Combine(sandbox.Root, "empty-runtime")).FullName;
-        pluginManager.Discover(emptyFolder, services.Resolve<HostVersionProvider>().Current);
+        pluginManager.Discover(emptyFolder, services.Resolve<NuGetVersion>());
         var descriptors = services.Resolve<IRepository<PluginDocument>>();
         descriptors.Save(FixtureConfigurationCapability.Id, new PluginDocument
         {
@@ -205,7 +206,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
     private static void ResetGlobalPluginRuntime(IContainer services, AppDataSandbox sandbox)
     {
         var empty = Directory.CreateDirectory(Path.Combine(sandbox.Root, "reset-empty")).FullName;
-        services.Resolve<PluginManager>().Discover(empty, services.Resolve<HostVersionProvider>().Current);
+        services.Resolve<PluginManager>().Discover(empty, services.Resolve<NuGetVersion>());
         PluginRuntimeScope.Refresh();
         // Discovery loaded the plug-in into a collectible context. Force that context to unload here rather
         // than on a deferred finalizer: the headless session shares one render loop across every test, and a

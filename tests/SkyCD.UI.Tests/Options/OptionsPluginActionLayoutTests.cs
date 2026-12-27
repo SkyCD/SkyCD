@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Globalization;
 using System.IO;
@@ -231,7 +232,7 @@ public sealed class OptionsPluginActionLayoutTests
             FeedUri = new Uri("https://feed.example/index.json"),
             PackageId = packageId,
             Version = PluginPackageVersion.Parse(version),
-            MinHostVersion = new Version(3, 0, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             Compatibility = PluginCompatibilityReport.Eligible()
         };
         return new MarketplacePackage

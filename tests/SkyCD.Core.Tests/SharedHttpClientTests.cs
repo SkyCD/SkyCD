@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Net;
 using System.Net.Http;
@@ -11,7 +12,7 @@ namespace SkyCD.Core.Tests;
 
 public sealed class SharedHttpClientTests
 {
-    private static readonly Version HostVersion = new(3, 7, 42);
+    private static readonly NuGetVersion HostVersion = new(3, 7, 42);
 
     [Fact]
     public async Task RequestsShareOriginPacingAndHonorCancellation()

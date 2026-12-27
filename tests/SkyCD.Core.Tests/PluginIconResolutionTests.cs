@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Buffers.Binary;
 using System.IO;
@@ -92,7 +93,7 @@ public sealed class PluginIconResolutionTests
             Id = "test",
             Name = "test",
             Version = new Version(1, 0),
-            MinHostVersion = new Version(1, 0),
+            MinHostVersion = new NuGetVersion(1, 0, 0),
             FileName = "test.dll",
             Capabilities = []
         }.GetIconNearest(32));

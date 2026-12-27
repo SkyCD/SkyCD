@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Formats.Tar;
@@ -211,7 +212,7 @@ public sealed class ExternalRuntimeServiceTests
         using var packageFeed = new FakeNuGetFeed();
         packageFeed.AddPackage(fixture.PackageId, fixture.Version, fixtures.Build(fixture));
         var layout = new PluginInstallLayout(workspace.CreateDirectory("plugins"), workspace.CreateDirectory("staging"));
-        var installer = new PluginInstallService(layout, new Version(3, 0, 0),
+        var installer = new PluginInstallService(layout, new NuGetVersion(3, 0, 0),
             NullLogger<PluginInstallService>.Instance, packageFeed,
             runtimeOptions: PluginRuntimeProfile.Options, lifecycle: new PluginInstallLifecycle(service));
 

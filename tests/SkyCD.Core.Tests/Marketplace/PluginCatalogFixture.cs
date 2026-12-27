@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Globalization;
 using System.Threading.Tasks;
@@ -18,7 +19,7 @@ internal static class PluginCatalogFixture
     public const string FeedB = "https://feed-b.test/nuget/v3/index.json";
     public const string FeedBBase = "https://feed-b.test/api/packages/";
 
-    public static readonly Version Host = new(3, 5, 0);
+    public static readonly NuGetVersion Host = new(3, 5, 0);
 
     public static FixedClock Clock { get; } = new(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
 

@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Linq;
 using SkyCD.Plugin.Runtime.Marketplace;
@@ -10,7 +11,7 @@ namespace SkyCD.Core.Tests.Marketplace;
 /// <summary>The shipped catalog address and the recognition rule that keeps it out of the repository list.</summary>
 public sealed class PluginCatalogOptionsTests
 {
-    private static PluginCatalogOptions Options() => PluginCatalogDefaults.CreateOptions(new Version(3, 5, 0));
+    private static PluginCatalogOptions Options() => PluginCatalogDefaults.CreateOptions(new NuGetVersion(3, 5, 0));
 
     [Fact]
     public void DefaultCatalogEndpoint_IsTheGitHubPagesCatalog()
@@ -21,7 +22,7 @@ public sealed class PluginCatalogOptionsTests
             StringComparison.OrdinalIgnoreCase);
         var options = Options();
         Assert.Equal(PluginCatalogDefaults.DefaultCatalogEndpoint, Assert.Single(options.CatalogEndpoints));
-        Assert.Equal(new Version(3, 5, 0), options.HostVersion);
+        Assert.Equal(new NuGetVersion(3, 5, 0), options.HostVersion);
     }
 
     [Fact]
