@@ -1,6 +1,7 @@
+using SkyCD.App.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection.Scopes;
 using System;
 using DryIoc;
-using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.DependencyInjection;
@@ -13,9 +14,9 @@ internal static class AppContainer
         new CommonRuntimeServiceRegistrator().RegisterServices(container);
         new CouchbaseServiceRegistrator().RegisterServices(container);
         new PluginServiceRegistrator().RegisterServices(container);
-        var localizer = container.Resolve<LocalizationService>();
-        localizer.RegisterEmbeddedCoreCatalog(typeof(AppContainer).Assembly, "SkyCD.App.Translations.");
-        localizer.RegisterEmbeddedCoreCatalog(typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
+        LocalizationServiceRegistrator.RegisterServices(container);
+        // Avalonia bindings read LocalizationService.Current, so load the catalogs during host startup.
+        container.Resolve<ILocalizationService>();
         return container;
     });
 

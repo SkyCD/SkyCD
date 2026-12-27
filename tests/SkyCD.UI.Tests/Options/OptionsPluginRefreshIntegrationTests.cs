@@ -1,4 +1,5 @@
 using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Scopes;
 using System;
 using System.IO;
 using System.Linq;

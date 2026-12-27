@@ -30,7 +30,7 @@ using SkyCD.SDK.Networking;
 using SkyCD.SDK.UI;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.App.DependencyInjection;
+namespace SkyCD.App.DependencyInjection.Registrators;
 
 internal static class DesktopServiceRegistrator
 {
@@ -40,7 +40,7 @@ internal static class DesktopServiceRegistrator
         registrator.RegisterInstance<PluginMenuExceptionTranslator>(
             (pluginId, exception) => LocalizationService.Current.FindExceptionTranslation(exception, pluginId),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-        PluginServiceRegistrator.RegisterTranslationResolver(registrator, LocalizationService.Current);
+        LocalizationServiceRegistrator.RegisterPluginTranslationResolver(registrator, LocalizationService.Current);
         registrator.RegisterInstance<INetworkAvailability>(NetworkAvailability.Current,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
     }

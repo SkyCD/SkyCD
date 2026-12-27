@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Scopes;
 using SkyCD.Plugin.Runtime.Discovery;
 using Xunit;
 

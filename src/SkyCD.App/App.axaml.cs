@@ -1,4 +1,6 @@
 using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection.Scopes;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Media;

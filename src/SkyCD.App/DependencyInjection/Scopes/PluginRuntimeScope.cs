@@ -1,10 +1,11 @@
+using SkyCD.App.DependencyInjection.Registrators;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using DryIoc;
 using SkyCD.Plugin.Runtime.Managers;
 
-namespace SkyCD.App.DependencyInjection;
+namespace SkyCD.App.DependencyInjection.Scopes;
 
 /// <summary>Owns the replaceable container for discovered plugin capabilities.</summary>
 internal static class PluginRuntimeScope

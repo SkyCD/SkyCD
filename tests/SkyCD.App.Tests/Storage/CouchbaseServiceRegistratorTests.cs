@@ -1,7 +1,7 @@
 using System.IO;
 using SkyCD.TestSupport;
 using DryIoc;
-using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
 using SkyCD.Database.CouchbaseLite;
 using Xunit;
 
