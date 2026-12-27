@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using SkyCD.Core.Versioning;
+using NuGet.Versioning;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 
 using FsPath = SkyCD.IO.FileSystem.Path;
@@ -22,7 +22,7 @@ public static class PluginRootResolver
     /// Catalog plugin root and hidden staging root defaults. Staging lives in the local application data state
     /// folder and never below the plugin root, so assembly discovery cannot see downloaded packages.
     /// </summary>
-    public static PluginInstallLayout CreatePluginInstallLayout(HostVersionProvider? hostVersionProvider = null)
+    public static PluginInstallLayout CreatePluginInstallLayout(NuGetVersion? hostVersion = null)
     {
         var stateRoot = Environment.GetEnvironmentVariable(PluginStateDirectoryEnvironmentVariable);
         if (string.IsNullOrWhiteSpace(stateRoot))
@@ -33,10 +33,10 @@ public static class PluginRootResolver
                 "plugin-state");
         }
 
-        var hostVersion = hostVersionProvider?.Current.ToString() ?? "0.0.0";
+        var stagingVersion = hostVersion?.Version.ToString(3) ?? "0.0.0";
         return new PluginInstallLayout(
             Path.Combine(stateRoot, "plugins"),
-            Path.Combine(stateRoot, "staging", hostVersion));
+            Path.Combine(stateRoot, "staging", stagingVersion));
     }
 
     /// <summary>The legacy Marketplace plugin root derived from the shared plugin install layout.</summary>

@@ -41,7 +41,6 @@ using SkyCD.SDK.UI.Configuration;
 using SkyCD.Plugin.Runtime.Configuration;
 
 using SkyCD.Core.Plugins.Installation;
-using SkyCD.Core.Versioning;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Plugins;

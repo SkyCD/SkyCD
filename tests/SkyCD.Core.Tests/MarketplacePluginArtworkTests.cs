@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using SkyCD.Plugin.Runtime.Marketplace;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
@@ -8,7 +9,7 @@ namespace SkyCD.Core.Tests;
 public sealed class MarketplacePluginArtworkTests
 {
     private static readonly Func<MarketplacePackage, Uri?> Fallback =
-        PluginCatalogDefaults.CreateOptions(new Version(3, 0, 0)).FallbackArtworkResolver!;
+        PluginCatalogDefaults.CreateOptions(new NuGetVersion(3, 0, 0)).FallbackArtworkResolver!;
 
     [Fact]
     public void FallbackArtworkResolver_ResolvesThePublishedRepositoryIcon()

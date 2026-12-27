@@ -68,7 +68,7 @@
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
         <PackageReference Include="Microsoft.Security.Utilities.Core" Version="[1.21.0]" />
         <PackageReference Include="SkyCD.Logging" Version="0.1.0-alpha.1" />
-        <PackageReference Include="SkyCD.Runtime.PluginMarketplace" Version="[0.1.0-alpha.2]" />
+        <PackageReference Include="SkyCD.Runtime.PluginMarketplace" Version="[0.1.0-alpha.4]" />
         <PackageReference Include="SkyCD.Runtime.Environments" Version="[0.1.0-alpha.1]" />
         <PackageReference Include="NuGet.Versioning" Version="8.0.0" />
         <PackageReference Include="AsyncKeyedLock" Version="8.1.3" />

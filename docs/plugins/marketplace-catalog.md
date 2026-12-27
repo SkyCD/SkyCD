@@ -128,6 +128,7 @@ from GitHub and point each version to its public GitHub Release attachment.
 A release is eligible only when every rule passes, in this order:
 
 1. **Host range** – `HostVersion >= minHostVersion` and, when present, `HostVersion <= maxHostVersion`.
+   Bounds use NuGet version precedence, so `3.1.0-beta.2` is below `3.1.0`.
 2. **Platform** – the release lists the running runtime identifier or its platform prefix, or lists none.
 3. **Feed availability** – the feed version list contains the release version.
 4. **Prerelease** – prereleases are compatible but are not selected automatically unless
@@ -168,7 +169,7 @@ state; an ordinary refresh never does.
 | --- | --- | --- |
 | `CatalogEndpoints` | awesome-skycd GitHub Pages `plugins.json` | Catalog documents, tried in order. |
 | `PluginRepositorySourceStore` | none | User repository manifests from Plugins → Settings, merged after the catalog sources. |
-| `HostVersion` / `RuntimeIdentifier` | host assembly version / current process RID | Compatibility inputs. |
+| `HostVersion` / `RuntimeIdentifier` | host informational version / current process RID | Compatibility inputs. |
 | `IncludePrerelease` | `false` | Allow automatic prerelease selection. |
 | `CacheLifetime` | 6 hours | When the published snapshot is refreshed again. |
 | `RequestTimeout` | 20 s | Per-request timeout. |

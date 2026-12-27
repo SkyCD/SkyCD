@@ -1,3 +1,6 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -139,13 +142,13 @@ public sealed class PluginOptionsTests : IDisposable
         var repositories = new RepositoryManager(database);
         store = new PluginConfigurationStore((IRepository<PluginConfigurationDocument>)repositories.For<PluginConfigurationDocument>());
         plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(resolveDataStorage: new SkyCD.Core.Storage.AppPluginStorageApiFactory(database).ForPlugin),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options), new DiscoveredPluginFactory(resolveDataStorage: new SkyCD.Core.Storage.AppPluginStorageApiFactory(database).ForPlugin),
             (IRepository<PluginDocument>)repositories.For<PluginDocument>());
         manager = new PluginConfigurationManager(plugins);
         OptionsTestCapability.Reset();
         foreach (var assembly in new[] { typeof(OptionsTestCapability).Assembly, typeof(FixtureConfigurationCapability).Assembly })
             File.Copy(assembly.Location, Path.Combine(directory, Path.GetFileName(assembly.Location)));
-        plugins.Discover(directory, new Version(3, 0, 0));
+        plugins.Discover(directory, new NuGetVersion(3, 0, 0));
     }
 
     private OptionsDialogViewModel CreateViewModel()
@@ -535,7 +538,7 @@ public sealed class PluginOptionsTests : IDisposable
     public void InitiallyDisabledPlugin_CanBeEnabledWithoutChangingRuntimeState()
     {
         plugins.SavePluginEnabledStates([(TestPluginId, false)]);
-        plugins.Discover(directory, new Version(3, 0, 0));
+        plugins.Discover(directory, new NuGetVersion(3, 0, 0));
         Assert.DoesNotContain(manager.GetRegistrations(), r => r.PluginId == TestPluginId);
         Assert.Contains(manager.GetRegistrations(true), r => r.PluginId == TestPluginId);
         using var vm = CreateViewModel();

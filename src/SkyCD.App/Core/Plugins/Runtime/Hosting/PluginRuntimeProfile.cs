@@ -1,8 +1,12 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Runtime.PluginMarketplace;
+using SkyCD.Core.Plugins.Installation;
+using SkyCD.Plugin.Runtime.Marketplace;
+using SkyCD.SDK.Attributes;
 
 namespace SkyCD.Plugin.Runtime.Hosting;
 
@@ -12,7 +16,7 @@ public static class PluginRuntimeProfile
     /// <summary>Logical name of the ICO icon resource embedded in every plugin assembly.</summary>
     public const string EmbeddedIconResourceName = "SkyCD.Plugin.Icon.ico";
 
-    public static readonly Version DefaultMinHostVersion = new(3, 0, 0);
+    public static readonly NuGetVersion DefaultMinHostVersion = new(3, 0, 0);
 
     private const string PluginIdAttributeFullName = "SkyCD.SDK.Attributes.PluginIdAttribute";
     private const string MinHostVersionAttributeFullName = "SkyCD.SDK.Attributes.MinHostVersionAttribute";
@@ -70,9 +74,15 @@ public static class PluginRuntimeProfile
         MinHostVersionAttributeFullName = MinHostVersionAttributeFullName,
         MaxHostVersionAttributeFullName = MaxHostVersionAttributeFullName,
         SharedHostAssemblies = SharedHostAssemblies,
+        BuiltInPluginAssembly = typeof(PluginRuntimeProfile).Assembly,
+        RequiredPluginAttributeFullName = typeof(RequiredPluginAttribute).FullName!,
         DefaultMinHostVersion = DefaultMinHostVersion,
         EntryTypePredicate = IsEntryType
     };
+
+    public static SkyCD.Runtime.PluginMarketplace.PluginRuntime CreateRuntime(NuGetVersion hostVersion) =>
+        new(hostVersion, Options, PluginRootResolver.CreatePluginInstallLayout(hostVersion),
+            PluginCatalogDefaults.CreateOptions(hostVersion));
 
     private static bool IsEntryType(Type type) =>
         !type.IsAbstract &&

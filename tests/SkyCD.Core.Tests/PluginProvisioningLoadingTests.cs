@@ -1,3 +1,6 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -25,7 +28,7 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
 {
     private const string ProviderId = "tests.runtime.provisioning-provider";
     private const string ConsumerId = "tests.runtime.provisioning-consumer";
-    private static readonly Version HostVersion = new(3, 0, 0);
+    private static readonly NuGetVersion HostVersion = new(3, 0, 0);
 
     private readonly TestWorkspace workspace = new();
 
@@ -126,7 +129,7 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
             Guid.NewGuid().ToString("N"))));
         var repositoryManager = new RepositoryManager(databaseManager);
         return new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options),
             new DiscoveredPluginFactory(),
             (IRepository<PluginDocument>)repositoryManager.For<PluginDocument>());
     }

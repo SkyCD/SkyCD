@@ -1,3 +1,5 @@
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using System;
 using System.IO;
 using System.Linq;
@@ -95,7 +97,7 @@ public sealed class PluginLoadContextTests : IDisposable
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Slice.dll"), Path.Combine(workingDirectory, assemblyFile));
         File.WriteAllText(Path.Combine(workingDirectory, "broken.dll"), "not a CLR assembly");
 
-        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options);
         Assert.Empty(factory.BuildFromPaths([root]));
         Assert.Empty(factory.LoadedContexts);
         Assert.Empty(PluginEntryScanner.FindUnreadableAssemblyPaths(root, PluginRuntimeProfile.Options));
@@ -112,10 +114,10 @@ public sealed class PluginLoadContextTests : IDisposable
         File.Copy(Path.Combine(AppContext.BaseDirectory, "IdentityTwin.dll"), Path.Combine(secondDir, assemblyFile));
         File.Copy(Path.Combine(firstDir, assemblyFile), Path.Combine(duplicateDir, assemblyFile));
 
-        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options);
         var manager = new PluginManager(NullLogger<PluginManager>.Instance, factory,
             new DiscoveredPluginFactory(), CreatePluginRepository());
-        var discovery = manager.BuildDiscovery(root, new Version(3, 0, 0));
+        var discovery = manager.BuildDiscovery(root, new NuGetVersion(3, 0, 0));
         try
         {
             Assert.Equal(2, discovery.Discovered.Count);
@@ -180,11 +182,11 @@ public sealed class PluginLoadContextTests : IDisposable
         var pluginDir = workspace.CreateDirectory("retained");
         var entryPath = Path.Combine(pluginDir, "SkyCD.Plugin.SlipSlice.dll");
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Slice.dll"), entryPath);
-        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options);
         var manager = new PluginManager(NullLogger<PluginManager>.Instance, factory,
             new DiscoveredPluginFactory(), CreatePluginRepository());
         var entry = DiscoverEntry();
-        manager.Discover(workspace.CreateDirectory("empty"), new Version(3, 0, 0));
+        manager.Discover(workspace.CreateDirectory("empty"), new NuGetVersion(3, 0, 0));
         Assert.Empty(manager.AvailablePlugins);
 
         GC.Collect();
@@ -195,7 +197,7 @@ public sealed class PluginLoadContextTests : IDisposable
         [MethodImpl(MethodImplOptions.NoInlining)]
         Assembly DiscoverEntry()
         {
-            manager.Discover(pluginDir, new Version(3, 0, 0));
+            manager.Discover(pluginDir, new NuGetVersion(3, 0, 0));
             return Assert.Single(Assert.Single(manager.AvailablePlugins).Capabilities).GetType().Assembly;
         }
     }
@@ -231,9 +233,9 @@ public sealed class PluginLoadContextTests : IDisposable
         var entryPath = Path.Combine(pluginDir, "Entry.dll");
         File.Copy(Assembly.GetExecutingAssembly().Location, entryPath, overwrite: true);
         var strayPath = Path.Combine(nested, "Stray.dll");
-        File.Copy(typeof(AssembliesListFactory).Assembly.Location, strayPath, overwrite: true);
+        File.Copy(typeof(DiscoveredPluginFactory).Assembly.Location, strayPath, overwrite: true);
 
-        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options);
         var assemblies = factory.BuildFromPaths([pluginDir]);
         try
         {
@@ -263,11 +265,11 @@ public sealed class PluginLoadContextTests : IDisposable
 
         var manager = new PluginManager(
             NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options),
             new DiscoveredPluginFactory(),
             CreatePluginRepository());
 
-        manager.Discover(pluginDir, new Version(3, 0, 0));
+        manager.Discover(pluginDir, new NuGetVersion(3, 0, 0));
 
         Assert.Contains(manager.Plugins, plugin => plugin.Id == "tests.runtime.assembly-plugin");
         for (var attempt = 0; attempt < 3; attempt++)
@@ -293,7 +295,7 @@ public sealed class PluginLoadContextTests : IDisposable
         File.Copy(Assembly.GetExecutingAssembly().Location,
             Path.Combine(pluginDir, Path.GetFileName(Assembly.GetExecutingAssembly().Location)), overwrite: true);
 
-        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options);
         var assemblies = factory.BuildFromPaths([pluginDir]);
         try
         {

@@ -1,3 +1,6 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,7 +14,6 @@ using SkyCD.Core.BackgroundServices;
 using SkyCD.App.DependencyInjection;
 using SkyCD.App.DependencyInjection.Scopes;
 using SkyCD.Core.Plugins.Installation;
-using SkyCD.Core.Versioning;
 using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Runtime.PluginMarketplace.Installation;
@@ -48,7 +50,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         databaseManager.Connect("default", workspace.CreateDirectory("plugin-state"));
         var repositories = new RepositoryManager(databaseManager);
         pluginManager = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options),
             new DiscoveredPluginFactory(), repositories.For<PluginDocument>());
         var configurationStore = new PluginConfiguration.PluginConfigurationStore(repositories.For<PluginConfigurationDocument>());
         // The synchronizer refreshes the global plugin services, so register this test's managers there.
@@ -61,7 +63,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
     {
         // Unload the copied DLL before removing the workspace on Windows.
         var empty = workspace.CreateDirectory("empty");
-        pluginManager.Discover(empty, ServiceProvider.Resolve<HostVersionProvider>().Current);
+        pluginManager.Discover(empty, ServiceProvider.Resolve<NuGetVersion>());
         ServiceProvider.RegisterInstance(originalManager);
         ServiceProvider.RegisterInstance(originalConfigurationManager);
         PluginRuntimeScope.Refresh();
@@ -256,7 +258,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         return new PluginRuntimeSynchronizer(
             pluginManager,
             installer ?? new StagedPluginInstaller(pluginFolder, Path.Combine(AppContext.BaseDirectory, PluginAssemblyFileName)),
-            ServiceProvider.Resolve<HostVersionProvider>(), new PluginActivationService(new AppBackgroundServiceHost([])));
+            new NuGetVersion(3, 0, 0), new PluginActivationService(new AppBackgroundServiceHost([])));
     }
 
     private string DiscoverPluginId(PluginRuntimeSynchronizer synchronizer)

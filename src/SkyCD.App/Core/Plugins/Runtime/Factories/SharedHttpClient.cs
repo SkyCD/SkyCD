@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
@@ -7,7 +8,7 @@ using SkyCD.SDK.Networking;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
-internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Version hostVersion,
+internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, NuGetVersion hostVersion,
     INetworkAvailability networkAvailability) : IHttpClientService
 {
     private static readonly HttpClient SharedClient = new(new SocketsHttpHandler
@@ -18,7 +19,7 @@ internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Ve
         Timeout = Timeout.InfiniteTimeSpan
     };
 
-    public static IHttpClientService Create(Version hostVersion, INetworkAvailability networkAvailability) =>
+    public static IHttpClientService Create(NuGetVersion hostVersion, INetworkAvailability networkAvailability) =>
         new SharedHttpClient(SharedClient, TimeProvider.System, hostVersion, networkAvailability);
 
     private readonly SemaphoreSlim requestSlot = new(1);

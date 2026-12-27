@@ -1,3 +1,6 @@
+using MarketplaceRuntime = SkyCD.Runtime.PluginMarketplace.PluginRuntime;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Media;
 using SkyCD.Documents.Repository;
@@ -13,7 +16,6 @@ using System.Threading.Tasks;
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
-using SkyCD.Core.Versioning;
 using SkyCD.Core.Storage;
 using SkyCD.SDK.Database.ActionLog;
 using SkyCD.Documents;
@@ -62,7 +64,12 @@ public sealed class PluginServiceRegistrator
 
     public void RegisterServices(IRegistrator registrator)
     {
-        registrator.Register<AssembliesListFactory>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<MarketplaceRuntime>(static resolver =>
+                PluginRuntimeProfile.CreateRuntime(resolver.Resolve<NuGetVersion>()),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<AssembliesListFactory>(static resolver =>
+                resolver.Resolve<MarketplaceRuntime>().CreateAssemblyScanner(resolver.Resolve<ILogger<AssembliesListFactory>>()),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.Register<AppPluginStorageApiFactory>(Reuse.Singleton);
         registrator.RegisterDelegate<ExternalRuntimeService>(static resolver => new ExternalRuntimeService(
             (IRepository<RuntimeUsageDocument>)resolver.Resolve<RepositoryManager>().For<RuntimeUsageDocument>()),
@@ -82,7 +89,7 @@ public sealed class PluginServiceRegistrator
             new DiscoveredPluginFactory(
                 () => resolver.Resolve<IPluginIconResolver>(IfUnresolved.ReturnDefault)
                     ?? DiscoveredPluginFactory.HeadlessIconResolver,
-                resolver.Resolve<HostVersionProvider>().Current,
+                resolver.Resolve<NuGetVersion>(),
                 resolver.Resolve<INetworkAvailability>(IfUnresolved.ReturnDefault),
                 resolveDataStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId),
                 resolveTranslations: namespaceName => resolver
@@ -95,6 +102,7 @@ public sealed class PluginServiceRegistrator
                 resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
                 resolveCliCommandService: () => resolver.Resolve<IConsoleCommandService>(IfUnresolved.ReturnDefault),
                 resolveMimeTypeCollection: () => resolver.Resolve<MimeTypeRegistry>(),
+                discovery: resolver.Resolve<MarketplaceRuntime>().Discovery,
                 resolveActionLogCollection: () => resolver.Resolve<IActionLogCollection>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
@@ -113,12 +121,9 @@ public sealed class PluginServiceRegistrator
         // Catalog plugin installs stage outside the discovery root and activate on the next startup, before
         // PluginManager.Discover enumerates the plugin root.
         registrator.RegisterDelegate<IPluginPackageInstaller>(static resolver =>
-            new PluginInstallService(
-                PluginRootResolver.CreatePluginInstallLayout(resolver.Resolve<HostVersionProvider>()),
-                resolver.Resolve<HostVersionProvider>().Current,
+            resolver.Resolve<MarketplaceRuntime>().CreateInstaller(
                 resolver.Resolve<ILogger<PluginInstallService>>(),
-                runtimeOptions: PluginRuntimeProfile.Options,
-                lifecycle: new PluginInstallLifecycle(resolver.Resolve<ExternalRuntimeService>())),
+                new PluginInstallLifecycle(resolver.Resolve<ExternalRuntimeService>())),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IPluginInstallStateSource>(
             resolver => (IPluginInstallStateSource)resolver.Resolve<IPluginPackageInstaller>(),
@@ -128,7 +133,7 @@ public sealed class PluginServiceRegistrator
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<PluginCatalogOptions>(static resolver =>
-                PluginCatalogDefaults.CreateOptions(resolver.Resolve<HostVersionProvider>().Current),
+                resolver.Resolve<MarketplaceRuntime>().CatalogOptions,
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<PluginRepositorySourceStore>(static resolver =>
                 new PluginRepositorySourceStore(resolver.Resolve<PluginCatalogOptions>()),

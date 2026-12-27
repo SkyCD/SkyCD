@@ -1,3 +1,6 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -44,7 +47,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
         configurationStore = new PluginConfigurationStore(configRepo);
 
         var pluginRepo = (IRepository<PluginDocument>)repositoryManager.For<PluginDocument>();
-        var assembliesFactory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var assembliesFactory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options);
         var pluginFactory = new DiscoveredPluginFactory(resolveDataStorage: new SkyCD.Core.Storage.AppPluginStorageApiFactory(databaseManager).ForPlugin);
 
         pluginManager = new PluginManager(
@@ -70,7 +73,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
     {
         CopyPluginAssembly(typeof(FixtureConfigurationCapability).Assembly);
 
-        pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
+        pluginManager.Discover(pluginsDirectory, new NuGetVersion(3, 0, 0));
 
         var registrations = configurationManager.GetRegistrations();
 
@@ -89,7 +92,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
 
         try
         {
-            var exception = Record.Exception(() => pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0)));
+            var exception = Record.Exception(() => pluginManager.Discover(pluginsDirectory, new NuGetVersion(3, 0, 0)));
 
             Assert.Null(exception);
             Assert.DoesNotContain(pluginManager.AvailablePlugins, plugin => plugin.Id == testPluginId);
@@ -107,7 +110,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
     {
         CopyPluginAssembly(typeof(FixtureConfigurationCapability).Assembly);
         CopyPluginAssembly(typeof(TestStubConfigurationCapability).Assembly);
-        pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
+        pluginManager.Discover(pluginsDirectory, new NuGetVersion(3, 0, 0));
 
         var testPluginId = typeof(TestStubConfigurationCapability).Assembly.GetName().Name!;
         Assert.Contains(configurationManager.GetRegistrations(includeDisabled: true),
@@ -145,7 +148,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
     {
         CopyPluginAssembly(typeof(FixtureConfigurationCapability).Assembly);
 
-        pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
+        pluginManager.Discover(pluginsDirectory, new NuGetVersion(3, 0, 0));
 
         var outcome = await configurationManager.CreatePageAsync(FixtureConfigurationCapability.Id, FixtureConfigurationCapability.PageId, TimeSpan.FromSeconds(5));
         using var page = outcome.Page!;
@@ -172,7 +175,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
             [FixtureConfigurationCapability.Signature] = "Custom Signature"
         });
 
-        pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
+        pluginManager.Discover(pluginsDirectory, new NuGetVersion(3, 0, 0));
 
         var outcome = await configurationManager.CreatePageAsync(FixtureConfigurationCapability.Id, FixtureConfigurationCapability.PageId, TimeSpan.FromSeconds(5));
         using var page = outcome.Page!;
@@ -195,7 +198,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
             ["greeting"] = "Original Greeting"
         });
 
-        pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
+        pluginManager.Discover(pluginsDirectory, new NuGetVersion(3, 0, 0));
 
         // Use test plugin with canceling capability
         TestStubConfigurationCapability.Mode = TestStubMode.Cancel;
@@ -216,7 +219,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
     {
         CopyPluginAssembly(typeof(FixtureConfigurationCapability).Assembly);
 
-        pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
+        pluginManager.Discover(pluginsDirectory, new NuGetVersion(3, 0, 0));
 
         var outcome = await configurationManager.CreatePageAsync("SkyCD.Plugin.Unsupported", "unsupported.page", TimeSpan.FromSeconds(5));
 
@@ -244,7 +247,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
 
         try
         {
-            pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
+            pluginManager.Discover(pluginsDirectory, new NuGetVersion(3, 0, 0));
 
             var outcome = await configurationManager.CreatePageAsync(pluginId, "tests.sample.config", TimeSpan.FromSeconds(5));
 
@@ -278,7 +281,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
 
         try
         {
-            pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
+            pluginManager.Discover(pluginsDirectory, new NuGetVersion(3, 0, 0));
 
             var outcome = await configurationManager.CreatePageAsync(pluginId, "tests.sample.config", TimeSpan.FromMilliseconds(50));
 
@@ -324,7 +327,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
     public async Task PageSession_CallerCancellationPropagatesWithoutSaving()
     {
         CopyPluginAssembly(typeof(TestStubConfigurationCapability).Assembly);
-        pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
+        pluginManager.Discover(pluginsDirectory, new NuGetVersion(3, 0, 0));
         TestStubConfigurationCapability.Mode = TestStubMode.Delay;
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
@@ -336,7 +339,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
     public async Task PageSession_TimeoutDisposesLatePageFromCancellationIgnoringPlugin()
     {
         CopyPluginAssembly(typeof(TestStubConfigurationCapability).Assembly);
-        pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
+        pluginManager.Discover(pluginsDirectory, new NuGetVersion(3, 0, 0));
         TestStubConfigurationCapability.Mode = TestStubMode.Deferred;
         var deferred = new TaskCompletionSource<IPluginConfigurationPageInstance>(TaskCreationOptions.RunContinuationsAsynchronously);
         TestStubConfigurationCapability.DeferredPage = deferred.Task;

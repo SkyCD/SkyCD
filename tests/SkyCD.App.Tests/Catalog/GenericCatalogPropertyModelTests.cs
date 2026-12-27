@@ -1,3 +1,6 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;
@@ -610,7 +613,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         var service = catalogHost.ForPlugin("typed-test");
         var formats = new FileFormatManager([new JsonWriterFixture()]);
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var writer = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats)
             .FileFormats.GetWriter(FormatId);
@@ -1176,7 +1179,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             Id = id,
             Name = id,
             Version = new Version(1, 0, 0),
-            MinHostVersion = new Version(3, 0, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = id + ".dll",
             Capabilities = [new LoanPropertyProvider(propertyName, modelType, catalogModelType)]
         };

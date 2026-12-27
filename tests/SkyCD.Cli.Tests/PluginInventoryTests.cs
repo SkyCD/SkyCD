@@ -1,3 +1,6 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using System;
 using System.IO;
 using System.Linq;
@@ -31,7 +34,7 @@ public sealed class PluginInventoryTests
         var repositories = new RepositoryManager(database);
         var manager = new PluginManager(
             NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options),
             new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var active = Plugin("fixture.active", new ActiveCommand());
@@ -77,7 +80,7 @@ public sealed class PluginInventoryTests
         var repositories = new RepositoryManager(database);
         var manager = new PluginManager(
             NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options),
             new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var conflictingCommand = new ConflictingOpenCommand();
@@ -108,7 +111,7 @@ public sealed class PluginInventoryTests
         Id = id,
         Name = id,
         Version = new Version(1, 0),
-        MinHostVersion = new Version(3, 0),
+        MinHostVersion = new NuGetVersion(3, 0, 0),
         FileName = id + ".dll",
         Capabilities = [command],
         RequiredPluginIds = dependencies

@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
@@ -57,7 +59,7 @@ public sealed class CatalogSaveHostApiTests
         using var catalog = service.Active;
         var records = await catalog.Items.GetAll().ToArrayAsync();
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var formats = new FileFormatManager([new LegacyScdPlugin()]);
         var writer = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats)
@@ -233,7 +235,7 @@ public sealed class CatalogSaveHostApiTests
     private static IFileFormatService CreateFileFormats(RepositoryManager repositories, OpenCatalogState state, Func<FileFormatManager> formats)
     {
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         return new CatalogSaveHostApi(repositories, state, () => plugins, formats).FileFormats;
     }

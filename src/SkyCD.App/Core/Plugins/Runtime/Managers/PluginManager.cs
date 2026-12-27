@@ -1,3 +1,6 @@
+using PluginCompatibilityEvaluator = SkyCD.Runtime.PluginMarketplace.Discovery.PluginCompatibilityEvaluator;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -63,7 +66,7 @@ public sealed class PluginManager(
     /// </summary>
     public PluginDiscovery BuildDiscovery(
         string? pluginDirectory,
-        Version hostVersion,
+        NuGetVersion hostVersion,
         CancellationToken cancellationToken = default)
     {
         var normalizedDirectories = (pluginDirectory ?? string.Empty)
@@ -141,7 +144,7 @@ public sealed class PluginManager(
     }
 
     /// <summary>Rebuilds the plugin set from the given folders in one pass.</summary>
-    public void Discover(string? pluginDirectory, Version hostVersion, CancellationToken cancellationToken = default) =>
+    public void Discover(string? pluginDirectory, NuGetVersion hostVersion, CancellationToken cancellationToken = default) =>
         ApplyDiscovery(BuildDiscovery(pluginDirectory, hostVersion, cancellationToken));
 
     public IReadOnlyList<PluginDocument> GetPluginDescriptors()
@@ -207,7 +210,7 @@ public sealed class PluginManager(
     }
 
     private DiscoveredPlugin? DiscoverFromAssembly(
-        Assembly assembly, Version hostVersion, ICollection<PluginDocument> incompatible)
+        Assembly assembly, NuGetVersion hostVersion, ICollection<PluginDocument> incompatible)
     {
         try
         {
@@ -240,7 +243,7 @@ public sealed class PluginManager(
 
     private DiscoveredPluginCollection DiscoverByAssemblyScan(
         IEnumerable<string> directories,
-        Version hostVersion,
+        NuGetVersion hostVersion,
         ICollection<PluginDocument> incompatible,
         CancellationToken cancellationToken)
     {

@@ -1,3 +1,6 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -40,7 +43,7 @@ public sealed class PluginManagementCommandTests : IDisposable
         database.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(database);
         manager = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options),
             new DiscoveredPluginFactory(), repositories.For<PluginDocument>());
         catalog = Catalog(Release("2.0.0", Feed));
         host = new CliHost(stdout, stderr, manager)
@@ -216,7 +219,7 @@ public sealed class PluginManagementCommandTests : IDisposable
             Id = PluginId,
             Name = "Fixture",
             Version = new Version(1, 0),
-            MinHostVersion = new Version(3, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = "Fixture.dll",
             Capabilities = []
         }], []));
@@ -246,7 +249,7 @@ public sealed class PluginManagementCommandTests : IDisposable
         Version = PluginPackageVersion.Parse(version),
         SourceUri = new Uri(feed, "/marketplace.json"),
         FeedUri = feed,
-        MinHostVersion = new Version(3, 0),
+        MinHostVersion = new NuGetVersion(3, 0, 0),
         Compatibility = PluginCompatibilityReport.Eligible()
     };
 

@@ -1,3 +1,6 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -28,7 +31,7 @@ public sealed class DesktopPluginActivationTests
         database.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(database);
         var manager = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var store = new PluginConfigurationStore(repositories.For<PluginConfigurationDocument>());
         var stops = new List<string>();
@@ -80,7 +83,7 @@ public sealed class DesktopPluginActivationTests
         Id = id,
         Name = id,
         Version = new Version(1, 0),
-        MinHostVersion = new Version(3, 0),
+        MinHostVersion = new NuGetVersion(3, 0, 0),
         FileName = id + ".dll",
         Capabilities = [capability],
         BackgroundTasks = [new SettingsAwareTask(capability)]

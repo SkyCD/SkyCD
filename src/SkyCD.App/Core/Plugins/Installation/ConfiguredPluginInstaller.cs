@@ -1,3 +1,4 @@
+using MarketplaceRuntime = SkyCD.Runtime.PluginMarketplace.PluginRuntime;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -7,8 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.DependencyInjection;
-using SkyCD.Core.Versioning;
-using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Documents.Repository;
 using SkyCD.Runtime.PluginMarketplace.Installation;
@@ -20,7 +19,7 @@ namespace SkyCD.Core.Plugins.Installation;
 
 public sealed class ConfiguredPluginInstaller(
     AppOptionsDocumentRepository options,
-    HostVersionProvider hostVersion,
+    MarketplaceRuntime runtime,
     ILogger<PluginInstallService> logger,
     ExternalRuntimeService? runtimes = null)
     : IPluginPackageInstaller, IPluginInstallStateSource, IPluginPackageUninstaller
@@ -28,9 +27,8 @@ public sealed class ConfiguredPluginInstaller(
     private readonly ConcurrentDictionary<string, PluginInstallService> installers =
         new(FsPath.Comparer);
 
-    private readonly PluginInstallService legacy = new(
-        PluginRootResolver.CreatePluginInstallLayout(hostVersion), hostVersion.Current, logger,
-        runtimeOptions: PluginRuntimeProfile.Options, lifecycle: new PluginInstallLifecycle(runtimes));
+    private readonly PluginInstallService legacy =
+        runtime.CreateInstaller(logger, new PluginInstallLifecycle(runtimes));
 
     public Task<PluginInstallResult> StageInstallAsync(PluginPackageRequest request,
         CancellationToken cancellationToken = default)
@@ -182,9 +180,8 @@ public sealed class ConfiguredPluginInstaller(
             return legacy;
         }
 
-        return installers.GetOrAdd(root, destination => new PluginInstallService(
+        return installers.GetOrAdd(root, destination => runtime.CreateInstaller(logger, new PluginInstallLifecycle(runtimes),
             new PluginInstallLayout(destination, Path.Combine(destination + ".skycd-staging",
-                hostVersion.Current.ToString())), hostVersion.Current, logger,
-            runtimeOptions: PluginRuntimeProfile.Options, lifecycle: new PluginInstallLifecycle(runtimes)));
+                runtime.HostVersion.Version.ToString(3)))));
     }
 }

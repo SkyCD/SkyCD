@@ -1,3 +1,6 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -57,7 +60,7 @@ public sealed class CliCommandServiceTests
         database.Connect("default", workspace.CreateDirectory("plugin-state"));
         var repositories = new RepositoryManager(database);
         var manager = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Options),
             new DiscoveredPluginFactory(), (IRepository<PluginDocument>)repositories.For<PluginDocument>());
         var pluginPath = workspace.CreateDirectory("plugins");
         var assemblyPath = typeof(HostFixtureCliCommand).Assembly.Location;
@@ -68,7 +71,7 @@ public sealed class CliCommandServiceTests
         }
 #endif
         File.Copy(assemblyPath, Path.Combine(pluginPath, Path.GetFileName(assemblyPath)));
-        var version = new Version(3, 0, 0);
+        var version = new NuGetVersion(3, 0, 0);
         var pluginId = marketplace ? "SkyCD.Plugin.Accounts" : "skycd.translation";
         var toolName = marketplace ? "licenses" : "fixture-records";
         var collection = marketplace ? "licenses" : "records";
