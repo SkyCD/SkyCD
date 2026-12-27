@@ -32,7 +32,7 @@ public sealed class StandalonePackageTests
             Path.Combine(workspace.Root, "staging"));
         var hostVersion = ResolveHostVersion(version);
         var installer = new PluginInstallService(layout, hostVersion,
-            NullLogger<PluginInstallService>.Instance, feed, configuration: PluginRuntimeProfile.Default);
+            feed, configuration: PluginRuntimeProfile.Default);
 
         var result = await installer.InstallFreshAsync(
             new PluginPackageRequest(FakeNuGetFeed.ServiceIndexUrl, identity.Id, identity.Version.ToNormalizedString()));

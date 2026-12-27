@@ -34,7 +34,7 @@ public sealed class PluginInventoryTests
         var repositories = new RepositoryManager(database);
         var manager = new PluginManager(
             NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default),
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var active = Plugin("fixture.active", new ActiveCommand());
@@ -80,7 +80,7 @@ public sealed class PluginInventoryTests
         var repositories = new RepositoryManager(database);
         var manager = new PluginManager(
             NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default),
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var conflictingCommand = new ConflictingOpenCommand();

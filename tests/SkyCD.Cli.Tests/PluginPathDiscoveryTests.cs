@@ -40,7 +40,7 @@ public sealed class PluginPathDiscoveryTests
         var pluginPath = CliHost.ResolveInstalledPluginPath(buildDirectory);
 
         Assert.Equal(workspace.GetPath("Plugins"), pluginPath);
-        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default);
+        var factory = new AssembliesListFactory(PluginRuntimeProfile.Default);
         var discoveredAssembly = Assert.Single(factory.BuildFromPaths([pluginPath!]));
         try
         {

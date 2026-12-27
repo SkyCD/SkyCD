@@ -142,7 +142,7 @@ public sealed class PluginOptionsTests : IDisposable
         var repositories = new RepositoryManager(database);
         store = new PluginConfigurationStore((IRepository<PluginConfigurationDocument>)repositories.For<PluginConfigurationDocument>());
         plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default), new DiscoveredPluginFactory(resolveDataStorage: new SkyCD.Core.Storage.AppPluginStorageApiFactory(database).ForPlugin),
+            new AssembliesListFactory(PluginRuntimeProfile.Default), new DiscoveredPluginFactory(resolveDataStorage: new SkyCD.Core.Storage.AppPluginStorageApiFactory(database).ForPlugin),
             (IRepository<PluginDocument>)repositories.For<PluginDocument>());
         manager = new PluginConfigurationManager(plugins);
         OptionsTestCapability.Reset();

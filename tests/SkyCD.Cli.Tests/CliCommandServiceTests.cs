@@ -60,7 +60,7 @@ public sealed class CliCommandServiceTests
         database.Connect("default", workspace.CreateDirectory("plugin-state"));
         var repositories = new RepositoryManager(database);
         var manager = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default),
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(), (IRepository<PluginDocument>)repositories.For<PluginDocument>());
         var pluginPath = workspace.CreateDirectory("plugins");
         var assemblyPath = typeof(HostFixtureCliCommand).Assembly.Location;

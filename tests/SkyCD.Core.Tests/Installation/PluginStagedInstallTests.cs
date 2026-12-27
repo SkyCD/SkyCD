@@ -586,7 +586,7 @@ public sealed class PluginStagedInstallTests : IDisposable
         Assert.True((await installer.StageInstallAsync(Request("2.0.0"))).IsSuccess);
 
         var newerHost = new PluginInstallService(installer.Layout, new NuGetVersion(10, 0, 0),
-            new TestLogger<PluginInstallService>(), feed,
+            feed,
             configuration: PluginRuntimeProfile.Default);
         var applied = Assert.Single(await newerHost.ApplyPendingAsync());
 
@@ -704,7 +704,7 @@ public sealed class PluginStagedInstallTests : IDisposable
         var feed = new FakeNuGetFeed();
         var service = new PluginInstallService(
             new PluginInstallLayout(Path.Combine(root, "plugins"), Path.Combine(root, "plugins", "staging")),
-            HostVersion, new TestLogger<PluginInstallService>(), feed,
+            HostVersion, feed,
             configuration: PluginRuntimeProfile.Default);
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.StageInstallAsync(Request("1.0.0")));
@@ -809,7 +809,6 @@ public sealed class PluginStagedInstallTests : IDisposable
     private PluginInstallService CreateInstaller(FakeNuGetFeed feed) => new(
         new PluginInstallLayout(Path.Combine(root, "plugins"), Path.Combine(root, "staging", HostVersion.ToString())),
         HostVersion,
-        new TestLogger<PluginInstallService>(),
         feed,
         configuration: PluginRuntimeProfile.Default);
 
@@ -851,7 +850,7 @@ public sealed class PluginStagedInstallTests : IDisposable
         databaseManager.Connect("default", directory);
         var repositoryManager = new RepositoryManager(databaseManager);
         var pluginManager = new PluginManager(new TestLogger<PluginManager>(),
-            new AssembliesListFactory(new TestLogger<AssembliesListFactory>(), PluginRuntimeProfile.Default),
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(),
             (IRepository<SkyCD.Plugin.Runtime.Documents.PluginDocument>)repositoryManager
                 .For<SkyCD.Plugin.Runtime.Documents.PluginDocument>());

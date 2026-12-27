@@ -1,6 +1,5 @@
 using SkyCD.Runtime.PluginMarketplace.Loading;
 using System.Reflection;
-using Microsoft.Extensions.Logging;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Transport;
@@ -20,7 +19,6 @@ namespace SkyCD.Plugin.Runtime.Hosting;
 /// <summary>SkyCD SDK and host assembly profile consumed by the plugin marketplace package.</summary>
 public sealed class PluginRuntimeProfile(
     NuGetVersion hostVersion,
-    ILoggerFactory? loggerFactory = null,
     Func<IPluginCatalogCache>? createCatalogCache = null,
     Func<IPluginInstallLifecycle>? createInstallLifecycle = null) : IMarketplacePluginConfiguration
 {
@@ -42,7 +40,6 @@ public sealed class PluginRuntimeProfile(
     IReadOnlyList<Uri> IMarketplacePluginConfiguration.RetiredCatalogEndpoints => catalog.RetiredCatalogEndpoints;
     Uri? IMarketplacePluginConfiguration.ResolveFallbackArtwork(MarketplacePackage package) =>
         PluginCatalogDefaults.ResolveFallbackArtwork(package);
-    ILoggerFactory? IMarketplacePluginConfiguration.LoggerFactory => loggerFactory;
 
     IPluginCatalogCache IMarketplacePluginConfiguration.CreateCatalogCache() =>
         createCatalogCache?.Invoke() ?? new InMemoryPluginCatalogCache();

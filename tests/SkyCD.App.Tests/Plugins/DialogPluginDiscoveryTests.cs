@@ -18,7 +18,7 @@ public sealed class DialogPluginDiscoveryTests
         var assemblyPath = typeof(FixtureConfigurationCapability).Assembly.Location;
         File.Copy(assemblyPath, workspace.GetPath(Path.GetFileName(assemblyPath)));
 
-        var assemblies = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance, PluginRuntimeProfile.Default)
+        var assemblies = new AssembliesListFactory(PluginRuntimeProfile.Default)
             .BuildFromPaths([workspace.Root]);
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assert.Single(assemblies));
 
