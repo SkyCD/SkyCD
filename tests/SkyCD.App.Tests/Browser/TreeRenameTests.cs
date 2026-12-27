@@ -145,7 +145,7 @@ public class TreeRenameTests
         vm.CommitRename(library);
 
         Assert.Equal("My Library", library.Title);
-        Assert.Contains(vm.TreeContextMenuItems, item => item.Command == vm.RenameItemCommand);
+        Assert.Contains(vm.TreeContextMenuItems, item => item.BuiltInItem?.CommandId == "skycd.rename.tree");
     }
 
     [Fact]

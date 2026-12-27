@@ -3,6 +3,7 @@ using System.Windows.Input;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.SDK.UI.Menu;
+using SkyCD.Presentation.MenuItems;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -10,6 +11,7 @@ public sealed partial class MainMenuItemViewModel : ObservableObject
 {
     public string? Key { get; init; }
 
+    internal IBuiltInMenuItem? BuiltInItem { get; init; }
     internal IMenuItem? PluginItem { get; init; }
     internal bool FromContextMenu { get; init; }
 

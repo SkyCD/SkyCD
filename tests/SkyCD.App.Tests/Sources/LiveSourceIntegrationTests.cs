@@ -438,12 +438,19 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         await File.WriteAllBytesAsync(physicalPath, [1, 2, 3]);
         var record = new CatalogItem("frame", "Frame.jpg", CatalogItemKind.File) { SourceFilePath = physicalPath };
 
-        viewModel.ToggleCapturePausedCommand.Execute(folder.Id);
+        viewModel.SelectedTreeNode = BrowserItemRenameTests.FindNode(viewModel, folder.Id);
+        var keepUpdated = Assert.Single(viewModel.TreeContextMenuItems,
+            item => item.BuiltInItem?.CommandId == "skycd.keep-updated");
+        Assert.True(keepUpdated.IsChecked);
+        keepUpdated.Command!.Execute(keepUpdated.CommandParameter);
         Assert.False(CatalogItemProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
         await host.SynchronizeAsync(sources);
         Assert.Equal(first.Id, Assert.Single(source.Revoked));
 
-        viewModel.ToggleCapturePausedCommand.Execute(folder.Id);
+        keepUpdated = Assert.Single(viewModel.TreeContextMenuItems,
+            item => item.BuiltInItem?.CommandId == "skycd.keep-updated");
+        Assert.False(keepUpdated.IsChecked);
+        keepUpdated.Command!.Execute(keepUpdated.CommandParameter);
         Assert.True(CatalogItemProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
         await host.SynchronizeAsync(sources);
         var second = source.Registrations[1];

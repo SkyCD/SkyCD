@@ -1,3 +1,11 @@
+using DryIoc;
+using SkyCD.Presentation.MenuItems.Sources;
+using SkyCD.Presentation.MenuItems.Tools;
+using SkyCD.Presentation.MenuItems.View;
+using SkyCD.Presentation.MenuItems.Help;
+using SkyCD.Presentation.MenuItems.File;
+using SkyCD.Presentation.MenuItems.Edit;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Catalog.Writing;
@@ -191,18 +199,58 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     /// <summary>Record deletions between progress reports, so a large subtree keeps the bar moving.</summary>
 
-    public event EventHandler? AddToListRequested;
-    public event EventHandler? NewCatalogRequested;
-    public event EventHandler? OpenCatalogRequested;
-    public event EventHandler? SaveCatalogAsRequested;
-    public event EventHandler? SaveCatalogRequested;
-    public event EventHandler? ExportCatalogRequested;
-    public event EventHandler? AboutRequested;
-    public event EventHandler? FindCatalogRequested;
-    public event EventHandler<OptionsDialogRequestedEventArgs>? OptionsRequested;
+    public event EventHandler? AddToListRequested
+    {
+        add => ResolveMenuAction<AddMenuAction>().Requested += value;
+        remove => ResolveMenuAction<AddMenuAction>().Requested -= value;
+    }
+    public event EventHandler? NewCatalogRequested
+    {
+        add => ResolveMenuAction<NewCatalogMenuAction>().Requested += value;
+        remove => ResolveMenuAction<NewCatalogMenuAction>().Requested -= value;
+    }
+    public event EventHandler? OpenCatalogRequested
+    {
+        add => ResolveMenuAction<OpenCatalogMenuAction>().Requested += value;
+        remove => ResolveMenuAction<OpenCatalogMenuAction>().Requested -= value;
+    }
+    public event EventHandler? SaveCatalogAsRequested
+    {
+        add => ResolveMenuAction<SaveCatalogAsMenuAction>().Requested += value;
+        remove => ResolveMenuAction<SaveCatalogAsMenuAction>().Requested -= value;
+    }
+    public event EventHandler? SaveCatalogRequested
+    {
+        add => ResolveMenuAction<SaveCatalogMenuAction>().Requested += value;
+        remove => ResolveMenuAction<SaveCatalogMenuAction>().Requested -= value;
+    }
+    public event EventHandler? ExportCatalogRequested
+    {
+        add => ResolveMenuAction<ExportCatalogMenuAction>().Requested += value;
+        remove => ResolveMenuAction<ExportCatalogMenuAction>().Requested -= value;
+    }
+    public event EventHandler? AboutRequested
+    {
+        add => ResolveMenuAction<AboutMenuAction>().Requested += value;
+        remove => ResolveMenuAction<AboutMenuAction>().Requested -= value;
+    }
+    public event EventHandler? FindCatalogRequested
+    {
+        add => ResolveMenuAction<FindMenuAction>().Requested += value;
+        remove => ResolveMenuAction<FindMenuAction>().Requested -= value;
+    }
+    public event EventHandler<OptionsDialogRequestedEventArgs>? OptionsRequested
+    {
+        add => ResolveMenuAction<OptionsMenuAction>().Requested += value;
+        remove => ResolveMenuAction<OptionsMenuAction>().Requested -= value;
+    }
     public event EventHandler? DetailsColumnsChanged;
     public event EventHandler<PropertiesDialogRequestedEventArgs>? PropertiesRequested;
-    public event EventHandler? ExitRequested;
+    public event EventHandler? ExitRequested
+    {
+        add => ResolveMenuAction<ExitMenuAction>().Requested += value;
+        remove => ResolveMenuAction<ExitMenuAction>().Requested -= value;
+    }
     public event EventHandler? FocusBrowserRequested;
     public event EventHandler? FocusTreeRequested;
     public event EventHandler? RenameRequested;
@@ -230,6 +278,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly ICpuLoadSampler cpuLoadSampler = new SystemCpuLoadSampler();
     private readonly object viewRefreshLock = new();
     private Func<string, string, Task<bool>>? deleteConfirmation;
+    internal Func<string, string, Task<bool>>? DeleteConfirmation => deleteConfirmation;
 
     public void RefreshMediaServices(MediaExtensionManager updatedManager,
         IMediaRootMetadataProvider? mediaTargets = null, IndexWorkItemSequence? indexWorkItems = null,
@@ -271,7 +320,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public void RefreshPluginMenuServices(MenuExtensionManager updatedManager)
     {
-        menuExtensionManager = updatedManager ?? throw new ArgumentNullException(nameof(updatedManager));
+        menuExtensionManager = RegisterBuiltInMenuActions(updatedManager ?? throw new ArgumentNullException(nameof(updatedManager)));
         pluginMenuEnabled.Clear();
         RebuildMenuItems();
         RefreshTopMenuState();
@@ -302,75 +351,15 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             : null;
     }
 
-    private void RebuildMenuItems()
+    private MainWindowViewModel(
+        IRepository<CatalogDocument> catalogRepository,
+        IStringLocalizer propertyValueLocalizer,
+        MenuExtensionManager menuExtensionManager,
+        bool shouldSeedDefaultCatalog,
+        CatalogUndoManager? undoManager = null)
+        : this(catalogRepository, propertyValueLocalizer, menuExtensionManager, shouldSeedDefaultCatalog, undoManager,
+            ServiceProvider.HostContainer)
     {
-        topMenuItems = BuildTopMenuItems();
-        ReplaceMenuItems(browserContextMenuItems, BuildBrowserContextMenuItems());
-        ReplaceMenuItems(treeContextMenuItems, BuildTreeContextMenuItems());
-        RefreshDetailsHeaderMenuItems();
-    }
-
-    private static void ReplaceMenuItems(
-        ObservableCollection<MainMenuItemViewModel> target,
-        IReadOnlyList<MainMenuItemViewModel> items)
-    {
-        target.Clear();
-        foreach (var item in items)
-        {
-            target.Add(item);
-        }
-    }
-
-    private void RefreshDetailsHeaderMenuItems()
-    {
-        if (detailsHeaderMenuItems.Count == 0)
-        {
-            var items = new List<MainMenuItemViewModel>(DetailsColumnsCatalog.All.Count + 2);
-            foreach (var definition in DetailsColumnsCatalog.All)
-            {
-                items.Add(new MainMenuItemViewModel
-                {
-                    Key = "details_column_" + definition.Id,
-                    Command = ToggleDetailsColumnCommand,
-                    CommandParameter = definition.Id,
-                    ToggleType = MenuItemToggleType.CheckBox
-                });
-            }
-
-            items.Add(Separator());
-            items.Add(new MainMenuItemViewModel
-            {
-                Key = "details_columns_options",
-                Command = OpenDetailsColumnsOptionsCommand
-            });
-            detailsHeaderMenuItems = items;
-        }
-
-        var visibility = detailsColumnSettings.ToDictionary(
-            static setting => setting.Id,
-            static setting => setting.IsVisible,
-            StringComparer.OrdinalIgnoreCase);
-
-        foreach (var item in detailsHeaderMenuItems)
-        {
-            if (item.Key == "details_columns_options")
-            {
-                item.Header = LocalizationService.Current.Get(AppUiKeys.ConfigureColumns);
-                continue;
-            }
-
-            var definition = DetailsColumnsCatalog.Find(item.CommandParameter as string);
-            if (definition is null)
-            {
-                continue;
-            }
-
-            item.Header = definition.IsRequired
-                ? LocalizationService.Current.Format(AppUiKeys.DetailsColumnRequiredHeader, definition.Header)
-                : definition.Header;
-            item.IsEnabled = !definition.IsRequired;
-            item.IsChecked = visibility.TryGetValue(definition.Id, out var isVisible) && isVisible;
-        }
     }
 
     private MainWindowViewModel(
@@ -378,7 +367,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IStringLocalizer propertyValueLocalizer,
         MenuExtensionManager menuExtensionManager,
         bool shouldSeedDefaultCatalog,
-        CatalogUndoManager? undoManager = null)
+        CatalogUndoManager? undoManager,
+        IResolverContext menuActionServices)
     {
         this.catalogRepository = catalogRepository as CatalogDocumentRepository
                                  ?? throw new InvalidOperationException(
@@ -389,7 +379,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.scanTraversalFactory = CreateScanTraversalFactory(this.catalogRepository);
         this.propertyValueLocalizer =
             propertyValueLocalizer ?? throw new ArgumentNullException(nameof(propertyValueLocalizer));
-        this.menuExtensionManager = menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager));
+        MenuActionServices = menuActionServices;
+        menuActionScope = OpenMenuActionScope(MenuActionServices);
+        this.menuExtensionManager = RegisterBuiltInMenuActions(menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager)));
         this.shouldSeedDefaultCatalog = shouldSeedDefaultCatalog;
 
         mediaPreviewResolver = new MediaPreviewResolver();
@@ -609,70 +601,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsCaptureCatalogOpen => !isDisposed && !IsCatalogLoading && catalogRepository is not null;
     private const string CaptureConfigurationPrefix = "Source factory: ";
     private const string CaptureLocalizationValuePrefix = "i18n:";
-    private static bool IsCaptureFolder(CatalogDocument document) =>
+    internal static bool IsCaptureFolder(CatalogDocument document) =>
         document.Type == CatalogDocumentType.Folder &&
         document.IconGlyph == CatalogDocument.CaptureFolderIconGlyph;
 
     internal static bool IsLiveSourceEnabled(CatalogDocument document) =>
         CatalogItemProjection.IsSourceEnabled(document);
 
-    private static bool IsPausedCaptureFolder(CatalogDocument document) => !IsLiveSourceEnabled(document);
-
     [RelayCommand]
     private void ToggleCapturePaused(string? folderId)
     {
-        if (catalogRepository is not { } repository || folderId is null || !IsCaptureCatalogOpen)
+        if (folderId is not null)
         {
-            return;
-        }
-
-        var liveSourceChanged = false;
-        DatabaseGate.InBatch(repository.Collection.Database, () =>
-        {
-            if (repository.Get(folderId) is not { } folder || !IsCaptureFolder(folder))
-            {
-                return;
-            }
-
-            var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
-            {
-                ["isEnabled"] = !IsLiveSourceEnabled(folder)
-            };
-            folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
-            repository.Save(folder.Id, folder);
-            liveSourceChanged = folder.Properties.ContainsKey(CatalogItemProjection.SourceTypeProperty);
-            MarkCatalogEdited(isUndoRecorded: false);
-        });
-        if (liveSourceChanged)
-        {
-            openCatalogState?.NotifyLiveSourceFoldersChanged();
-        }
-
-        RefreshFeatureContextMenus();
-    }
-
-    private IEnumerable<MainMenuItemViewModel> BuildCapturePauseMenu(string? folderId)
-    {
-        if (folderId is not null && FindCatalogDocument(folderId) is { } folder && IsCaptureFolder(folder))
-        {
-            yield return Separator();
-            yield return new MainMenuItemViewModel
-            {
-                Header = LocalizationService.Current.Get(AppUiKeys.CapturePause),
-                ToggleType = MenuItemToggleType.CheckBox,
-                IsChecked = IsPausedCaptureFolder(folder),
-                Command = ToggleCapturePausedCommand,
-                CommandParameter = folder.Id
-            };
-            if (HasLiveSourceDestination(folder))
-            {
-                yield return new MainMenuItemViewModel
-                {
-                    Header = LocalizationService.Current.Get(AppUiKeys.LiveSourceDestination),
-                    Command = ChangeLiveSourceDestinationCommand,
-                    CommandParameter = folder.Id
-                };
-            }
+            ResolveMenuAction<KeepUpdatedMenuAction>().ToggleCapture(folderId);
         }
     }
 
@@ -795,14 +736,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return entries;
     }
 
-    public MainWindowViewModel(
-        RepositoryManager repositoryManager)
+    public MainWindowViewModel(RepositoryManager repositoryManager)
+        : this(repositoryManager, ServiceProvider.HostContainer)
+    {
+    }
+
+    internal MainWindowViewModel(RepositoryManager repositoryManager, IResolverContext menuActionServices)
         : this(
             repositoryManager.For<CatalogDocument>(),
             new PropertyValueLocalizer(),
             CreateEmptyMenuExtensionManager(),
             RegisterAppStart(repositoryManager),
-            new CatalogUndoManager((CatalogDocumentRepository)repositoryManager.For<CatalogDocument>()))
+            new CatalogUndoManager((CatalogDocumentRepository)repositoryManager.For<CatalogDocument>()),
+            menuActionServices)
     {
     }
 
@@ -867,11 +813,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private MainWindowViewModel(
         IReadOnlyList<CatalogDocument> catalogEntries,
         IStringLocalizer? propertyValueLocalizer = null,
-        MenuExtensionManager? menuExtensionManager = null)
+        MenuExtensionManager? menuExtensionManager = null,
+        IResolverContext? menuActionServices = null)
     {
+        MenuActionServices = menuActionServices ?? ServiceProvider.HostContainer;
+        menuActionScope = OpenMenuActionScope(MenuActionServices);
         inMemoryCatalogEntries = catalogEntries?.ToList() ?? throw new ArgumentNullException(nameof(catalogEntries));
         this.propertyValueLocalizer = propertyValueLocalizer ?? new PropertyValueLocalizer();
-        this.menuExtensionManager = menuExtensionManager ?? CreateEmptyMenuExtensionManager();
+        this.menuExtensionManager = RegisterBuiltInMenuActions(menuExtensionManager ?? CreateEmptyMenuExtensionManager());
         shouldSeedDefaultCatalog = false;
 
         mediaPreviewResolver = new MediaPreviewResolver();
@@ -927,6 +876,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         StopTransientStatusTimer();
         pluginCommandCancellation?.Cancel();
         RefreshCommand.Cancel();
+        builtInMenuLifetime.Cancel();
+        builtInMenuLifetime.Dispose();
         metadataLifetime.Cancel();
         captureMetadataDrain.Stop();
         sizeMaintenanceLifetime.Cancel();
@@ -955,6 +906,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         mediaPreviewImages.Dispose();
+        menuActionScope.Dispose();
 
         GC.SuppressFinalize(this);
     }
@@ -964,7 +916,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// its own: the working database is already open, and its content is replaced the same way opening a catalog
     /// replaces it, so File -> New does not depend on creating a new database file.
     /// </summary>
-    public static MainWindowViewModel CreateNewCatalog(RepositoryManager repositoryManager)
+    public static MainWindowViewModel CreateNewCatalog(RepositoryManager repositoryManager) =>
+        CreateNewCatalog(repositoryManager, ServiceProvider.HostContainer);
+
+    internal static MainWindowViewModel CreateNewCatalog(
+        RepositoryManager repositoryManager, IResolverContext menuActionServices)
     {
         ArgumentNullException.ThrowIfNull(repositoryManager);
         if (repositoryManager.For<CatalogDocument>() is not CatalogDocumentRepository repository)
@@ -985,7 +941,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             repository.InvalidateSnapshot();
         });
         var catalog = new MainWindowViewModel(repository, new PropertyValueLocalizer(),
-            CreateEmptyMenuExtensionManager(), shouldSeedDefaultCatalog: false, new CatalogUndoManager(repository));
+            CreateEmptyMenuExtensionManager(), shouldSeedDefaultCatalog: false, new CatalogUndoManager(repository),
+            menuActionServices);
         catalog.CompleteNewCatalog();
         return catalog;
     }
@@ -1009,6 +966,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         return new MainWindowViewModel(catalogEntries, propertyValueLocalizer, menuExtensionManager);
     }
+
+    internal static MainWindowViewModel CreateForInMemoryCatalog(
+        IReadOnlyList<CatalogDocument> catalogEntries, IResolverContext menuActionServices) =>
+        new(catalogEntries, menuActionServices: menuActionServices);
 
     /// <summary>
     /// Test seam: builds the view model over an initialized catalog repository without the app-start side
@@ -1390,12 +1351,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool IsCutEnabled => SelectedBrowserItem is not null;
 
-    [RelayCommand]
-    private void FindCatalog()
-    {
-        IsQuickFilterOpen = true;
-        FindCatalogRequested?.Invoke(this, EventArgs.Empty);
-    }
+    public IAsyncRelayCommand FindCatalogCommand => GetBuiltInMenuCommand(ResolveMenuAction<FindMenuAction>());
 
     public CatalogFindDialogViewModel CreateCatalogFindDialogViewModel() =>
         new(GetAllCatalogEntries(), NavigateToFindResult);
@@ -1412,10 +1368,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return targetParentId;
     }
 
+    internal CatalogDocumentRepository? CatalogStorage => catalogRepository;
+
     public IReadOnlyList<CatalogDocument> GetAllCatalogEntries() =>
         catalogRepository?.GetAll() ?? (IReadOnlyList<CatalogDocument>)(inMemoryCatalogEntries?.ToArray() ?? []);
 
-    private void PersistCatalogDocument(CatalogDocument document)
+    internal void PersistCatalogDocument(CatalogDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
         if (catalogRepository is not null)
@@ -1474,16 +1432,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void NewCatalog()
-    {
-        if (NewCatalogRequested is not null)
-        {
-            NewCatalogRequested.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
-        CompleteNewCatalog();
-    }
+    private void NewCatalog() => ResolveMenuAction<NewCatalogMenuAction>().StartNewCatalog();
 
     public void CompleteNewCatalog()
     {
@@ -1523,16 +1472,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsOpenEnabled))]
-    private void OpenCatalog()
-    {
-        if (OpenCatalogRequested is not null)
-        {
-            OpenCatalogRequested.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
-        CompleteOpenCatalog();
-    }
+    private void OpenCatalog() => ResolveMenuAction<OpenCatalogMenuAction>().OpenCatalog();
 
     public string BeginCatalogLoad()
     {
@@ -1574,22 +1514,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsSaveEnabled))]
-    private void SaveCatalog()
-    {
-        if (SaveCatalogRequested is not null)
-        {
-            SaveCatalogRequested.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(CurrentCatalogPath))
-        {
-            StatusText = LocalizationService.Current.Get(TextKeys.UseSaveAsToSelectFileLocation);
-            return;
-        }
-
-        CompleteSaveCatalog(CurrentCatalogPath);
-    }
+    private void SaveCatalog() => ResolveMenuAction<SaveCatalogMenuAction>().SaveCatalog();
 
     public void CompleteSaveCatalog(string filePath, string? formatId = null)
     {
@@ -1610,17 +1535,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IsDirtyDocument = false;
     }
 
-    [RelayCommand(CanExecute = nameof(IsSaveAsEnabled))]
-    private void SaveCatalogAs()
-    {
-        if (SaveCatalogAsRequested is not null)
-        {
-            SaveCatalogAsRequested.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
-        CompleteSaveCatalogAs("catalog.scd");
-    }
+    public IAsyncRelayCommand SaveCatalogAsCommand => GetBuiltInMenuCommand(ResolveMenuAction<SaveCatalogAsMenuAction>());
 
     public void CompleteSaveCatalogAs(string filePath, string? formatId = null)
     {
@@ -1641,36 +1556,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IsDirtyDocument = false;
     }
 
-    [RelayCommand(CanExecute = nameof(IsExportEnabled))]
-    private void ExportCatalog() => ExportCatalogRequested?.Invoke(this, EventArgs.Empty);
+    public IAsyncRelayCommand ExportCatalogCommand => GetBuiltInMenuCommand(ResolveMenuAction<ExportCatalogMenuAction>());
 
     [RelayCommand(CanExecute = nameof(IsPropertiesEnabled))]
     private void OpenProperties() => ShowProperties(null);
 
-    private void ShowProperties(string? initialDetailsTabKey)
+    private void ShowProperties(string? initialDetailsTabKey) =>
+        ResolveMenuAction<PropertiesMenuAction>().ShowProperties(initialDetailsTabKey);
+
+    internal void PreparePropertiesDialog(PropertiesDialogViewModel dialog, string? selectedId, bool isTreeProperties)
     {
-        if (!IsPropertiesEnabled)
-        {
-            return;
-        }
-
-        if (!TryBuildPropertiesDialog(out var dialog, initialDetailsTabKey))
-        {
-            StatusText = LocalizationService.Current.Get(TextKeys.UnknownSelectedObject);
-            return;
-        }
-
-        var isTreeProperties = ActivePane == ActivePane.Tree && SelectedTreeNode is not null;
-        var selectedId = isTreeProperties
-            ? SelectedTreeNode?.Key
-            : SelectedBrowserItem?.Id ?? SelectedTreeNode?.Key;
-
-        if (selectedId is not null && GetInternetSource(selectedId) is { } source)
-        {
-            dialog.InitializeInternetSourceSettings(InternetSourceRefreshSettings.ReadInterval(source),
-                source.Properties.GetValueOrDefault(InternetSourceRefreshSettings.ErrorKey) as string);
-        }
-
         if (PropertiesRequested is not null && selectedId is not null &&
             FindCatalogDocument(selectedId) is { Type: CatalogDocumentType.File } file)
         {
@@ -1681,32 +1576,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         dialog.CatalogEdit = edit;
         dialog.CommitTabsTransactionAsync = edit.CommitAsync;
         dialog.CancelTabsTransaction = edit.Cancel;
-
-        PropertiesRequested?.Invoke(this, new PropertiesDialogRequestedEventArgs
-        {
-            Dialog = dialog,
-            Complete = (accepted, comments) =>
-            {
-                if (!accepted)
-                {
-                    dialog.CancelTabsTransaction?.Invoke();
-                    return;
-                }
-                if (dialog.DialogAccepted) return;
-                dialog.Comments = comments;
-                dialog.ConfirmCommand.ExecuteAsync(null).GetAwaiter().GetResult();
-            }
-        });
     }
 
-    [RelayCommand]
-    private void ExitApplication()
-    {
-        StatusText = LocalizationService.Current.Get(TextKeys.ExitRequested);
-        ExitRequested?.Invoke(this, EventArgs.Empty);
-    }
+    internal void RequestPropertiesDialog(PropertiesDialogRequestedEventArgs request) =>
+        PropertiesRequested?.Invoke(this, request);
 
-    private void MarkCatalogEdited(bool isUndoRecorded)
+    public IAsyncRelayCommand ExitApplicationCommand => GetBuiltInMenuCommand(ResolveMenuAction<ExitMenuAction>());
+
+    internal void MarkCatalogEdited(bool isUndoRecorded)
     {
         if (!isUndoRecorded)
         {
@@ -1716,13 +1593,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IsDirtyDocument = UndoManager?.IsDirty ?? true;
     }
 
-    private void UpdateUndoRedoState()
+    internal void UpdateUndoRedoState()
     {
         CanUndo = UndoManager?.CanUndo ?? false;
         CanRedo = UndoManager?.CanRedo ?? false;
     }
 
-    private void RunCatalogEdit(string displayName, Action apply)
+    partial void OnCanUndoChanged(bool value) => NotifyBuiltInMenuCommands();
+
+    partial void OnCanRedoChanged(bool value) => NotifyBuiltInMenuCommands();
+
+    internal void NotifyLiveSourceFoldersChanged() => openCatalogState?.NotifyLiveSourceFoldersChanged();
+
+    internal void RunCatalogEdit(string displayName, Action apply)
     {
         if (editSession is { } edit)
             edit.Apply(displayName, apply);
@@ -1731,78 +1614,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanUndo))]
-    private async Task Undo()
-    {
-        if (UndoManager?.CanUndo != true)
-        {
-            return;
-        }
-
-        var actionName = UndoManager.UndoActionName;
-        var selectedIds = GetSelectedBrowserItems().Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
-        try
-        {
-            await UndoManager.UndoAsync();
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // The history has already put the action back on the undo stack, so state is consistent; what
-            // must not happen is an exception escaping a command into the dispatcher.
-            UpdateUndoRedoState();
-            StatusText = LocalizationService.Current.Format(TextKeys.UndoFailed, PresentationExceptionText.Describe(exception));
-            return;
-        }
-
-        // Rebind the logical selection to fresh repository instances after replay.
-        SelectedBrowserItem = null;
-        SelectedBrowserItems = new List<CatalogDocument>();
-
-        UpdateUndoRedoState();
-        RefreshTreeNodes();
-        RevealRestoredTreeNode();
-        RefreshBrowserItemsForSelection();
-        RestoreHistorySelection(selectedIds);
-
-        IsDirtyDocument = UndoManager.IsDirty;
-        openCatalogState?.NotifyLiveSourceFoldersChanged();
-        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.UndoCompleted, actionName ?? string.Empty));
-    }
+    private Task Undo() => ResolveMenuAction<UndoMenuAction>().UndoLastEditAsync();
 
     [RelayCommand(CanExecute = nameof(CanRedo))]
-    private async Task Redo()
-    {
-        if (UndoManager is null)
-        {
-            return;
-        }
+    private Task Redo() => ResolveMenuAction<RedoMenuAction>().RedoLastEditAsync();
 
-        var actionName = UndoManager.RedoActionName;
-        var selectedIds = GetSelectedBrowserItems().Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
-        try
-        {
-            await UndoManager.RedoAsync();
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            UpdateUndoRedoState();
-            StatusText = LocalizationService.Current.Format(TextKeys.RedoFailed, PresentationExceptionText.Describe(exception));
-            return;
-        }
-
-        SelectedBrowserItem = null;
-        SelectedBrowserItems = new List<CatalogDocument>();
-
-        UpdateUndoRedoState();
-        RefreshTreeNodes();
-        RefreshBrowserItemsForSelection();
-        RestoreHistorySelection(selectedIds);
-
-        IsDirtyDocument = UndoManager.IsDirty;
-        openCatalogState?.NotifyLiveSourceFoldersChanged();
-        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.RedoCompleted, actionName ?? string.Empty));
-    }
-
-    private void RestoreHistorySelection(IReadOnlySet<string> selectedIds)
+    internal void RestoreHistorySelection(IReadOnlySet<string> selectedIds)
     {
         var selected = BrowserItems.Where(item => selectedIds.Contains(item.Id)).ToList();
         SelectedBrowserItems = selected;
@@ -1825,11 +1642,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         UpdateUndoRedoState();
     }
 
-    [RelayCommand]
-    private void AddItem()
-    {
-        AddToListRequested?.Invoke(this, EventArgs.Empty);
-    }
+    public IAsyncRelayCommand AddItemCommand => GetBuiltInMenuCommand(ResolveMenuAction<AddMenuAction>());
 
     public CatalogDocument AddTitleOnlyMedia(string? mediaName, string? parentId)
     {
@@ -2310,64 +2123,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         deleteConfirmation = confirm;
 
     [RelayCommand(CanExecute = nameof(CanDeleteItem))]
-    private async Task DeleteItemAsync(object? parameter = null)
-    {
-        var targetPane = ResolveTargetPane(parameter);
-        var browserItems = targetPane == ActivePane.Browser ? GetSelectedBrowserItems() : [];
-        // No ConfigureAwait(false): the deletion below touches UI-bound state and must resume on the caller's context.
-        if (deleteConfirmation is not null && !await ConfirmDeleteAsync(targetPane, browserItems))
-        {
-            return;
-        }
+    private Task DeleteItemAsync(object? parameter = null) =>
+        ResolveMenuAction<DeleteMenuAction>().DeleteSelectionAsync(parameter);
 
-        try
-        {
-            if (targetPane == ActivePane.Tree)
-            {
-                await DeleteSelectedTreeNodeAsync();
-            }
-            else
-            {
-                await DeleteSelectedBrowserItemsAsync(browserItems);
-            }
-        }
-        catch (Exception exception)
-        {
-            EndDeleteProgress();
-            StatusText = LocalizationService.Current.Format(TextKeys.DeleteFailed,
-                PresentationExceptionText.Describe(exception.GetBaseException()));
-        }
-    }
 
-    private async Task<bool> ConfirmDeleteAsync(ActivePane targetPane, IReadOnlyList<CatalogDocument> browserItems)
-    {
-        var localization = LocalizationService.Current;
-        string question;
-        if (targetPane == ActivePane.Tree)
-        {
-            if (SelectedTreeNode is not { } node || !CanDeleteTreeNode(node))
-            {
-                return true;
-            }
-
-            question = localization.Format(TextKeys.DeleteItemConfirm, node.Title);
-        }
-        else
-        {
-            if (browserItems.Count == 0)
-            {
-                return true;
-            }
-
-            question = browserItems.Count == 1
-                ? localization.Format(TextKeys.DeleteItemConfirm, browserItems[0].Name)
-                : localization.Format(TextKeys.DeleteItemsConfirm, browserItems.Count,
-                    string.Join(", ", browserItems.Take(3).Select(item => item.Name)));
-        }
-
-        return await deleteConfirmation!(localization.Get(TextKeys.DeleteItemsTitle), question)
-            .ConfigureAwait(false);
-    }
 
     public bool CanDeleteItem(object? parameter = null)
     {
@@ -2385,7 +2144,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return GetSelectedBrowserItems().Count > 0;
     }
 
-    private ActivePane ResolveTargetPane(object? parameter)
+    internal ActivePane ResolveTargetPane(object? parameter)
     {
         if (parameter is string str)
         {
@@ -2408,7 +2167,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return ActivePane;
     }
 
-    private async Task DeleteSelectedBrowserItemsAsync(IReadOnlyList<CatalogDocument> itemsToDelete)
+    internal async Task DeleteSelectedBrowserItemsAsync(IReadOnlyList<CatalogDocument> itemsToDelete)
     {
         if (itemsToDelete.Count == 0)
         {
@@ -2514,7 +2273,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task DeleteSelectedTreeNodeAsync()
+    internal async Task DeleteSelectedTreeNodeAsync()
     {
         if (SelectedTreeNode is null || !CanDeleteTreeNode(SelectedTreeNode))
         {
@@ -2712,7 +2471,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return toDelete;
     }
 
-    private bool CanDeleteTreeNode(BrowserTreeNode? node)
+    internal bool CanDeleteTreeNode(BrowserTreeNode? node)
     {
         if (node is null || string.IsNullOrWhiteSpace(node.Key))
         {
@@ -2727,12 +2486,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return node is not null && !string.IsNullOrWhiteSpace(node.Key);
     }
 
-    public bool CanRenameItem(object? parameter = null)
-    {
-        return ResolveTargetPane(parameter) == ActivePane.Tree
-            ? CanRenameTreeNode(SelectedTreeNode)
-            : CanRenameBrowserItem(SelectedBrowserItem);
-    }
+    public bool CanRenameItem(object? parameter = null) =>
+        RenameMenuAction.CanRename(this, ResolveTargetPane(parameter));
 
     /// <summary>Inline rename is offered only when exactly one browser item is selected.</summary>
     public bool CanRenameBrowserItem(CatalogDocument? item)
@@ -2747,21 +2502,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanRenameItem))]
-    private void RenameItem(object? parameter = null)
-    {
-        if (!CanRenameItem(parameter))
-        {
-            return;
-        }
-
-        if (ResolveTargetPane(parameter) == ActivePane.Tree)
-        {
-            BeginRename(SelectedTreeNode!);
-            return;
-        }
-
-        BeginBrowserItemRename(SelectedBrowserItem!);
-    }
+    private void RenameItem(object? parameter = null) =>
+        ResolveMenuAction<RenameMenuAction>().ForPane(ResolveTargetPane(parameter)).BeginRename();
 
     /// <summary>
     /// Swaps the node's tree label for an inline editor. The label itself is not touched until the
@@ -3067,7 +2809,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return null;
     }
 
-    private void RevealRestoredTreeNode()
+    internal void RevealRestoredTreeNode()
     {
         var restoredNode = UndoManager?.History.LastCompletedAction?.AffectedEntryIds
             .Select(id => treeNodesByKey.GetValueOrDefault(id))
@@ -3088,7 +2830,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         FocusTreeRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    private void RefreshTreeNodes(string? preferredSelectedKey = null)
+    internal void RefreshTreeNodes(string? preferredSelectedKey = null)
     {
         lock (viewRefreshLock)
         {
@@ -3131,64 +2873,29 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void OpenOptions()
-    {
-        ShowOptions(preselectCategoryId: null);
-    }
+    private void OpenOptions() => ResolveMenuAction<OptionsMenuAction>().ShowOptions();
 
     [RelayCommand]
-    private void OpenDetailsColumnsOptions()
-    {
-        ShowOptions(OptionsDialogViewModel.DetailsColumnsCategoryId);
-    }
+    private void OpenDetailsColumnsOptions() =>
+        ResolveMenuAction<OptionsMenuAction>().ShowOptions(OptionsDialogViewModel.DetailsColumnsCategoryId);
 
-    private void ShowOptions(string? preselectCategoryId)
-    {
-        if (OptionsRequested is null)
-        {
-            StatusText = LocalizationService.Current.Get(TextKeys.OptionsDialogIsNotImplementedYet);
-            return;
-        }
-
-        OptionsRequested.Invoke(this, CreateOptionsRequest(preselectCategoryId));
-    }
-
-    public OptionsDialogRequestedEventArgs CreateOptionsRequest(string? preselectCategoryId)
-    {
-        var dialog = new OptionsDialogViewModel();
-        return new OptionsDialogRequestedEventArgs
-        {
-            Dialog = dialog,
-            PreselectCategoryId = preselectCategoryId,
-            Complete = (accepted, pluginPath, language) =>
-            {
-                if (!accepted)
-                {
-                    return;
-                }
-
-                ShowTransientStatus(LocalizationService.Current.Format(TextKeys.OptionsSavedLanguage, language));
-            }
-        };
-    }
+    public OptionsDialogRequestedEventArgs CreateOptionsRequest(string? preselectCategoryId) =>
+        ResolveMenuAction<OptionsMenuAction>().CreateRequest(preselectCategoryId);
 
     [RelayCommand]
     private void ToggleDetailsColumn(string? columnId)
     {
-        var definition = DetailsColumnsCatalog.Find(columnId);
-        if (definition is null || definition.IsRequired)
+        if (DetailsColumnsCatalog.Find(columnId) is { } definition)
         {
-            return;
+            ResolveMenuAction<DetailsColumnVisibilityMenuAction>().ForColumn(definition).ToggleColumnVisibility();
         }
+    }
 
-        var setting = detailsColumnSettings.FirstOrDefault(candidate =>
-            string.Equals(candidate.Id, definition.Id, StringComparison.OrdinalIgnoreCase));
-        if (setting is null)
-        {
-            return;
-        }
+    internal DetailsColumnSettingDocument? FindDetailsColumnSetting(string id) =>
+        detailsColumnSettings.FirstOrDefault(setting => string.Equals(setting.Id, id, StringComparison.OrdinalIgnoreCase));
 
-        setting.IsVisible = !setting.IsVisible;
+    internal void NotifyDetailsColumnVisibilityChanged()
+    {
         OnPropertyChanged(nameof(BrowserDetailsColumns));
         RefreshDetailsHeaderMenuItems();
         DetailsColumnsChanged?.Invoke(this, EventArgs.Empty);
@@ -3274,9 +2981,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return false;
     }
 
-    public const string ProjectWebsiteUrl = "https://sourceforge.net/projects/skycd/";
+    public const string ProjectWebsiteUrl = ProjectWebsiteMenuAction.ProjectWebsiteUrl;
 
-    public const string ProjectAreaUrl = "https://github.com/SkyCD/SkyCD";
+    public const string ProjectAreaUrl = GitHubMenuAction.GitHubProjectUrl;
 
     /// <summary>Launches an external link through the shared validated path; replaceable in tests.</summary>
     public Func<string?, Action<ProcessStartInfo>, bool> ExternalLinkOpener { get; set; } =
@@ -3285,238 +2992,61 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>Receives external-link failure details for the app log; wired by the host view.</summary>
     public Action<string>? ExternalLinkFailureLog { get; set; }
 
-    [RelayCommand]
-    private void OpenProjectWebsite()
-    {
-        OpenExternalLink(
-            ProjectWebsiteUrl,
-            TextKeys.OpeningSourceForgeProjectWebsite,
-            TextKeys.FailedToOpenSourceForgeWebsite);
-    }
+    public IAsyncRelayCommand OpenProjectWebsiteCommand => GetBuiltInMenuCommand(ResolveMenuAction<ProjectWebsiteMenuAction>());
+
+    public IAsyncRelayCommand OpenGithubAreaCommand => GetBuiltInMenuCommand(ResolveMenuAction<GitHubMenuAction>());
 
     [RelayCommand]
-    private void OpenGithubArea()
-    {
-        OpenExternalLink(
-            ProjectAreaUrl,
-            TextKeys.OpeningGitHubProjectArea,
-            TextKeys.FailedToOpenGitHubArea);
-    }
-
-    private void OpenExternalLink(string url, string openingKey, string failureKey)
-    {
-        bool opened;
-        try
-        {
-            opened = ExternalLinkOpener(url, static startInfo =>
-            {
-                using var process = Process.Start(startInfo);
-            });
-        }
-        catch (Exception ex)
-        {
-            opened = false;
-            ExternalLinkFailureLog?.Invoke($"External link launcher threw for {url}: {ex.Message}");
-        }
-
-        if (opened)
-        {
-            ShowTransientStatus(LocalizationService.Current.Get(openingKey));
-            return;
-        }
-
-        ExternalLinkFailureLog?.Invoke($"Failed to open external link {url}.");
-        StatusText = LocalizationService.Current.Format(failureKey, url);
-    }
-
-    [RelayCommand]
-    private void OpenAbout()
-    {
-        if (AboutRequested is null)
-        {
-            StatusText = LocalizationService.Current.Get(TextKeys.AboutDialogIsNotImplementedYet);
-            return;
-        }
-
-        AboutRequested.Invoke(this, EventArgs.Empty);
-        StatusText = DefaultStatusText;
-    }
+    private void OpenAbout() => ResolveMenuAction<AboutMenuAction>().ShowAbout();
 
     [RelayCommand(CanExecute = nameof(CanExpandSelection))]
-    private void ExpandSelection(string? context)
-    {
-        if (!TryResolveContextNode(context, out var targetNode))
-        {
-            return;
-        }
-
-        targetNode.IsExpanded = true;
-        SelectedTreeNode = targetNode;
-        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Expanded, targetNode.Title));
-    }
+    private void ExpandSelection(string? context) => ResolveMenuAction<ExpandMenuAction>().ExpandFolder(context);
 
     [RelayCommand(CanExecute = nameof(CanCollapseSelection))]
-    private void CollapseSelection(string? context)
-    {
-        if (!TryResolveContextNode(context, out var targetNode))
-        {
-            return;
-        }
-
-        targetNode.IsExpanded = false;
-        SelectedTreeNode = targetNode;
-        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Collapsed, targetNode.Title));
-    }
+    private void CollapseSelection(string? context) => ResolveMenuAction<CollapseMenuAction>().CollapseFolder(context);
 
     [RelayCommand]
     private void SetViewMode(string modeKey)
     {
         if (Enum.TryParse<BrowserViewMode>(modeKey, true, out var mode))
         {
-            CurrentViewMode = mode;
-            ShowTransientStatus(LocalizationService.Current.Format(TextKeys.ViewMode, GetViewModeDisplayName(mode)));
+            ViewModeSelection.Apply(this, mode, LocalizationService.Current);
         }
     }
 
     [RelayCommand]
-    private void SetSortMode(string sortKey)
-    {
-        var selected = GetSelectedBrowserItems();
-        var mode = NormalizeSortMode(sortKey);
-        var columnChanged = !IsSortMode(mode);
-        CurrentSortMode = mode;
-        if (columnChanged)
-        {
-            IsSortDescending = false;
-        }
-
-        RefreshBrowserItemsForSelection(selectionToRestore: selected);
-        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.ArrangeIconsBy, GetSortColumnLabel(mode)));
-    }
+    private void SetSortMode(string sortKey) =>
+        SortByColumnMenuAction.Apply(this, sortKey, toggleDirection: false, LocalizationService.Current);
 
     /// <summary>
     /// Sorts by the clicked details column: a click on the active column flips the direction, while a
     /// different column starts ascending.
     /// </summary>
     [RelayCommand]
-    private void SortByColumn(string? columnId)
-    {
-        var selected = GetSelectedBrowserItems();
-        var mode = NormalizeSortMode(columnId);
-        if (IsSortMode(mode))
-        {
-            IsSortDescending = !IsSortDescending;
-        }
-        else
-        {
-            CurrentSortMode = mode;
-            IsSortDescending = false;
-        }
+    private void SortByColumn(string? columnId) =>
+        SortByColumnMenuAction.Apply(this, columnId, toggleDirection: true, LocalizationService.Current);
 
-        RefreshBrowserItemsForSelection(selectionToRestore: selected);
-        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.ArrangeIconsBy, GetSortColumnLabel(mode)));
-    }
-
-    [RelayCommand]
-    private void ToggleStatusBar()
-    {
-        IsStatusBarVisible = !IsStatusBarVisible;
-    }
+    public IAsyncRelayCommand ToggleStatusBarCommand => GetBuiltInMenuCommand(ResolveMenuAction<StatusBarMenuAction>());
 
     private CatalogServiceHost? catalogSourceHost;
-    private object? activeRefreshProgress;
+    internal CatalogServiceHost? CatalogSourceHost => catalogSourceHost;
+    internal bool IsDisposed => isDisposed;
 
     [RelayCommand]
-    private async Task RefreshAsync(CancellationToken cancellationToken)
-    {
-        if (isDisposed || !IsCatalogInteractionEnabled || IsProgressVisible)
-        {
-            return;
-        }
-
-        var folderId = SelectedTreeNode?.Key;
-        IsCatalogRefreshing = true;
-        try
-        {
-            StartOperation(LocalizationService.Current.Get(TextKeys.UpdatingView));
-            string? sourceError = null;
-            if (catalogSourceHost is { } host && !string.IsNullOrEmpty(folderId))
-            {
-                var execution = activeRefreshProgress = new object();
-                var progress = new Progress<int>(value =>
-                {
-                    if (IsCatalogRefreshing && ReferenceEquals(activeRefreshProgress, execution))
-                    {
-                        SetProgress(Math.Max(ProgressValue, Math.Clamp(value, 0, 85)));
-                    }
-                });
-                try
-                {
-                    await host.RefreshViewedSourceAsync(folderId, progress, cancellationToken);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                }
-                catch (Exception exception)
-                {
-                    sourceError = PresentationExceptionText.Describe(exception);
-                }
-            }
-
-            if (isDisposed)
-            {
-                return;
-            }
-
-            SetProgress(Math.Max(ProgressValue, 60), LocalizationService.Current.Get(TextKeys.ParsingCatalog));
-            RefreshTreeNodes();
-            RefreshBrowserItemsForSelection();
-            InvalidatePreviewImageCache();
-
-            CompleteOperation();
-            if (sourceError is not null)
-            {
-                SetStatus(sourceError);
-            }
-        }
-        finally
-        {
-            activeRefreshProgress = null;
-            IsProgressVisible = false;
-            ProgressValue = 0;
-            IsCatalogRefreshing = false;
-        }
-    }
+    private Task RefreshAsync(CancellationToken cancellationToken) =>
+        ResolveMenuAction<RefreshMenuAction>().RefreshCatalogAsync(cancellationToken);
 
     [RelayCommand(CanExecute = nameof(CanCopy))]
-    private void Copy(object? parameter)
-    {
-        if (GetCopyTarget(parameter) is not { } target)
-        {
-            return;
-        }
+    private void Copy(object? parameter) => ResolveMenuAction<CopyMenuAction>().CopySelectionToClipboard(parameter);
 
-        ClipboardItem = target;
-        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Copied, target.Name));
-    }
+    internal bool CanCopy(object? parameter) => GetCopyTarget(parameter) is not null;
 
-    private bool CanCopy(object? parameter) => GetCopyTarget(parameter) is not null;
-
-    private CatalogDocument? GetCopyTarget(object? parameter) =>
+    internal CatalogDocument? GetCopyTarget(object? parameter) =>
         parameter is not null && ResolveTargetPane(parameter) == ActivePane.Tree
             ? GetSelectedTreeDocument()
             : SelectedBrowserItem;
 
-    [RelayCommand(CanExecute = nameof(IsPasteEnabled))]
-    private void Paste()
-    {
-        if (ClipboardItem is null)
-        {
-            return;
-        }
-
-        StatusText = LocalizationService.Current.Get(TextKeys.PasteUnavailable);
-    }
+    public IAsyncRelayCommand PasteCommand => GetBuiltInMenuCommand(ResolveMenuAction<PasteMenuAction>());
 
     [RelayCommand(CanExecute = nameof(CanNavigateToFolder))]
     private void NavigateToFolder()
@@ -3562,105 +3092,28 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsCutEnabled))]
-    private void Cut()
-    {
-        if (SelectedBrowserItem is null)
-        {
-            return;
-        }
-
-        ClipboardItem = SelectedBrowserItem;
-        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Cut, SelectedBrowserItem.Name));
-    }
+    private void Cut() => ResolveMenuAction<CutMenuAction>().CutSelectionToClipboard();
 
     [RelayCommand(CanExecute = nameof(IsDeleteEnabled))]
-    private void ApplyBrowserItemStatus(string? statusName)
+    private void ApplyBrowserItemStatus(string? statusName) =>
+        ResolveMenuAction<ApplyStatusMenuAction>().ForStatus(new ApplyStatusMenuAction.Status(statusName, null, true)).ApplyStatus();
+
+    internal StatusVariantDocument? FindStatusVariant(string? name) =>
+        statusVariants.FirstOrDefault(variant => string.Equals(variant.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    internal void PersistStatusChanges(IEnumerable<CatalogDocument> targets,
+        IReadOnlyDictionary<string, PropertiesCollection> oldProperties)
     {
-        var targets = GetSelectedBrowserItems();
-        if (targets.Count == 0)
+        if (catalogRepository is null)
         {
             return;
         }
 
-        var status = statusVariants.FirstOrDefault(variant =>
-            string.Equals(variant.Name, statusName, StringComparison.OrdinalIgnoreCase));
-
-        // Record old statuses for undo
-        var oldStatuses = targets.ToDictionary(t => t, t => (t.Status, t.UnresolvedAscdStatus));
-        var oldProperties = targets.ToDictionary(t => t.Id, t => new PropertiesCollection(t.Properties));
-        RunCatalogEdit(LocalizationService.Current.Get(TextKeys.Status), () =>
+        foreach (var target in targets)
         {
-
-            if (status is null)
-            {
-                foreach (var target in targets)
-                {
-                    CatalogStatusMetadata.Apply(target, null);
-                    target.UnresolvedAscdStatus = null;
-                }
-
-                ShowTransientStatus(targets.Count == 1
-                    ? LocalizationService.Current.Format(TextKeys.ClearedStatusFor, targets[0].Name)
-                    : LocalizationService.Current.Format(TextKeys.ClearedStatusForItems, targets.Count));
-            }
-            else
-            {
-                var applicableTargets = targets
-                    .Where(target => IsStatusApplicableToItem(status, target))
-                    .ToArray();
-                foreach (var target in applicableTargets)
-                {
-                    CatalogStatusMetadata.Apply(target, status);
-                    target.UnresolvedAscdStatus = null;
-                }
-
-                if (applicableTargets.Length == 0)
-                {
-                    StatusText = LocalizationService.Current.Format(TextKeys.StatusIsNotSupportedForSelectedItemTypes, status.Name);
-                }
-                else
-                {
-                    ShowTransientStatus(applicableTargets.Length == 1
-                        ? LocalizationService.Current.Format(TextKeys.StatusAppliedTo, status.Name, applicableTargets[0].Name)
-                        : LocalizationService.Current.Format(TextKeys.StatusAppliedToItems, status.Name, applicableTargets.Length));
-                }
-
-                // Record status changes for undo
-                foreach (var target in applicableTargets)
-                {
-                    if (oldStatuses.TryGetValue(target, out var oldStatus))
-                    {
-                        UndoManager?.RecordStatusChange(target, oldStatus.Status, status.Name, oldStatus.UnresolvedAscdStatus);
-                    }
-                }
-            }
-
-            // Record status clears for undo
-            if (status is null)
-            {
-                foreach (var target in targets)
-                {
-                    if (oldStatuses.TryGetValue(target, out var oldStatus))
-                    {
-                        UndoManager?.RecordStatusChange(target, oldStatus.Status, null, oldStatus.UnresolvedAscdStatus);
-                    }
-                }
-            }
-
-            // Save changes to repository
-            if (catalogRepository is not null)
-            {
-                foreach (var target in targets)
-                {
-                    catalogRepository.Save(target.Id, target);
-                    UndoManager?.RecordPropertyChanges(target, oldProperties[target.Id]);
-                }
-            }
-
-        });
-        UpdateUndoRedoState();
-        MarkCatalogEdited(isUndoRecorded: true);
-        RefreshBrowserItemsForSelection();
+            catalogRepository.Save(target.Id, target);
+            UndoManager?.RecordPropertyChanges(target, oldProperties[target.Id]);
+        }
     }
 
     private void NavigateToDocument(CatalogDocument document)
@@ -3696,19 +3149,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTopMenuState();
     }
 
-    private static string GetViewModeDisplayName(BrowserViewMode viewMode)
-    {
-        return viewMode switch
-        {
-            BrowserViewMode.SmallIcons => LocalizationService.Current.Get(TextKeys.SmallIcons),
-            BrowserViewMode.LargeIcons => LocalizationService.Current.Get(TextKeys.LargeIcons),
-            BrowserViewMode.Tiles => LocalizationService.Current.Get(TextKeys.Tiles2),
-            BrowserViewMode.List => LocalizationService.Current.Get(TextKeys.List2),
-            BrowserViewMode.Details => LocalizationService.Current.Get(TextKeys.Details2),
-            _ => viewMode.ToString()
-        };
-    }
-
     private static IEnumerable<BrowserTreeNode> FlattenNodes(IEnumerable<BrowserTreeNode> roots)
     {
         foreach (var root in roots)
@@ -3721,17 +3161,17 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private bool CanExpandSelection(string? context)
+    internal bool CanExpandSelection(string? context)
     {
         return TryResolveContextNode(context, out _);
     }
 
-    private bool CanCollapseSelection(string? context)
+    internal bool CanCollapseSelection(string? context)
     {
         return TryResolveContextNode(context, out _);
     }
 
-    private bool TryResolveContextNode(string? context, [NotNullWhen(true)] out BrowserTreeNode? targetNode)
+    internal bool TryResolveContextNode(string? context, [NotNullWhen(true)] out BrowserTreeNode? targetNode)
     {
         if (string.Equals(context, "list", StringComparison.OrdinalIgnoreCase) &&
             TryResolveNodeFromBrowserSelection(out targetNode))
@@ -3759,7 +3199,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return false;
     }
 
-    private bool TryBuildPropertiesDialog(
+    internal bool TryBuildPropertiesDialog(
         [NotNullWhen(true)] out PropertiesDialogViewModel? dialog,
         string? initialDetailsTabKey = null)
     {
@@ -3876,7 +3316,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return string.IsNullOrWhiteSpace(fileName) ? filePath : fileName;
     }
 
-    private void RefreshBrowserItemsForSelection(bool preserveViewport = false,
+    internal void RefreshBrowserItemsForSelection(bool preserveViewport = false,
         IReadOnlyList<CatalogDocument>? selectionToRestore = null)
     {
         lock (viewRefreshLock)
@@ -4140,7 +3580,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTopMenuState();
     }
 
-    private void StartOperation(string initialStatus)
+    internal void StartOperation(string initialStatus)
     {
         statusTransitions.Clear();
         progressTransitions.Clear();
@@ -4151,7 +3591,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Hides the operation progress without replacing the status the deletion sets next.</summary>
-    private void EndDeleteProgress()
+    internal void EndDeleteProgress()
     {
         IsProgressVisible = false;
         ProgressValue = 0;
@@ -4196,6 +3636,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(IsDeleteEnabled));
         DeleteItemCommand.NotifyCanExecuteChanged();
+        NotifyBuiltInMenuCommands();
     }
 
     private sealed class DeletionProgressReporter(MainWindowViewModel viewModel) : IProgress<int>
@@ -4203,7 +3644,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         public void Report(int value) => viewModel.ReportDeletionProgress(value);
     }
 
-    private void SetProgress(int value, string? status = null)
+    internal void SetProgress(int value, string? status = null)
     {
         ProgressValue = Math.Clamp(value, 0, 100);
         TrackProgress(ProgressValue);
@@ -4213,7 +3654,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void CompleteOperation()
+    internal void CompleteOperation()
     {
         SetProgress(100);
         SetStatus(DefaultStatusText);
@@ -4222,7 +3663,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         TrackProgress(0);
     }
 
-    private void SetStatus(string value)
+    internal void SetStatus(string value)
     {
         StatusText = value;
         statusTransitions.Add(value);
@@ -4311,7 +3752,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void InvalidatePreviewImageCache() => mediaPreviewImages.ClearCache();
+    internal void InvalidatePreviewImageCache() => mediaPreviewImages.ClearCache();
 
     partial void OnCurrentViewModeChanged(BrowserViewMode value)
     {
@@ -4344,7 +3785,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTopMenuState();
     }
 
-    private bool IsSortMode(string? expected)
+    internal bool IsSortMode(string? expected)
     {
         return !string.IsNullOrWhiteSpace(expected)
                && string.Equals(
@@ -4356,7 +3797,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Maps a saved or clicked sort value onto a catalog column. Unknown values fall back to Name.
     /// </summary>
-    private static string NormalizeSortMode(string? sortMode)
+    internal static string NormalizeSortMode(string? sortMode)
     {
         var definition = DetailsColumnsCatalog.Find(sortMode?.Trim());
         if (definition is null)
@@ -4373,7 +3814,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         };
     }
 
-    private static string GetSortColumnLabel(string sortMode)
+    internal static string GetSortColumnLabel(string sortMode)
     {
         return DetailsColumnsCatalog.Find(sortMode)?.DisplayHeader
                ?? DetailsColumnsCatalog.Find(DetailsColumnsCatalog.NameId)!.DisplayHeader;
@@ -4424,171 +3865,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTopMenuState();
     }
 
-    private IReadOnlyList<MainMenuItemViewModel> BuildTopMenuItems()
-    {
-        var undoGesture = OperatingSystem.IsMacOS() ? "Meta+Z" : "Ctrl+Z";
-        var redoGesture = OperatingSystem.IsMacOS() ? "Meta+Shift+Z" : "Ctrl+Y";
-
-        var menuItems = new List<MainMenuItemViewModel>
-        {
-            new MainMenuItemViewModel
-            {
-                Key = "File",
-                Header = LocalizationService.Current.Get(AppUiKeys.FileMenu),
-                Description = LocalizationService.Current.Get("core.menu.commands.file_menu"),
-                Items =
-                [
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.New), HotKey = "Ctrl+N", InputGesture = "Ctrl+N", Command = NewCatalogCommand },
-                    Separator(),
-                    new MainMenuItemViewModel
-                    {
-                        Key = "file_open",
-                        Header = LocalizationService.Current.Get(TextKeys.Open),
-                        HotKey = "Ctrl+O",
-                        InputGesture = "Ctrl+O",
-                        Command = OpenCatalogCommand,
-                        IsEnabled = IsOpenEnabled
-                    },
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Save), HotKey = "Ctrl+S", InputGesture = "Ctrl+S", Command = SaveCatalogCommand },
-                    new MainMenuItemViewModel
-                    {
-                        Key = "file_save_as",
-                        Header = LocalizationService.Current.Get(TextKeys.SaveAs),
-                        HotKey = "F12",
-                        InputGesture = "F12",
-                        Command = SaveCatalogAsCommand,
-                        IsEnabled = IsSaveAsEnabled
-                    },
-                    Separator(),
-                    new MainMenuItemViewModel
-                    {
-                        Key = "file_export",
-                        Header = LocalizationService.Current.Get(TextKeys.ExportFileMenu),
-                        Command = ExportCatalogCommand,
-                        IsEnabled = IsExportEnabled
-                    },
-                    ..GetFilePluginMenuItems(),
-                    Separator(),
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Exit), Command = ExitApplicationCommand }
-                ]
-            },
-            new MainMenuItemViewModel
-            {
-                Key = "Edit",
-                Header = LocalizationService.Current.Get(AppUiKeys.EditMenu),
-                Description = LocalizationService.Current.Get("core.menu.commands.edit_menu"),
-                Items =
-                [
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Undo), HotKey = undoGesture, InputGesture = undoGesture, Command = UndoCommand },
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Redo), HotKey = redoGesture, InputGesture = redoGesture, Command = RedoCommand },
-                    Separator(),
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand },
-                    new MainMenuItemViewModel
-                    {
-                        Key = "edit_status",
-                        Header = LocalizationService.Current.Get(TextKeys.Status),
-                        Description = LocalizationService.Current.Get("core.menu.commands.status_menu"),
-                        IsEnabled = IsDeleteEnabled,
-                        Items = BuildStatusMenuItems()
-                    },
-                    Separator(),
-                    new MainMenuItemViewModel
-                    {
-                        Key = "edit_find",
-                        Header = LocalizationService.Current.Get(TextKeys.Find),
-                        HotKey = "Ctrl+F",
-                        InputGesture = "Ctrl+F",
-                        Icon = CheckedIcon(IsQuickFilterOpen),
-                        Command = FindCatalogCommand
-                    },
-                    new MainMenuItemViewModel
-                        { Header = LocalizationService.Current.Get(TextKeys.AdvancedFind), Command = AdvancedFindCatalogCommand },
-                    Separator(),
-                    new MainMenuItemViewModel
-                        { Header = LocalizationService.Current.Get(TextKeys.Properties), HotKey = "Alt+Enter", InputGesture = "Alt+Enter", Command = OpenPropertiesCommand }
-                ]
-            },
-            new MainMenuItemViewModel
-            {
-                Key = "View",
-                Header = LocalizationService.Current.Get(AppUiKeys.ViewMenu),
-                Description = LocalizationService.Current.Get("core.menu.commands.view_menu"),
-                Items =
-                [
-                    new MainMenuItemViewModel
-                    {
-                        Key = "view_toolbars",
-                        Header = LocalizationService.Current.Get(AppUiKeys.Toolbars),
-                        Description = LocalizationService.Current.Get("core.menu.commands.toolbars_menu"),
-                        Items = BuildToolbarMenuItems()
-                    },
-                    CheckedMenuItem(IsStatusBarVisible, LocalizationService.Current.Get(TextKeys.StatusBar), ToggleStatusBarCommand, key: "statusbar"),
-                    Separator(),
-                    CheckedMenuItem(IsTilesViewChecked, LocalizationService.Current.Get(TextKeys.Tiles), SetViewModeCommand, "Tiles", "view_tiles"),
-                    CheckedMenuItem(IsSmallIconsViewChecked, LocalizationService.Current.Get(TextKeys.SmallIcons2), SetViewModeCommand, "SmallIcons",
-                        "view_small"),
-                    CheckedMenuItem(IsLargeIconsViewChecked, LocalizationService.Current.Get(TextKeys.LargeIconsMenu), SetViewModeCommand, "LargeIcons",
-                        "view_large"),
-                    CheckedMenuItem(IsListViewChecked, LocalizationService.Current.Get(TextKeys.List), SetViewModeCommand, "List", "view_list"),
-                    CheckedMenuItem(IsDetailsViewChecked, LocalizationService.Current.Get(TextKeys.Details), SetViewModeCommand, "Details", "view_details"),
-                    Separator(),
-                    new MainMenuItemViewModel
-                    {
-                        Header = LocalizationService.Current.Get(TextKeys.ArrangeIconsBy2),
-                        Description = LocalizationService.Current.Get("core.menu.commands.arrange_menu"),
-                        Items = BuildArrangeByMenuItems()
-                    },
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), HotKey = "F5", InputGesture = "F5", Command = RefreshCommand }
-                ]
-            },
-            new MainMenuItemViewModel
-            {
-                Key = "Tools",
-                Header = LocalizationService.Current.Get(AppUiKeys.ToolsMenu),
-                Description = LocalizationService.Current.Get("core.menu.commands.tools_menu"),
-                Items = GetToolsMenuItems()
-            },
-            new MainMenuItemViewModel
-            {
-                Key = "Help",
-                Header = LocalizationService.Current.Get(AppUiKeys.HelpMenu),
-                Description = LocalizationService.Current.Get("core.menu.commands.help_menu"),
-                Items =
-                [
-                    new MainMenuItemViewModel
-                        { Header = LocalizationService.Current.Get(TextKeys.ProjectWebsiteInSourceForgeNET), Command = OpenProjectWebsiteCommand },
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.ProjectAreaInGitHub), Command = OpenGithubAreaCommand },
-                    Separator(),
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.About), Command = OpenAboutCommand }
-                ]
-            }
-        };
-
-        var contributions = menuExtensionManager.GetMenuContributions();
-        menuItems.AddRange(BuildPluginMenuItems(contributions.Where(item => string.IsNullOrEmpty(item.Location)), false));
-        AttachPositionedMenuItems(menuItems, contributions.Where(item => !string.IsNullOrEmpty(item.Location) && !IsHostMenuLocation(item.Location)), false);
-
-        return menuItems;
-    }
-
-    /// <summary>
-    /// File-menu contributions sit in their own group after Export and before Exit. When no plugin
-    /// contributes, the group is absent entirely, so the File menu keeps no separator for an empty section.
-    /// </summary>
-    private IReadOnlyList<MainMenuItemViewModel> GetFilePluginMenuItems()
-    {
-        var contributions = menuExtensionManager.GetMenuContributions("File");
-        if (contributions.Count == 0)
-        {
-            return [];
-        }
-
-        return [Separator(), .. BuildPluginMenuItems(contributions, false, fileMenu: true)];
-    }
-
-    private static string FilePluginMenuKey(string commandId) => "file_plugin_" + commandId;
-
     private bool hasRewritableFormat = true;
 
     private ICatalog GetPluginCommandCatalog(IPluginCapability? owner)
@@ -4598,62 +3874,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return catalogSourceHost.ForPlugin(actor).Active;
         return new MenuCatalogSnapshot((catalogRepository is not null ? catalogRepository.GetAll() : inMemoryCatalogEntries ?? [])
             .Select(entry => ToCatalogItem(entry, actor)).ToArray(), CurrentCatalogFormatId);
-    }
-
-    private readonly Dictionary<IMenuItem, bool> pluginMenuEnabled = new(ReferenceEqualityComparer.Instance);
-    private bool CanExecutePluginMenuContribution(IMenuItem contribution) =>
-        pluginMenuEnabled.GetValueOrDefault(contribution, true);
-
-    private IReadOnlyList<MainMenuItemViewModel> BuildPluginMenuItems(IEnumerable<IMenuItem> contributions,
-        bool fromContextMenu, bool fileMenu = false)
-    {
-        var items = new List<MainMenuItemViewModel>();
-        foreach (var contribution in contributions)
-        {
-            if (contribution.SeparatorBefore) items.Add(Separator());
-            var children = menuExtensionManager.GetSubmenus(contribution, fromContextMenu);
-            items.Add(new MainMenuItemViewModel
-            {
-                Key = fileMenu ? FilePluginMenuKey(contribution.CommandId) : contribution.CommandId,
-                Header = contribution.Title,
-                Description = contribution.Description,
-                Icon = contribution.Icon.Length == 0 ? null : contribution.Icon,
-                PluginItem = contribution,
-                FromContextMenu = fromContextMenu,
-                ToggleType = contribution is IToggleableMenuItem ? MenuItemToggleType.CheckBox : MenuItemToggleType.None,
-                IsChecked = contribution is IToggleableMenuItem { IsActivated: true },
-                IsEnabled = CanExecutePluginMenuContribution(contribution),
-                Items = NormalizeMenuSeparators(BuildPluginMenuItems(children, fromContextMenu, fileMenu)),
-                Command = children.Count > 0 ? null : new AsyncRelayCommand(() => ExecutePluginMenuCommandAsync(contribution.CommandId, fromContextMenu))
-            });
-            if (contribution.SeparatorAfter) items.Add(Separator());
-        }
-        return items;
-    }
-
-    private IReadOnlyList<MainMenuItemViewModel> GetToolsMenuItems()
-    {
-        var toolsMenuItems = new List<MainMenuItemViewModel>
-        {
-            new MainMenuItemViewModel
-                { Header = LocalizationService.Current.Get(TextKeys.Options), HotKey = "Ctrl+Alt+O", InputGesture = "Ctrl+Alt+O", Command = OpenOptionsCommand },
-            new MainMenuItemViewModel
-            {
-                Header = LocalizationService.Current.Get(AppUiKeys.FillMissingData),
-                Command = FillMissingDataCommand
-            }
-        };
-
-        // Add plugin menu contributions to Tools menu
-        var menuContributions = menuExtensionManager.GetMenuContributions("Tools");
-        if (menuContributions.Any())
-        {
-            toolsMenuItems.Add(Separator());
-
-            toolsMenuItems.AddRange(BuildPluginMenuItems(menuContributions, false));
-        }
-
-        return NormalizeMenuSeparators(toolsMenuItems);
     }
 
     public Func<bool>? IsPluginMenuTimeoutSuspended { get; set; }
@@ -4715,270 +3935,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         finally { pluginCommandCancellation = null; RefreshTopMenuState(); }
     }
 
-    private static MainMenuItemViewModel Separator()
-    {
-        return new MainMenuItemViewModel { Header = "-" };
-    }
-
-    private static IReadOnlyList<MainMenuItemViewModel> NormalizeMenuSeparators(IEnumerable<MainMenuItemViewModel> items)
-    {
-        var result = new List<MainMenuItemViewModel>();
-        foreach (var item in items)
-        {
-            if (item.Header == "-" && (result.Count == 0 || result[^1].Header == "-"))
-            {
-                continue;
-            }
-
-            result.Add(item);
-        }
-
-        if (result.Count > 0 && result[^1].Header == "-")
-        {
-            result.RemoveAt(result.Count - 1);
-        }
-
-        return result;
-    }
-
-    private long menuStateGeneration;
-
-    internal void RefreshTopMenuState()
-    {
-        RefreshToolbarCommandState();
-        lock (viewRefreshLock)
-        {
-            ApplyMenuState(topMenuItems);
-            ApplyMenuState(browserContextMenuItems);
-            ApplyMenuState(treeContextMenuItems);
-        }
-        _ = RefreshPluginMenuStateAsync();
-    }
-
-    internal async Task RefreshPluginMenuStateAsync()
-    {
-        var generation = Interlocked.Increment(ref menuStateGeneration);
-        var manager = menuExtensionManager;
-        var menus = topMenuItems.Concat(browserContextMenuItems).Concat(treeContextMenuItems).ToArray();
-        var menuItems = FlattenMenuItems(menus).Where(item => item.PluginItem is not null).ToArray();
-        foreach (var menu in menuItems)
-        {
-            var item = menu.PluginItem!;
-            var owner = manager.GetCommandOwner(item.CommandId);
-            if (owner is null || isDisposed || IsCatalogLoading)
-            {
-                menu.IsEnabled = false;
-                pluginMenuEnabled[item] = false;
-                continue;
-            }
-            using var catalog = GetPluginCommandCatalog(owner);
-            var selection = GetFeatureSelection(GetCatalogActor(owner));
-            var visible = await manager.IsVisibleAsync(item, catalog, selection);
-            var enabled = visible && await manager.IsEnabledAsync(item, catalog, selection);
-            if (generation != menuStateGeneration || isDisposed) return;
-            menu.IsVisible = visible;
-            menu.IsEnabled = enabled;
-            menu.IsChecked = item is IToggleableMenuItem { IsActivated: true };
-            pluginMenuEnabled[item] = enabled;
-        }
-        if (generation != menuStateGeneration || isDisposed) return;
-        UpdateSeparatorVisibility(topMenuItems);
-        UpdateSeparatorVisibility(browserContextMenuItems);
-        UpdateSeparatorVisibility(treeContextMenuItems);
-    }
-
-    private static void UpdateSeparatorVisibility(IEnumerable<MainMenuItemViewModel> items)
-    {
-        MainMenuItemViewModel? pending = null;
-        var seen = false;
-        foreach (var item in items)
-        {
-            UpdateSeparatorVisibility(item.Items);
-            if (item.Header == "-")
-            {
-                item.IsVisible = false;
-                if (seen) pending ??= item;
-            }
-            else if (item.IsVisible)
-            {
-                if (pending is not null) pending.IsVisible = true;
-                pending = null;
-                seen = true;
-            }
-        }
-    }
-
-    private void ApplyMenuState(IEnumerable<MainMenuItemViewModel> menuItems)
-    {
-        var byKey = FlattenMenuItems(menuItems)
-            .Where(item => !string.IsNullOrWhiteSpace(item.Key))
-            .GroupBy(item => item.Key!, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
-
-        SetMenuChecked(byKey, "statusbar", IsStatusBarVisible, LocalizationService.Current.Get(TextKeys.StatusBar));
-        SetMenuChecked(byKey, "edit_find", IsQuickFilterOpen, LocalizationService.Current.Get(TextKeys.Find));
-        SetMenuChecked(byKey, "view_tiles", IsTilesViewChecked, LocalizationService.Current.Get(TextKeys.Tiles));
-        SetMenuChecked(byKey, "view_small", IsSmallIconsViewChecked, LocalizationService.Current.Get(TextKeys.SmallIcons2));
-        SetMenuChecked(byKey, "view_large", IsLargeIconsViewChecked, LocalizationService.Current.Get(TextKeys.LargeIconsMenu));
-        SetMenuChecked(byKey, "view_list", IsListViewChecked, LocalizationService.Current.Get(TextKeys.List));
-        SetMenuChecked(byKey, "view_details", IsDetailsViewChecked, LocalizationService.Current.Get(TextKeys.Details));
-        foreach (var definition in DetailsColumnsCatalog.All)
-        {
-            SetMenuChecked(byKey, "sort_" + definition.Id, IsSortMode(definition.Id), definition.MenuHeader);
-        }
-        SetMenuEnabled(byKey, "edit_status", IsDeleteEnabled);
-        SetMenuEnabled(byKey, "file_open", IsOpenEnabled);
-        SetMenuEnabled(byKey, "file_save_as", IsSaveAsEnabled);
-        SetMenuEnabled(byKey, "file_export", IsExportEnabled);
-        SetMenuItems(byKey, "edit_status", BuildStatusMenuItems());
-    }
-
-    private static IEnumerable<MainMenuItemViewModel> FlattenMenuItems(IEnumerable<MainMenuItemViewModel> items)
-    {
-        foreach (var item in items)
-        {
-            yield return item;
-            foreach (var child in FlattenMenuItems(item.Items))
-            {
-                yield return child;
-            }
-        }
-    }
-
-    private static void SetMenuChecked(
-        IReadOnlyDictionary<string, MainMenuItemViewModel> byKey,
-        string key,
-        bool isChecked,
-        string title)
-    {
-        if (byKey.TryGetValue(key, out var item))
-        {
-            item.Header = title;
-            item.Icon = CheckedIcon(isChecked);
-        }
-    }
-
-    private static void SetMenuEnabled(
-        IReadOnlyDictionary<string, MainMenuItemViewModel> byKey,
-        string key,
-        bool isEnabled)
-    {
-        if (byKey.TryGetValue(key, out var item))
-        {
-            item.IsEnabled = isEnabled;
-        }
-    }
-
-    private static void SetMenuItems(
-        IReadOnlyDictionary<string, MainMenuItemViewModel> byKey,
-        string key,
-        IReadOnlyList<MainMenuItemViewModel> items)
-    {
-        if (byKey.TryGetValue(key, out var item))
-        {
-            var children = items.ToList();
-            foreach (var child in item.Items.Where(child => child.PluginItem is not null))
-            {
-                if (child.PluginItem!.SeparatorBefore) children.Add(Separator());
-                children.Add(child);
-                if (child.PluginItem.SeparatorAfter) children.Add(Separator());
-            }
-            item.Items = NormalizeMenuSeparators(children);
-        }
-    }
-
-    private static char CheckedIcon(bool isChecked)
-    {
-        return isChecked ? '✓' : '\u00A0';
-    }
-
-    private static MainMenuItemViewModel CheckedMenuItem(
-        bool isChecked,
-        string title,
-        IRelayCommand command,
-        object? commandParameter = null,
-        string? key = null)
-    {
-        return new MainMenuItemViewModel
-        {
-            Key = key,
-            Header = title,
-            Icon = CheckedIcon(isChecked),
-            Command = command,
-            CommandParameter = commandParameter
-        };
-    }
-
-    /// <summary>
-    /// Builds the Arrange submenu from the catalog so every sortable column, including contributed ones,
-    /// is offered and its checkmark follows the active details sort.
-    /// </summary>
-    private IReadOnlyList<MainMenuItemViewModel> BuildArrangeByMenuItems()
-    {
-        return DetailsColumnsCatalog.All
-            .Select(definition => CheckedMenuItem(
-                IsSortMode(definition.Id),
-                definition.MenuHeader,
-                SetSortModeCommand,
-                definition.Id,
-                "sort_" + definition.Id))
-            .ToList();
-    }
-
-    private IReadOnlyList<MainMenuItemViewModel> BuildBrowserContextMenuItems()
-    {
-        return AttachContextMenuItems(NormalizeMenuSeparators(
-        [
-            new MainMenuItemViewModel
-            {
-                Key = "edit_status",
-                Header = LocalizationService.Current.Get(TextKeys.Status),
-                Description = LocalizationService.Current.Get("core.menu.commands.status_menu"),
-                Items = BuildStatusMenuItems()
-            },
-            Separator(),
-            new MainMenuItemViewModel
-            {
-                Key = "View",
-                Header = LocalizationService.Current.Get(TextKeys.View),
-                Description = LocalizationService.Current.Get("core.menu.commands.view_menu"),
-                Items =
-                [
-                    CheckedMenuItem(IsSmallIconsViewChecked, LocalizationService.Current.Get(TextKeys.SmallIcons2), SetViewModeCommand,
-                        "SmallIcons", "view_small"),
-                    CheckedMenuItem(IsLargeIconsViewChecked, LocalizationService.Current.Get(TextKeys.LargeIconsMenu), SetViewModeCommand,
-                        "LargeIcons", "view_large"),
-                    CheckedMenuItem(IsListViewChecked, LocalizationService.Current.Get(TextKeys.List), SetViewModeCommand, "List", "view_list"),
-                    CheckedMenuItem(IsDetailsViewChecked, LocalizationService.Current.Get(TextKeys.Details), SetViewModeCommand,
-                        "Details", "view_details"),
-                    CheckedMenuItem(IsTilesViewChecked, LocalizationService.Current.Get(TextKeys.Tiles), SetViewModeCommand,
-                        "Tiles", "view_tiles")
-                ]
-            },
-            Separator(),
-            new MainMenuItemViewModel
-            {
-                Key = "Arrange",
-                Header = LocalizationService.Current.Get(TextKeys.ArrangeIconsBy2),
-                Description = LocalizationService.Current.Get("core.menu.commands.arrange_menu"),
-                Items = BuildArrangeByMenuItems()
-            },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), Command = RefreshCommand },
-            ..BuildCapturePauseMenu(SelectedBrowserItem?.Id),
-            ..BuildInternetSourceMenu(SelectedBrowserItem?.Id),
-            Separator(),
-            BuildOpenFromOriginalLocationMenuItem(),
-            Separator(),
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "list" },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "list" },
-            Separator(),
-            ..BuildFeatureMenuGroups(),
-            Separator(),
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Properties), Command = OpenPropertiesCommand }
-        ]));
-    }
-
     /// <summary>True when exactly one local file is selected, which is what file-scoped plugin commands require.</summary>
     private bool IsSelectedLocalFile()
     {
@@ -5028,132 +3984,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private static string GetCatalogActor(object capability) => capability.GetType().Assembly
         .GetCustomAttribute<PluginIdAttribute>()?.Id ?? capability.GetType().Assembly.GetName().Name!;
-
-    private void RefreshFeatureContextMenus()
-    {
-        lock (viewRefreshLock)
-        {
-            ReplaceMenuItems(browserContextMenuItems, BuildBrowserContextMenuItems());
-            ReplaceMenuItems(treeContextMenuItems, BuildTreeContextMenuItems());
-            OnPropertyChanged(nameof(BrowserContextMenuItems));
-            OnPropertyChanged(nameof(TreeContextMenuItems));
-        }
-        _ = RefreshPluginMenuStateAsync();
-    }
-
-    private void RefreshTreeContextMenuItems()
-    {
-        lock (viewRefreshLock)
-        {
-            ReplaceMenuItems(treeContextMenuItems, BuildTreeContextMenuItems());
-        }
-        _ = RefreshPluginMenuStateAsync();
-    }
-
-    private static bool IsHostMenuLocation(string location) =>
-        string.Equals(location, "Tools", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(location, "File", StringComparison.OrdinalIgnoreCase);
-
-    private IReadOnlyList<MainMenuItemViewModel> AttachContextMenuItems(IReadOnlyList<MainMenuItemViewModel> items)
-    {
-        AttachPositionedMenuItems(items, menuExtensionManager.GetContextMenuContributions().Where(item => !string.IsNullOrEmpty(item.Location)), true);
-        return items;
-    }
-
-    private void AttachPositionedMenuItems(IEnumerable<MainMenuItemViewModel> items,
-        IEnumerable<IPositionedMenuItem> contributions, bool fromContextMenu)
-    {
-        var pending = contributions.ToList();
-        while (pending.Count > 0)
-        {
-            var attached = false;
-            foreach (var contribution in pending.ToArray())
-            {
-                var target = FlattenMenuItems(items).FirstOrDefault(item =>
-                    StringComparer.OrdinalIgnoreCase.Equals(item.PluginItem?.CommandId ?? item.Key, contribution.Location));
-                if (target is null) continue;
-                target.Items = NormalizeMenuSeparators(target.Items.Concat(BuildPluginMenuItems([contribution], fromContextMenu)));
-                pending.Remove(contribution);
-                attached = true;
-            }
-            if (!attached) break;
-        }
-    }
-
-    private IReadOnlyList<MainMenuItemViewModel> BuildFeatureMenuGroups() =>
-        BuildPluginMenuItems(menuExtensionManager.GetContextMenuContributions()
-            .Where(item => string.IsNullOrEmpty(item.Location)), true);
-
-    private IReadOnlyList<MainMenuItemViewModel> BuildTreeExpansionMenuItems() =>
-        SelectedTreeNode is { Children.Count: > 0 }
-            ?
-            [
-                new MainMenuItemViewModel
-                {
-                    Header = LocalizationService.Current.Get(TextKeys.Expand),
-                    Command = ExpandSelectionCommand,
-                    CommandParameter = "tree"
-                },
-                new MainMenuItemViewModel
-                {
-                    Header = LocalizationService.Current.Get(TextKeys.Collapse),
-                    Command = CollapseSelectionCommand,
-                    CommandParameter = "tree"
-                },
-                Separator()
-            ]
-            : [];
-
-    private IReadOnlyList<MainMenuItemViewModel> BuildTreeContextMenuItems()
-    {
-        return AttachContextMenuItems(NormalizeMenuSeparators(
-        [
-            .. BuildTreeExpansionMenuItems(),
-            new MainMenuItemViewModel
-            {
-                Key = "View",
-                Header = LocalizationService.Current.Get(TextKeys.View),
-                Description = LocalizationService.Current.Get("core.menu.commands.view_menu"),
-                Items =
-                [
-                    CheckedMenuItem(IsSmallIconsViewChecked, LocalizationService.Current.Get(TextKeys.SmallIcons2), SetViewModeCommand,
-                        "SmallIcons", "view_small"),
-                    CheckedMenuItem(IsLargeIconsViewChecked, LocalizationService.Current.Get(TextKeys.LargeIconsMenu), SetViewModeCommand,
-                        "LargeIcons", "view_large"),
-                    CheckedMenuItem(IsListViewChecked, LocalizationService.Current.Get(TextKeys.List), SetViewModeCommand, "List", "view_list"),
-                    CheckedMenuItem(IsDetailsViewChecked, LocalizationService.Current.Get(TextKeys.Details), SetViewModeCommand,
-                        "Details", "view_details"),
-                    CheckedMenuItem(IsTilesViewChecked, LocalizationService.Current.Get(TextKeys.Tiles), SetViewModeCommand,
-                        "Tiles", "view_tiles")
-                ]
-            },
-            Separator(),
-            new MainMenuItemViewModel
-            {
-                Key = "Arrange",
-                Header = LocalizationService.Current.Get(TextKeys.ArrangeIconsBy2),
-                Description = LocalizationService.Current.Get("core.menu.commands.arrange_menu"),
-                Items = BuildArrangeByMenuItems()
-            },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), Command = RefreshCommand },
-            ..BuildCapturePauseMenu(SelectedTreeNode?.Key),
-            ..BuildInternetSourceMenu(SelectedTreeNode?.Key),
-            Separator(),
-            BuildOpenFromOriginalLocationMenuItem(),
-            Separator(),
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "tree" },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "tree" },
-            Separator(),
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Copy), InputGesture = "Ctrl+C", Command = CopyCommand, CommandParameter = "tree" },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Paste), InputGesture = "Ctrl+V", Command = PasteCommand },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.CutMenu), HotKey = "Ctrl+X", InputGesture = "Ctrl+X", Command = CutCommand },
-            Separator(),
-            ..BuildFeatureMenuGroups(),
-            Separator(),
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Properties), Command = OpenPropertiesCommand }
-        ]));
-    }
 
     private void EnsureSeedData()
     {
@@ -5398,40 +4228,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return string.Equals(assignedStatusName, expectedStatusName, StringComparison.OrdinalIgnoreCase);
     }
 
-    private IReadOnlyList<MainMenuItemViewModel> BuildStatusMenuItems()
-    {
-        var anyStatusAssigned = GetSelectedBrowserItems().Any(HasAssignedStatus);
-
-        var statusItems = new List<MainMenuItemViewModel>
-        {
-            new()
-            {
-                Header = LocalizationService.Current.Get(TextKeys.Default),
-                Icon = '○',
-                Command = ApplyBrowserItemStatusCommand,
-                CommandParameter = null,
-                IsEnabled = anyStatusAssigned
-            }
-        };
-
-        statusItems.AddRange(statusVariants
-            .Select(variant =>
-            {
-                var isAssigned = IsAssignedStatus(SelectedBrowserItem, variant.Name);
-                return new MainMenuItemViewModel
-                {
-                    Header = variant.Name,
-                    Icon = new StatusMenuIcon(variant.IconGlyph, variant.IconColor),
-                    Command = ApplyBrowserItemStatusCommand,
-                    CommandParameter = variant.Name,
-                    IsEnabled = !isAssigned
-                };
-            }));
-
-        return statusItems;
-    }
-
-    private IReadOnlyList<CatalogDocument> GetSelectedBrowserItems()
+    internal IReadOnlyList<CatalogDocument> GetSelectedBrowserItems()
     {
         var validBrowserItems = BrowserItems;
         if (validBrowserItems.Count == 0)
@@ -5469,7 +4266,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return [];
     }
 
-    private static bool IsStatusApplicableToItem(StatusVariantDocument status, CatalogDocument item)
+    internal static bool IsStatusApplicableToItem(StatusVariantDocument status, CatalogDocument item)
     {
         return IsStatusApplicableToType(status, item.Type);
     }

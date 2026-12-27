@@ -1,3 +1,5 @@
+using SkyCD.Presentation.MenuItems;
+using SkyCD.Presentation.MenuItems.View;
 using SkyCD.Presentation.Icons;
 using SkyCD.Presentation.Localization;
 using System;
@@ -95,39 +97,40 @@ public partial class MainWindowViewModel
 
     private IReadOnlyList<MainMenuItemViewModel> BuildToolbarMenuItems()
     {
-        MainMenuItemViewModel Item(string id, string title) => new()
-        {
-            Header = title,
-            Description = LocalizationService.Current.Format("core.menu.commands.toolbar_visibility", title),
-            ToggleType = MenuItemToggleType.CheckBox,
-            IsChecked = IsToolbarVisible(id),
-            Command = new RelayCommand(() =>
-            {
-                if (visibleToolbarIds.Add(id))
-                {
-                    selectedToolbarId = id;
-                }
-                else
-                {
-                    visibleToolbarIds.Remove(id);
-                    if (StringComparer.OrdinalIgnoreCase.Equals(id, selectedToolbarId))
-                    {
-                        selectedToolbarId = GetDockedToolbarIds(bottom: false)
-                            .Concat(GetDockedToolbarIds(bottom: true)).FirstOrDefault(IsToolbarVisible);
-                    }
-                }
-
-                RefreshToolbarMenu();
-                RaiseToolbarItemsChanged();
-                ToolbarLayoutChanged?.Invoke(this, EventArgs.Empty);
-            })
-        };
+        MainMenuItemViewModel Item(string id, string title) =>
+            ResolveMenuAction<ToolbarVisibilityMenuAction>().ForToolbar(new ToolbarVisibilityMenuAction.Toolbar(id, title),
+                IsToolbarVisible(id)).ToMenuItem(this);
 
         return
         [
             Item(FileToolbarId, ToolbarCategory(AppUiKeys.FileMenu)),
             .. PluginToolbars.Select(toolbar => Item(toolbar.Id, toolbar.Title))
         ];
+    }
+
+    internal string? SelectedToolbarId
+    {
+        get => selectedToolbarId;
+        set => selectedToolbarId = value;
+    }
+
+    internal void SetToolbarVisibility(string id, bool visible)
+    {
+        if (visible)
+        {
+            visibleToolbarIds.Add(id);
+        }
+        else
+        {
+            visibleToolbarIds.Remove(id);
+        }
+    }
+
+    internal void NotifyToolbarVisibilityChanged()
+    {
+        RefreshToolbarMenu();
+        RaiseToolbarItemsChanged();
+        ToolbarLayoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void RefreshToolbarMenu()

@@ -78,6 +78,19 @@ public sealed class CatalogSavePickerTests
     }
 
     [Fact]
+    public void Create_SuggestsAnExtensionlessName_WhenNoWriterAdvertisesAnExtension()
+    {
+        var manager = new FileFormatManager([new FakeWritablePlugin("extensionless", "Extensionless")]);
+
+        var options = CatalogSavePicker.Create(() => manager, "Save catalog as", null, out var formats);
+
+        Assert.Single(formats);
+        Assert.NotNull(options);
+        Assert.Equal("catalog", options.SuggestedFileName);
+        Assert.Null(options.DefaultExtension);
+    }
+
+    [Fact]
     public void Create_OmitsTheAllFilesEntry_WhenNoLabelIsGiven()
     {
         var options = CatalogSavePicker.Create(
