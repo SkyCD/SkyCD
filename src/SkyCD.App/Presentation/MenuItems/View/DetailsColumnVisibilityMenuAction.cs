@@ -11,9 +11,10 @@ using Avalonia.Controls;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class DetailsColumnVisibilityMenuAction(ICommand command, DetailsColumnDefinition definition)
-    : BuiltInMenuItem($"skycd.details-column-visibility.{definition.Id}", command, string.Empty)
+internal sealed class DetailsColumnVisibilityMenuAction(MainWindowViewModel window, DetailsColumnDefinition definition)
+    : BuiltInMenuItem($"skycd.details-column-visibility.{definition.Id}", string.Empty)
 {
+    public override ICommand Command => window.ToggleDetailsColumnCommand;
     public override string? Key => "details_column_" + definition.Id;
     public override string Title => GetTitle(definition);
     public override bool Enabled => !definition.IsRequired;
@@ -33,13 +34,17 @@ internal sealed class DetailsColumnVisibilityMenuAction(ICommand command, Detail
             : definition.Header;
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(Enabled && Command.CanExecute(Parameter));
+        Task.FromResult(Enabled && window.ToggleDetailsColumnCommand.CanExecute(definition.Id));
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Enabled && Command.CanExecute(Parameter)) Command.Execute(Parameter);
+        if (Enabled && window.ToggleDetailsColumnCommand.CanExecute(definition.Id))
+        {
+            window.ToggleDetailsColumnCommand.Execute(definition.Id);
+        }
+
         return Task.CompletedTask;
     }
 }

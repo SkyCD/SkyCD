@@ -2,17 +2,20 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using CommunityToolkit.Mvvm.Input;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
+using SkyCD.Presentation.ViewModels;
 using Avalonia.Controls;
 
 namespace SkyCD.Presentation.MenuItems.Sources;
 
-internal sealed class KeepUpdatedMenuAction(ICommand command, string folderId, bool isChecked)
-    : BuiltInMenuItem("skycd.keep-updated", command, AppUiKeys.InternetSourceKeepUpdated)
+internal sealed class KeepUpdatedMenuAction(MainWindowViewModel window, string folderId, bool isChecked, bool isCaptureFolder)
+    : BuiltInMenuItem("skycd.keep-updated", AppUiKeys.InternetSourceKeepUpdated)
 {
+    public override ICommand Command => isCaptureFolder
+        ? (ICommand)window.ToggleCapturePausedCommand
+        : window.ToggleInternetSourceRefreshCommand;
     public override object? Parameter => folderId;
     public override MenuItemToggleType ToggleType => MenuItemToggleType.CheckBox;
     public override bool Checked => isChecked;
@@ -24,12 +27,18 @@ internal sealed class KeepUpdatedMenuAction(ICommand command, string folderId, b
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!Command.CanExecute(Parameter)) return Task.CompletedTask;
+        if (isCaptureFolder)
+        {
+            if (window.ToggleCapturePausedCommand.CanExecute(folderId))
+            {
+                window.ToggleCapturePausedCommand.Execute(folderId);
+            }
 
-        if (Command is IAsyncRelayCommand asyncCommand)
-            return asyncCommand.ExecuteAsync(Parameter);
+            return Task.CompletedTask;
+        }
 
-        Command.Execute(Parameter);
-        return Task.CompletedTask;
+        return window.ToggleInternetSourceRefreshCommand.CanExecute(folderId)
+            ? window.ToggleInternetSourceRefreshCommand.ExecuteAsync(folderId)
+            : Task.CompletedTask;
     }
 }

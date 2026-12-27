@@ -1,25 +1,29 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.Input;
+using System.Windows.Input;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class RefreshMenuAction(IAsyncRelayCommand command, bool mainMenu)
-    : BuiltInMenuItem("skycd.refresh", command, TextKeys.Refresh)
+internal sealed class RefreshMenuAction(MainWindowViewModel window, bool mainMenu)
+    : BuiltInMenuItem("skycd.refresh", TextKeys.Refresh)
 {
+    public override ICommand Command => window.RefreshCommand;
     public override string? InputGesture => mainMenu ? "F5" : null;
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(Enabled && Command.CanExecute(Parameter));
+        Task.FromResult(window.RefreshCommand.CanExecute(null));
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Enabled && command.CanExecute(Parameter) ? command.ExecuteAsync(Parameter) : Task.CompletedTask;
+        return window.RefreshCommand.CanExecute(null)
+            ? window.RefreshCommand.ExecuteAsync(null)
+            : Task.CompletedTask;
     }
 }

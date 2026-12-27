@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using SkyCD.Presentation.Localization;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI.Menu;
@@ -12,18 +13,20 @@ namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class RenameMenuAction : IBuiltInMenuItem, IPositionedMenuItem, IMenuPluginCapability
 {
-    private RenameMenuAction(ICommand command, string commandId, string location, string parameter)
+    private readonly MainWindowViewModel window;
+
+    private RenameMenuAction(MainWindowViewModel window, string commandId, string location, string parameter)
     {
-        Command = command;
+        this.window = window;
         CommandId = commandId;
         Location = location;
         Parameter = parameter;
     }
 
-    internal static IReadOnlyCollection<IMenuPluginCapability> Create(ICommand command) =>
+    internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel window) =>
     [
-        new RenameMenuAction(command, "skycd.rename.browser", IBuiltInMenuItem.Browser, "list"),
-        new RenameMenuAction(command, "skycd.rename.tree", IBuiltInMenuItem.Tree, "tree")
+        new RenameMenuAction(window, "skycd.rename.browser", IBuiltInMenuItem.Browser, "list"),
+        new RenameMenuAction(window, "skycd.rename.tree", IBuiltInMenuItem.Tree, "tree")
     ];
 
     public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
@@ -34,11 +37,11 @@ internal sealed class RenameMenuAction : IBuiltInMenuItem, IPositionedMenuItem, 
     public string Title => LocalizationService.Current.Get(TextKeys.Rename);
     public int Order => 10;
     public byte[] Icon => [];
-    public ICommand Command { get; }
+    public ICommand Command => window.RenameItemCommand;
     public object Parameter { get; }
     public string? InputGesture => null;
 
-    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(Command.CanExecute(Parameter));
+    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(window.RenameItemCommand.CanExecute(Parameter));
 
     public Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         IsEnabledAsync(catalog);
@@ -49,7 +52,11 @@ internal sealed class RenameMenuAction : IBuiltInMenuItem, IPositionedMenuItem, 
     public Task ExecuteAsync(ICatalog catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Command.CanExecute(Parameter)) Command.Execute(Parameter);
+        if (window.RenameItemCommand.CanExecute(Parameter))
+        {
+            window.RenameItemCommand.Execute(Parameter);
+        }
+
         return Task.CompletedTask;
     }
 }

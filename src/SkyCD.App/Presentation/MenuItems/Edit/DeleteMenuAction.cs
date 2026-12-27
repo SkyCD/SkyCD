@@ -2,8 +2,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Localization;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI.Menu;
@@ -13,21 +13,21 @@ namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class DeleteMenuAction : IBuiltInMenuItem, IPositionedMenuItem, IMenuPluginCapability
 {
-    private readonly IAsyncRelayCommand command;
+    private readonly MainWindowViewModel window;
 
-    private DeleteMenuAction(IAsyncRelayCommand command, string commandId, string location, string? parameter)
+    private DeleteMenuAction(MainWindowViewModel window, string commandId, string location, string? parameter)
     {
-        this.command = command;
+        this.window = window;
         CommandId = commandId;
         Location = location;
         Parameter = parameter;
     }
 
-    internal static IReadOnlyCollection<IMenuPluginCapability> Create(IAsyncRelayCommand command) =>
+    internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel window) =>
     [
-        new DeleteMenuAction(command, "skycd.delete.edit", IBuiltInMenuItem.Edit, null),
-        new DeleteMenuAction(command, "skycd.delete.browser", IBuiltInMenuItem.Browser, "list"),
-        new DeleteMenuAction(command, "skycd.delete.tree", IBuiltInMenuItem.Tree, "tree")
+        new DeleteMenuAction(window, "skycd.delete.edit", IBuiltInMenuItem.Edit, null),
+        new DeleteMenuAction(window, "skycd.delete.browser", IBuiltInMenuItem.Browser, "list"),
+        new DeleteMenuAction(window, "skycd.delete.tree", IBuiltInMenuItem.Tree, "tree")
     ];
 
     public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => Location == IBuiltInMenuItem.Edit ? [this] : [];
@@ -38,11 +38,11 @@ internal sealed class DeleteMenuAction : IBuiltInMenuItem, IPositionedMenuItem, 
     public string Title => LocalizationService.Current.Get(TextKeys.Delete);
     public int Order => 20;
     public byte[] Icon => [];
-    public ICommand Command => command;
+    public ICommand Command => window.DeleteItemCommand;
     public object? Parameter { get; }
     public string InputGesture => "Delete";
 
-    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(command.CanExecute(Parameter));
+    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(window.DeleteItemCommand.CanExecute(Parameter));
 
     public Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         IsEnabledAsync(catalog);
@@ -53,6 +53,8 @@ internal sealed class DeleteMenuAction : IBuiltInMenuItem, IPositionedMenuItem, 
     public Task ExecuteAsync(ICatalog catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return command.CanExecute(Parameter) ? command.ExecuteAsync(Parameter) : Task.CompletedTask;
+        return window.DeleteItemCommand.CanExecute(Parameter)
+            ? window.DeleteItemCommand.ExecuteAsync(Parameter)
+            : Task.CompletedTask;
     }
 }

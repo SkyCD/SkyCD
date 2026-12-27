@@ -2,25 +2,29 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.Input;
+using System.Windows.Input;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class UndoMenuAction(IAsyncRelayCommand command)
-    : BuiltInMenuItem("skycd.undo", command, TextKeys.Undo)
+internal sealed class UndoMenuAction(MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.undo", TextKeys.Undo)
 {
+    public override ICommand Command => window.UndoCommand;
     public override string? InputGesture => OperatingSystem.IsMacOS() ? "Meta+Z" : "Ctrl+Z";
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(Enabled && Command.CanExecute(Parameter));
+        Task.FromResult(window.UndoCommand.CanExecute(null));
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Enabled && command.CanExecute(Parameter) ? command.ExecuteAsync(Parameter) : Task.CompletedTask;
+        return window.UndoCommand.CanExecute(null)
+            ? window.UndoCommand.ExecuteAsync(null)
+            : Task.CompletedTask;
     }
 }

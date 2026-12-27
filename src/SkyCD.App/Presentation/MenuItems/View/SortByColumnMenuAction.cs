@@ -2,28 +2,34 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class SortByColumnMenuAction(ICommand command, string columnId, string title, bool isChecked)
-    : BuiltInMenuItem($"skycd.sort-by-column.{columnId}", command, string.Empty)
+internal sealed class SortByColumnMenuAction(MainWindowViewModel window, string columnId, string title, bool isChecked)
+    : BuiltInMenuItem($"skycd.sort-by-column.{columnId}", string.Empty)
 {
+    public override ICommand Command => window.SetSortModeCommand;
     public override string Title => title;
     public override string? Key => "sort_" + columnId;
     public override object? Parameter => columnId;
     public override object? DisplayIcon => isChecked ? '✓' : '\u00A0';
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(Enabled && Command.CanExecute(Parameter));
+        Task.FromResult(window.SetSortModeCommand.CanExecute(columnId));
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Enabled && Command.CanExecute(Parameter)) Command.Execute(Parameter);
+        if (window.SetSortModeCommand.CanExecute(columnId))
+        {
+            window.SetSortModeCommand.Execute(columnId);
+        }
+
         return Task.CompletedTask;
     }
 }

@@ -8,7 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia.Input;
-using CommunityToolkit.Mvvm.Input;
 using SkyCD.App.Converters;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -2121,16 +2120,15 @@ public class MainWindowViewModelTests
     [InlineData(false)]
     public async Task BuiltInMenuActions_RunTheirOwnSdkCallbacks(bool rename)
     {
-        var calls = new List<string?>();
-        var renameCommand = new RelayCommand<string>(calls.Add, pane => pane == "tree");
-        var deleteCommand = new AsyncRelayCommand<string>(pane =>
-        {
-            calls.Add(pane);
-            return Task.CompletedTask;
-        }, pane => pane == "tree");
+        using var vm = CreateViewModel();
+        var library = vm.TreeNodes.Single();
+        var target = library.Children.Single(node => node.Key == "music");
+        vm.SelectedTreeNode = target;
+        vm.SelectedBrowserItems = Array.Empty<CatalogDocument>();
+        vm.ActivePane = ActivePane.Browser;
         var manager = new MenuExtensionManager(rename
-            ? RenameMenuAction.Create(renameCommand)
-            : DeleteMenuAction.Create(deleteCommand));
+            ? RenameMenuAction.Create(vm)
+            : DeleteMenuAction.Create(vm));
         var catalog = new CatalogItemCollection([]);
         var contributions = manager.GetContextMenuContributions();
         var browserItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Browser);
@@ -2143,32 +2141,33 @@ public class MainWindowViewModelTests
             fromContextMenu: true);
 
         Assert.True(result.Success, result.Error);
-        Assert.Equal("tree", Assert.Single(calls));
+        if (rename)
+        {
+            Assert.True(target.IsRenaming);
+        }
+        else
+        {
+            Assert.DoesNotContain(library.Children, node => node.Key == target.Key);
+        }
     }
 
     [Fact]
     public async Task BuiltInMenuActions_DynamicColumnItemsUseTheirOwnSdkStateAndParameter()
     {
-        var calls = new List<string?>();
-        var command = new RelayCommand<string>(calls.Add);
+        using var vm = CreateViewModel();
         var catalog = new CatalogItemCollection([]);
-        var column = new DetailsColumnDefinition
-        {
-            Id = "required",
-            HeaderKey = "Required column",
-            ValuePath = "Required",
-            IsRequired = true
-        };
-        IMenuItem visibility = new DetailsColumnVisibilityMenuAction(command, column);
-        IMenuItem sort = new SortByColumnMenuAction(command, column.Id, column.MenuHeader, false);
+        var name = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.NameId)!;
+        var size = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.SizeId)!;
+        IMenuItem visibility = new DetailsColumnVisibilityMenuAction(vm, name);
+        IMenuItem sort = new SortByColumnMenuAction(vm, size.Id, size.MenuHeader, vm.IsSortBySizeChecked);
 
         Assert.False(await visibility.IsEnabledAsync(catalog));
         await visibility.ExecuteAsync(catalog, CancellationToken.None);
-        Assert.Empty(calls);
+        Assert.Contains(vm.GetDetailsColumnSettings(), setting => setting.Id == name.Id && setting.IsVisible);
 
         Assert.True(await sort.IsEnabledAsync(catalog, []));
         await sort.ExecuteAsync(catalog, [], CancellationToken.None);
-        Assert.Equal(column.Id, Assert.Single(calls));
+        Assert.True(vm.IsSortBySizeChecked);
     }
 
     [Fact]

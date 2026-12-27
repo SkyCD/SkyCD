@@ -9,12 +9,12 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems;
 
-internal abstract class BuiltInMenuItem(string commandId, ICommand command, string titleKey) : IBuiltInMenuItem
+internal abstract class BuiltInMenuItem(string commandId, string titleKey) : IBuiltInMenuItem
 {
     public string CommandId => commandId;
     public virtual string Title => LocalizationService.Current.Get(titleKey);
     public byte[] Icon => [];
-    public ICommand Command => command;
+    public abstract ICommand Command { get; }
     public virtual object? Parameter => null;
     public virtual string? InputGesture => null;
     public virtual string? HotKey => InputGesture;

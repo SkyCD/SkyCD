@@ -4,28 +4,30 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
-using SkyCD.Presentation.Localization;
 using Avalonia.Controls;
+using CommunityToolkit.Mvvm.Input;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class ToolbarVisibilityMenuAction(ICommand command, string toolbarId, string title, bool isChecked)
-    : BuiltInMenuItem($"skycd.toolbar-visibility.{toolbarId}", command, string.Empty)
+internal sealed class ToolbarVisibilityMenuAction(MainWindowViewModel window, string toolbarId, string title, bool isChecked)
+    : BuiltInMenuItem($"skycd.toolbar-visibility.{toolbarId}", string.Empty)
 {
+    public override ICommand Command { get; } = new RelayCommand(() => window.ToggleToolbarVisibility(toolbarId));
     public override string Title => title;
     public override string? Description => LocalizationService.Current.Format("core.menu.commands.toolbar_visibility", title);
     public override MenuItemToggleType ToggleType => MenuItemToggleType.CheckBox;
     public override bool Checked => isChecked;
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(Enabled && Command.CanExecute(Parameter));
+        Task.FromResult(true);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Enabled && Command.CanExecute(Parameter)) Command.Execute(Parameter);
+        window.ToggleToolbarVisibility(toolbarId);
         return Task.CompletedTask;
     }
 }
