@@ -2141,6 +2141,31 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task BuiltInMenuActions_DynamicColumnItemsUseTheirOwnSdkStateAndParameter()
+    {
+        var calls = new List<string?>();
+        var command = new RelayCommand<string>(calls.Add);
+        var catalog = new CatalogItemCollection([]);
+        var column = new DetailsColumnDefinition
+        {
+            Id = "required",
+            HeaderKey = "Required column",
+            ValuePath = "Required",
+            IsRequired = true
+        };
+        IMenuItem visibility = new DetailsColumnVisibilityMenuAction(command, column);
+        IMenuItem sort = new SortByColumnMenuAction(command, column.Id, column.MenuHeader, false);
+
+        Assert.False(await visibility.IsEnabledAsync(catalog));
+        await visibility.ExecuteAsync(catalog, CancellationToken.None);
+        Assert.Empty(calls);
+
+        Assert.True(await sort.IsEnabledAsync(catalog, []));
+        await sort.ExecuteAsync(catalog, [], CancellationToken.None);
+        Assert.Equal(column.Id, Assert.Single(calls));
+    }
+
+    [Fact]
     public void BuiltInMenuActions_KeepTheirPlacementsWhenPluginMenusRefresh()
     {
         using var vm = CreateViewModel();

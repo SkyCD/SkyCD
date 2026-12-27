@@ -1,3 +1,4 @@
+using SkyCD.Presentation.MenuItems;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Catalog.Writing;
 using Avalonia.Controls;
@@ -110,13 +111,7 @@ public partial class MainWindowViewModel
 
         var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(folder);
         yield return Separator();
-        yield return new MainMenuItemViewModel
-        {
-            Header = LocalizationService.Current.Get(AppUiKeys.InternetSourceKeepUpdated),
-            ToggleType = MenuItemToggleType.CheckBox,
-            IsChecked = !HasLockedCatalogProperties && enabled,
-            Command = ToggleInternetSourceRefreshCommand,
-            CommandParameter = id
-        };
+        yield return new InternetSourceRefreshMenuAction(ToggleInternetSourceRefreshCommand, id,
+            !HasLockedCatalogProperties && enabled).ToMenuItem();
     }
 }

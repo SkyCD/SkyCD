@@ -1,0 +1,28 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Input;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.Presentation.Localization;
+
+namespace SkyCD.Presentation.MenuItems;
+
+internal sealed class SaveCatalogAsMenuAction(ICommand command, bool enabled)
+    : BuiltInMenuItem("skycd.save-catalog-as", command, TextKeys.SaveAs)
+{
+    public override string? Key => "file_save_as";
+    public override string? InputGesture => "F12";
+    public override bool Enabled => enabled;
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(Enabled && Command.CanExecute(Parameter));
+
+    public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Enabled && Command.CanExecute(Parameter)) Command.Execute(Parameter);
+        return Task.CompletedTask;
+    }
+}

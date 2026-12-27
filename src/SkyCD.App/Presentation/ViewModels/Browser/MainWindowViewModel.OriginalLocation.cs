@@ -1,3 +1,4 @@
+using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -42,13 +43,8 @@ public partial class MainWindowViewModel
     // to execution, where a missing or remote source is handled by the source-path dialog.
     private bool CanOpenFromOriginalLocation() => GetOriginalLocationEntry() is not null;
 
-    private MainMenuItemViewModel BuildOpenFromOriginalLocationMenuItem() => new()
-    {
-        Key = "open_from_original_location",
-        Header = LocalizationService.Current.Get(AppUiKeys.OpenFromOriginalLocation),
-        IsEnabled = CanOpenFromOriginalLocation(),
-        Command = OpenFromOriginalLocationCommand
-    };
+    private MainMenuItemViewModel BuildOpenFromOriginalLocationMenuItem() =>
+        new OpenFromOriginalLocationMenuAction(OpenFromOriginalLocationCommand, CanOpenFromOriginalLocation()).ToMenuItem();
 
     private CatalogDocument? GetOriginalLocationEntry()
     {

@@ -11,7 +11,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems;
 
-internal sealed class DeleteMenuAction : IBuiltInMenuItem, IMenuPluginCapability
+internal sealed class DeleteMenuAction : IBuiltInMenuItem, IPositionedMenuItem, IMenuPluginCapability
 {
     private readonly IAsyncRelayCommand command;
 
@@ -39,7 +39,7 @@ internal sealed class DeleteMenuAction : IBuiltInMenuItem, IMenuPluginCapability
     public int Order => 20;
     public byte[] Icon => [];
     public ICommand Command => command;
-    public string? Parameter { get; }
+    public object? Parameter { get; }
     public string InputGesture => "Delete";
 
     public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(command.CanExecute(Parameter));

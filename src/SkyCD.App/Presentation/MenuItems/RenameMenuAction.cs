@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems;
 
-internal sealed class RenameMenuAction : IBuiltInMenuItem, IMenuPluginCapability
+internal sealed class RenameMenuAction : IBuiltInMenuItem, IPositionedMenuItem, IMenuPluginCapability
 {
     private RenameMenuAction(ICommand command, string commandId, string location, string parameter)
     {
@@ -35,7 +35,7 @@ internal sealed class RenameMenuAction : IBuiltInMenuItem, IMenuPluginCapability
     public int Order => 10;
     public byte[] Icon => [];
     public ICommand Command { get; }
-    public string Parameter { get; }
+    public object Parameter { get; }
     public string? InputGesture => null;
 
     public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(Command.CanExecute(Parameter));

@@ -1,15 +1,50 @@
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Input;
+using Avalonia.Controls;
+using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI.Menu;
 
 namespace SkyCD.Presentation.MenuItems;
 
-internal interface IBuiltInMenuItem : IPositionedMenuItem
+internal interface IBuiltInMenuItem : IMenuItem
 {
     internal const string Edit = "Edit";
     internal const string Browser = "skycd.browser";
     internal const string Tree = "skycd.tree";
 
     ICommand Command { get; }
-    string? Parameter { get; }
+    object? Parameter { get; }
     string? InputGesture { get; }
+    string? HotKey => null;
+    string? Key => CommandId;
+    object? DisplayIcon => null;
+    bool Enabled => true;
+    bool Checked => false;
+    MenuItemToggleType ToggleType => MenuItemToggleType.None;
+
+    Task<bool> IMenuItem.IsEnabledAsync(ICatalog catalog) => IsEnabledAsync(catalog, []);
+
+    Task IMenuItem.ExecuteAsync(ICatalog catalog, CancellationToken cancellationToken) =>
+        ExecuteAsync(catalog, [], cancellationToken);
+}
+
+internal static class BuiltInMenuItemPresentation
+{
+    internal static MainMenuItemViewModel ToMenuItem(this IBuiltInMenuItem item) => new()
+    {
+        Key = item.Key,
+        Header = item.Title,
+        Description = item.Description,
+        Icon = item.DisplayIcon,
+        Command = item.Command,
+        CommandParameter = item.Parameter,
+        InputGesture = item.InputGesture,
+        HotKey = item.HotKey,
+        IsEnabled = item.Enabled,
+        IsChecked = item.Checked,
+        ToggleType = item.ToggleType
+    };
 }
