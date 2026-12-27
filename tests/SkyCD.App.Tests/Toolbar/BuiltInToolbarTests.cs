@@ -1,0 +1,61 @@
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.Input;
+using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.UI.Toolbars;
+using Xunit;
+
+namespace SkyCD.App.Tests;
+
+public sealed class BuiltInToolbarTests
+{
+    [Fact]
+    public async Task ToolbarButtons_UseTheSdkContractAndStayInTheirCatalogScope()
+    {
+        using var first = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        using var second = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        IToolbar toolbar = first.BuiltInFileToolbar;
+        var add = Assert.Single(toolbar.Buttons, button => button.CommandId == ToolbarCommandIds.AddItem);
+        var addCommand = Assert.IsAssignableFrom<IAsyncRelayCommand>(
+            first.ToolbarCommands().Single(button => button.Id == add.CommandId).Command);
+        using var catalog = new MenuCatalogSnapshot(() => [], null);
+        var firstRequests = 0;
+        var secondRequests = 0;
+        first.AddToListRequested += (_, _) => firstRequests++;
+        second.AddToListRequested += (_, _) => secondRequests++;
+
+        Assert.Equal(MainWindowViewModel.FileToolbarId, toolbar.Id);
+        Assert.Equal(ToolbarCommandIds.All, toolbar.Buttons.Select(button => button.CommandId));
+        Assert.NotSame(add, second.BuiltInFileToolbar.Buttons.Single(button => button.CommandId == add.CommandId));
+        Assert.True(await add.IsEnabledAsync(catalog));
+        await add.ExecuteAsync(catalog, CancellationToken.None);
+        await addCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, firstRequests);
+        Assert.Equal(0, secondRequests);
+    }
+
+    [Fact]
+    public async Task FileToolbar_UpdatesSaveEligibilityAndRunsTheFindToggle()
+    {
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var toolbar = catalog.ToolbarCommands();
+        var save = toolbar.Single(button => button.Id == ToolbarCommandIds.SaveCatalog).Command;
+        var find = Assert.IsAssignableFrom<IAsyncRelayCommand>(
+            toolbar.Single(button => button.Id == ToolbarCommandIds.Find).Command);
+        var saveCanExecuteChanged = 0;
+        save.CanExecuteChanged += (_, _) => saveCanExecuteChanged++;
+
+        Assert.False(save.CanExecute(null));
+        catalog.IsDirtyDocument = true;
+        Assert.True(save.CanExecute(null));
+        Assert.True(saveCanExecuteChanged > 0);
+
+        await find.ExecuteAsync(null);
+        Assert.True(catalog.IsQuickFilterOpen);
+        await find.ExecuteAsync(null);
+        Assert.False(catalog.IsQuickFilterOpen);
+    }
+}

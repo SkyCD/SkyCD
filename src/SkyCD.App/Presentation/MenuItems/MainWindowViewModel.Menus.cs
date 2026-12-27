@@ -20,6 +20,8 @@ using SkyCD.Presentation.MenuItems.Help;
 using SkyCD.Presentation.MenuItems.Sources;
 using SkyCD.Presentation.MenuItems.Tools;
 using SkyCD.Presentation.MenuItems.View;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
 
@@ -30,10 +32,10 @@ public partial class MainWindowViewModel
     private const string EditSearchMenuLocation = "Edit.Search";
     private IReadOnlyList<IMenuPluginCapability>? builtInMenuCapabilities;
 
-    private readonly IResolverContext menuActionScope;
+    private readonly IResolverContext catalogActionScope;
     internal IResolverContext MenuActionServices { get; }
 
-    private IResolverContext OpenMenuActionScope(IResolverContext services)
+    private IResolverContext OpenCatalogActionScope(IResolverContext services)
     {
         var scope = services.OpenScope(name: null, trackInParent: false);
         scope.Use(typeof(MainWindowViewModel), this);
@@ -41,7 +43,7 @@ public partial class MainWindowViewModel
     }
 
     internal TAction ResolveMenuAction<TAction>() where TAction : class, IBuiltInMenuItem =>
-        menuActionScope.Resolve<TAction>();
+        catalogActionScope.Resolve<TAction>();
 
     private MenuExtensionManager RegisterBuiltInMenuActions(MenuExtensionManager manager) =>
         manager.WithCapabilities(builtInMenuCapabilities ??=
@@ -56,32 +58,41 @@ public partial class MainWindowViewModel
         builtInMenuCommands.GetValue(item, action => new AsyncRelayCommand(
             token => ExecuteBuiltInMenuItemAsync(action, token), () => CanExecuteBuiltInMenuItem(action)));
 
-    private readonly HashSet<Type> runningBuiltInMenuActions = [];
-    private readonly CancellationTokenSource builtInMenuLifetime = new();
+    private readonly HashSet<Type> runningBuiltInActions = [];
+    private readonly CancellationTokenSource builtInActionLifetime = new();
 
     internal bool CanExecuteBuiltInMenuItem(IBuiltInMenuItem item) =>
-        !isDisposed && !runningBuiltInMenuActions.Contains(item.GetType()) && item.CanExecuteInMenu;
+        CanExecuteBuiltInAction(item.GetType()) && item.CanExecuteInMenu;
 
-    internal async Task ExecuteBuiltInMenuItemAsync(IBuiltInMenuItem item, CancellationToken cancellationToken)
+    private bool CanExecuteBuiltInAction(Type actionType) =>
+        !isDisposed && !runningBuiltInActions.Contains(actionType);
+
+    internal Task ExecuteBuiltInMenuItemAsync(IBuiltInMenuItem item, CancellationToken cancellationToken) =>
+        ExecuteBuiltInActionAsync(item.GetType(), () => item.CanExecuteInMenu, item.IsEnabledAsync,
+            item.ExecuteAsync, cancellationToken);
+
+    private async Task ExecuteBuiltInActionAsync(Type actionType, Func<bool> canExecute,
+        Func<ICatalog, IReadOnlyCollection<CatalogItem>, Task<bool>> isEnabledAsync,
+        Func<ICatalog, IReadOnlyCollection<CatalogItem>, CancellationToken, Task> executeAsync,
+        CancellationToken cancellationToken)
     {
-        if (!CanExecuteBuiltInMenuItem(item))
+        if (!CanExecuteBuiltInAction(actionType) || !canExecute())
         {
             return;
         }
 
-        var actionType = item.GetType();
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, builtInMenuLifetime.Token);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, builtInActionLifetime.Token);
         using var catalog = new MenuCatalogSnapshot(() =>
             (catalogRepository is not null ? catalogRepository.GetAll() : inMemoryCatalogEntries ?? [])
             .Select(entry => ToCatalogItem(entry)).ToArray(), CurrentCatalogFormatId);
-        runningBuiltInMenuActions.Add(actionType);
+        runningBuiltInActions.Add(actionType);
         try
         {
-            NotifyBuiltInMenuCommands();
+            NotifyBuiltInActionCommands();
             var selection = GetFeatureSelection();
-            if (await item.IsEnabledAsync(catalog, selection))
+            if (await isEnabledAsync(catalog, selection))
             {
-                await item.ExecuteAsync(catalog, selection, cancellation.Token);
+                await executeAsync(catalog, selection, cancellation.Token);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -89,13 +100,14 @@ public partial class MainWindowViewModel
         }
         finally
         {
-            runningBuiltInMenuActions.Remove(actionType);
-            NotifyBuiltInMenuCommands();
+            runningBuiltInActions.Remove(actionType);
+            NotifyBuiltInActionCommands();
         }
     }
 
-    private void NotifyBuiltInMenuCommands()
+    private void NotifyBuiltInActionCommands()
     {
+        NotifyBuiltInToolbarCommands();
         var menus = topMenuItems.Concat(browserContextMenuItems).Concat(treeContextMenuItems).Concat(detailsHeaderMenuItems);
         var commands = FlattenMenuItems(menus)
             .Where(item => item.BuiltInItem is not null)
@@ -424,7 +436,7 @@ public partial class MainWindowViewModel
             ApplyMenuState(browserContextMenuItems);
             ApplyMenuState(treeContextMenuItems);
         }
-        NotifyBuiltInMenuCommands();
+        NotifyBuiltInActionCommands();
         _ = RefreshPluginMenuStateAsync();
     }
 

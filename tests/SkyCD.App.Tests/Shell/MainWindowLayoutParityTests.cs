@@ -1,3 +1,6 @@
+using System.Linq;
+using SkyCD.Presentation.Icons;
+using SkyCD.Presentation.ViewModels;
 using System;
 using System.IO;
 using Xunit;
@@ -65,17 +68,13 @@ public class MainWindowLayoutParityTests
     public void MainWindow_Toolbar_UsesEncodedArtworkAndCompactStructure()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
-        var toolbarCommands = ReadRepoFile("src", "SkyCD.App", "Presentation", "ViewModels", "Toolbar", "MainWindowViewModel.Toolbar.cs");
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var toolbarCommands = catalog.ToolbarCommands().ToDictionary(command => command.Id);
 
         // Issue #933 replaced the three legacy PNGs with project-owned vector glyphs for every command.
-        Assert.Contains("BuiltInToolbarArtwork.NewCatalog", toolbarCommands, StringComparison.Ordinal);
-        Assert.Contains("BuiltInToolbarArtwork.OpenCatalog", toolbarCommands, StringComparison.Ordinal);
-        Assert.Contains("BuiltInToolbarArtwork.SaveCatalog", toolbarCommands, StringComparison.Ordinal);
-        Assert.DoesNotContain("/Assets/new.png", toolbarCommands, StringComparison.Ordinal);
-
-        Assert.DoesNotContain("/Assets/add-from-media.png", toolbarCommands, StringComparison.Ordinal);
-        Assert.DoesNotContain("/Assets/add-from-folder.png", toolbarCommands, StringComparison.Ordinal);
-        Assert.DoesNotContain("/Assets/add-from-internet.png", toolbarCommands, StringComparison.Ordinal);
+        Assert.Same(BuiltInToolbarArtwork.NewCatalog, toolbarCommands[ToolbarCommandIds.NewCatalog].Icon);
+        Assert.Same(BuiltInToolbarArtwork.OpenCatalog, toolbarCommands[ToolbarCommandIds.OpenCatalog].Icon);
+        Assert.Same(BuiltInToolbarArtwork.SaveCatalog, toolbarCommands[ToolbarCommandIds.SaveCatalog].Icon);
 
         // Ensure 68-DIP minwidth override and wide padding were removed from the view
         Assert.DoesNotContain("MinWidth=\"68\"", xaml, StringComparison.Ordinal);
