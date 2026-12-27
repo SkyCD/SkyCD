@@ -337,7 +337,7 @@ public sealed class ScanExclusionRuleTests : IDisposable
     public void ScanRuleRepository_EnsureDefaultReplaceAll_RoundTrips()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var ruleRepository =
             (ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>();
@@ -376,7 +376,7 @@ public sealed class ScanExclusionRuleTests : IDisposable
     public void AppOptionsDocument_PersistsScanTogglesAcrossRepositoryInstances()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
 

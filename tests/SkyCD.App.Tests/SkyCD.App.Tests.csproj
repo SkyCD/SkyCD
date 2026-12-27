@@ -21,6 +21,9 @@
         <Using Include="SkyCD.Core.Localization" />
     </ItemGroup>
     <ItemGroup>
+        <Compile Include="../HostDatabaseSetup.cs" Link="HostDatabaseSetup.cs" />
+    </ItemGroup>
+    <ItemGroup>
         <PackageReference Include="coverlet.collector" Version="10.1.0" />
         <PackageReference Include="JustyBase.UCanAccess.File" Version="1.1.0" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />

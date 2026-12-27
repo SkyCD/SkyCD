@@ -163,7 +163,7 @@ public sealed class ExportFormatTests
     {
         using var sandbox = new AppDataSandbox();
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
 

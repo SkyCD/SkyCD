@@ -58,7 +58,7 @@ public sealed class MediaScanningIntegrationTests : IDisposable
 
         // 2. Initialize Container and Repositories
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
 

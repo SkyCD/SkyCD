@@ -266,7 +266,7 @@ public sealed class CatalogSizeMaintenanceIntegrationTests : IDisposable
 
         public TestContext()
         {
-            new CouchbaseServiceRegistrator().RegisterServices(container);
+            HostDatabaseSetup.RegisterServices(container);
             repositories = container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
             SeedCatalog();

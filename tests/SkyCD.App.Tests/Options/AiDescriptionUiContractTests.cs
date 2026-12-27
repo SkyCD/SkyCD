@@ -208,7 +208,7 @@ public sealed class AiDescriptionUiContractTests
         public DescriptionStack()
         {
             container = new Container();
-            new CouchbaseServiceRegistrator().RegisterServices(container);
+            HostDatabaseSetup.RegisterServices(container);
             var repositories = container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
             Catalog.Save("entry", new CatalogDocument

@@ -30,7 +30,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public void ToolbarLayout_PersistsCustomCommandsAndSeparatorsAcrossRepositoryInstances()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
         var options = optionsRepository.GetOrCreateAppOptions();
@@ -71,7 +71,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public void AboutTabKey_PersistsAcrossRepositoryInstances()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
         var options = optionsRepository.GetOrCreateAppOptions();
@@ -88,7 +88,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public void PluginInstallRetryCount_DefaultsToFiveAndPersistsZero()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var repository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
         var options = repository.GetOrCreateAppOptions();
@@ -106,7 +106,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public void ConfirmUnchangedProperties_PreservesDirtyState(bool wasDirty)
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var catalog = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
         catalog.Save("root", new CatalogDocument
@@ -141,7 +141,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public void CustomProperties_PersistSettingsAndAcceptedEditsAcrossRepositoryInstances()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
         var options = optionsRepository.GetOrCreateAppOptions();
@@ -179,7 +179,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public void MainWindowViewModel_LoadsSeededCatalogDataFromRepository()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         Assert.StartsWith(sandbox.DatabaseDirectory + Path.DirectorySeparatorChar,
             provider.Resolve<DatabaseManager>().GetDatabase().Path, StringComparison.Ordinal);
         var repositoryManager = provider.Resolve<RepositoryManager>();
@@ -209,7 +209,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public void MainWindowViewModel_DoesNotReseedCatalogAfterFirstAppStart()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
 
         var appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
@@ -229,7 +229,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public async Task MainWindowViewModel_DeleteItem_SyncsWithRepositoryState()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
         ClearCatalog(catalogRepository);
@@ -263,7 +263,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public async Task MainWindowViewModel_DeleteMultiBrowserSelection_RemovesSiblingEntriesAndPersistsAcrossReopen()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
         ClearCatalog(catalogRepository);
@@ -310,7 +310,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public async Task MainWindowViewModel_DeleteTreeNode_RemovesNestedFolderAndDescendantsConsistently()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
         ClearCatalog(catalogRepository);
@@ -353,7 +353,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public async Task MainWindowViewModel_DeleteTreeNode_RemovesTopLevelSubtreeAndSupportsUndo(bool keepLibrary)
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
         ClearCatalog(catalogRepository);
@@ -418,7 +418,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public async Task MainWindowViewModel_TreeDelete_WithUnrelatedBrowserSelection_TargetsTreeFolderNotBrowserItem()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
         ClearCatalog(catalogRepository);
@@ -462,7 +462,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public async Task MainWindowViewModel_DeleteMultipleFoldersAndItems_PerformsFastBatchDeletion()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
         ClearCatalog(catalogRepository);
@@ -501,7 +501,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public async Task MainWindowViewModel_DeletesAndRestoresRealLibraryRoot()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
         ClearCatalog(catalogRepository);
@@ -617,7 +617,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public void AppOptionsRepository_PersistsCanonicalProperties()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
 
@@ -738,7 +738,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
     public async Task InlineTreeRename_PersistsAcrossRepositoryInstancesAndIsUndoable()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
         ClearCatalog(catalogRepository);
