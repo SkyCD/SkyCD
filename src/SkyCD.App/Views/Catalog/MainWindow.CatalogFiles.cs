@@ -8,7 +8,6 @@ using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Core.Localization;
 using SkyCD.Plugin.Host.Modal;
-using SkyCD.App.Localization;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -52,7 +51,7 @@ public partial class MainWindow
             localization.Format(AppUiKeys.SaveDataLossIntro,
                 preview.FormatDisplayName),
             QuestionButtons.SaveAnywayCancel,
-            CatalogDataLossText.BuildLines(preview.Items));
+            preview.Items.GetTranslatedItems(new HostDataLossTranslationService()).ToArray());
     }
 
     internal static FilePickerSaveOptions BuildExportPickerOptions(
