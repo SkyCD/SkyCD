@@ -1,3 +1,5 @@
+using System.Linq;
+using SkyCD.Documents;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -26,6 +28,38 @@ internal sealed class RedoMenuAction(ILocalizationService localizer, MainWindowV
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        return window.Redo();
+        return RunAsync();
+    }
+    internal async Task RunAsync()
+    {
+        if (window.UndoManager is null)
+        {
+            return;
+        }
+
+        var actionName = window.UndoManager.RedoActionName;
+        var selectedIds = window.GetSelectedBrowserItems().Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+        try
+        {
+            await window.UndoManager.RedoAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            window.UpdateUndoRedoState();
+            window.StatusText = Localizer.Format(TextKeys.RedoFailed, PresentationExceptionText.Describe(exception));
+            return;
+        }
+
+        window.SelectedBrowserItem = null;
+        window.SelectedBrowserItems = new List<CatalogDocument>();
+
+        window.UpdateUndoRedoState();
+        window.RefreshTreeNodes();
+        window.RefreshBrowserItemsForSelection();
+        window.RestoreHistorySelection(selectedIds);
+
+        window.IsDirtyDocument = window.UndoManager.IsDirty;
+        window.NotifyLiveSourceFoldersChanged();
+        window.ShowTransientStatus(Localizer.Format(TextKeys.RedoCompleted, actionName ?? string.Empty));
     }
 }

@@ -1,3 +1,4 @@
+using SkyCD.Presentation.MenuItems.Tools;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,7 +24,7 @@ internal sealed class ConfigureDetailsColumnsMenuAction(ILocalizationService loc
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.OpenDetailsColumnsOptions();
+        window.CreateMenuAction<OptionsMenuAction>().Run(OptionsDialogViewModel.DetailsColumnsCategoryId);
         return Task.CompletedTask;
     }
 }

@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,7 +28,19 @@ internal sealed class ToolbarVisibilityMenuAction(ILocalizationService localizer
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.ToggleToolbarVisibility(toolbar.Id);
+        var visible = !window.IsToolbarVisible(toolbar.Id);
+        window.SetToolbarVisibility(toolbar.Id, visible);
+        if (visible)
+        {
+            window.SelectedToolbarId = toolbar.Id;
+        }
+        else if (StringComparer.OrdinalIgnoreCase.Equals(toolbar.Id, window.SelectedToolbarId))
+        {
+            window.SelectedToolbarId = window.GetDockedToolbarIds(bottom: false)
+                .Concat(window.GetDockedToolbarIds(bottom: true)).FirstOrDefault(window.IsToolbarVisible);
+        }
+
+        window.NotifyToolbarVisibilityChanged();
         return Task.CompletedTask;
     }
 }

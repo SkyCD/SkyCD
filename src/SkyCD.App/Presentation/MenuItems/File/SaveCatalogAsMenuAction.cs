@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,7 +28,19 @@ internal sealed class SaveCatalogAsMenuAction(ILocalizationService localizer, Ma
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.SaveCatalogAs();
+        Run();
         return Task.CompletedTask;
+    }
+    internal event EventHandler? Requested;
+
+    internal void Run()
+    {
+        if (Requested is { } request)
+        {
+            request(window, EventArgs.Empty);
+            return;
+        }
+
+        window.CompleteSaveCatalogAs("catalog.scd");
     }
 }

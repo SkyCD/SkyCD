@@ -23,7 +23,11 @@ internal sealed class StatusBarMenuAction(ILocalizationService localizer, MainWi
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.ToggleStatusBar();
+        Run();
         return Task.CompletedTask;
+    }
+    internal void Run()
+    {
+        window.IsStatusBarVisible = !window.IsStatusBarVisible;
     }
 }

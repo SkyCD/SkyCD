@@ -20,7 +20,11 @@ internal sealed class ProjectWebsiteMenuAction(ILocalizationService localizer, M
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.OpenProjectWebsite();
+        Run();
         return Task.CompletedTask;
     }
+    internal const string Url = "https://sourceforge.net/projects/skycd/";
+
+    internal void Run() => ProjectLinkLauncher.Open(window, Localizer, Url,
+        TextKeys.OpeningSourceForgeProjectWebsite, TextKeys.FailedToOpenSourceForgeWebsite);
 }

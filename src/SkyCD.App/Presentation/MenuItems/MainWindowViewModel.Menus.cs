@@ -1,6 +1,7 @@
 using System;
 using SkyCD.App.DependencyInjection;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
@@ -29,10 +30,14 @@ public partial class MainWindowViewModel
     private const string EditSearchMenuLocation = "Edit.Search";
     private IReadOnlyList<IMenuPluginCapability>? builtInMenuCapabilities;
 
+    private readonly ConcurrentDictionary<Type, IBuiltInMenuItem> sharedMenuActions = new();
+
     internal BuiltInMenuActionFactory MenuActionFactory { get; }
 
     internal TAction CreateMenuAction<TAction>(params object[] arguments)
-        where TAction : class, IBuiltInMenuItem => MenuActionFactory.Create<TAction>(this, arguments);
+        where TAction : class, IBuiltInMenuItem => arguments.Length == 0
+            ? (TAction)sharedMenuActions.GetOrAdd(typeof(TAction), _ => MenuActionFactory.Create<TAction>(this))
+            : MenuActionFactory.Create<TAction>(this, arguments);
 
     private MenuExtensionManager RegisterBuiltInMenuActions(MenuExtensionManager manager) =>
         manager.WithCapabilities(builtInMenuCapabilities ??=
@@ -605,7 +610,7 @@ public partial class MainWindowViewModel
         ]));
     }
 
-    private void RefreshFeatureContextMenus()
+    internal void RefreshFeatureContextMenus()
     {
         lock (viewRefreshLock)
         {

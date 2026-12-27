@@ -1,3 +1,4 @@
+using SkyCD.Presentation.MenuItems.Sources;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using SkyCD.Core.Catalog.Persistence;
@@ -39,7 +40,10 @@ public partial class MainWindowViewModel
     public event Action<string>? LiveSourceDestinationRequested;
 
     [RelayCommand]
-    internal void ChangeLiveSourceDestination(string id) => LiveSourceDestinationRequested?.Invoke(id);
+    private void ChangeLiveSourceDestination(string id) =>
+        CreateMenuAction<LiveSourceDestinationMenuAction>(id).Run();
+
+    internal void RequestLiveSourceDestinationDialog(string id) => LiveSourceDestinationRequested?.Invoke(id);
 
     internal static bool HasLiveSourceDestination(CatalogDocument folder) =>
         folder.Type == CatalogDocumentType.Folder &&

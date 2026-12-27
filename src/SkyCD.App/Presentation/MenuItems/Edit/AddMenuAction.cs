@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,7 +23,13 @@ internal sealed class AddMenuAction(ILocalizationService localizer, MainWindowVi
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.AddItem();
+        Run();
         return Task.CompletedTask;
+    }
+    internal event EventHandler? Requested;
+
+    internal void Run()
+    {
+        Requested?.Invoke(window, EventArgs.Empty);
     }
 }

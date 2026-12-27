@@ -108,22 +108,26 @@ public partial class MainWindowViewModel
         ];
     }
 
-    internal void ToggleToolbarVisibility(string id)
+    internal string? SelectedToolbarId
     {
-        if (visibleToolbarIds.Add(id))
+        get => selectedToolbarId;
+        set => selectedToolbarId = value;
+    }
+
+    internal void SetToolbarVisibility(string id, bool visible)
+    {
+        if (visible)
         {
-            selectedToolbarId = id;
+            visibleToolbarIds.Add(id);
         }
         else
         {
             visibleToolbarIds.Remove(id);
-            if (StringComparer.OrdinalIgnoreCase.Equals(id, selectedToolbarId))
-            {
-                selectedToolbarId = GetDockedToolbarIds(bottom: false)
-                    .Concat(GetDockedToolbarIds(bottom: true)).FirstOrDefault(IsToolbarVisible);
-            }
         }
+    }
 
+    internal void NotifyToolbarVisibilityChanged()
+    {
         RefreshToolbarMenu();
         RaiseToolbarItemsChanged();
         ToolbarLayoutChanged?.Invoke(this, EventArgs.Empty);

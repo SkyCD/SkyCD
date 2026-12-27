@@ -25,7 +25,15 @@ internal sealed class CutMenuAction(ILocalizationService localizer, MainWindowVi
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.Cut();
+        Run();
         return Task.CompletedTask;
+    }
+    internal void Run()
+    {
+        if (window.SelectedBrowserItem is { } selected)
+        {
+            window.ClipboardItem = selected;
+            window.ShowTransientStatus(Localizer.Format(TextKeys.Cut, selected.Name));
+        }
     }
 }

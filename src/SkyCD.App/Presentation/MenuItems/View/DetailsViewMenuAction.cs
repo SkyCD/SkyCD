@@ -6,6 +6,7 @@ using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
+using SkyCD.UI.Controls.Lists;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
@@ -24,7 +25,7 @@ internal sealed class DetailsViewMenuAction(ILocalizationService localizer, Main
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.SetViewMode("Details");
+        ViewModeSelection.Apply(window, BrowserViewMode.Details, Localizer);
         return Task.CompletedTask;
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,7 +23,32 @@ internal sealed class OptionsMenuAction(ILocalizationService localizer, MainWind
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.OpenOptions();
+        Run();
         return Task.CompletedTask;
     }
+    internal event EventHandler<OptionsDialogRequestedEventArgs>? Requested;
+
+    internal void Run(string? preselectCategoryId = null)
+    {
+        if (Requested is not { } request)
+        {
+            window.StatusText = Localizer.Get(TextKeys.OptionsDialogIsNotImplementedYet);
+            return;
+        }
+
+        request(window, CreateRequest(preselectCategoryId));
+    }
+
+    internal OptionsDialogRequestedEventArgs CreateRequest(string? preselectCategoryId) => new()
+    {
+        Dialog = new OptionsDialogViewModel(),
+        PreselectCategoryId = preselectCategoryId,
+        Complete = (accepted, _, language) =>
+        {
+            if (accepted)
+            {
+                window.ShowTransientStatus(Localizer.Format(TextKeys.OptionsSavedLanguage, language));
+            }
+        }
+    };
 }

@@ -1,3 +1,6 @@
+using System;
+using System.Linq;
+using SkyCD.Documents;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -67,7 +70,65 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
     {
         cancellationToken.ThrowIfCancellationRequested();
         return CanExecuteInMenu
-            ? window.DeleteItemAsync(Parameter)
+            ? RunAsync(Parameter)
             : Task.CompletedTask;
+    }
+    internal async Task RunAsync(object? parameter)
+    {
+        var targetPane = window.ResolveTargetPane(parameter);
+        var browserItems = targetPane == ActivePane.Browser ? window.GetSelectedBrowserItems() : [];
+        // No ConfigureAwait(false): the deletion below touches UI-bound state and must resume on the caller's context.
+        if (window.DeleteConfirmation is { } confirm && !await ConfirmDeleteAsync(confirm, targetPane, browserItems))
+        {
+            return;
+        }
+
+        try
+        {
+            if (targetPane == ActivePane.Tree)
+            {
+                await window.DeleteSelectedTreeNodeAsync();
+            }
+            else
+            {
+                await window.DeleteSelectedBrowserItemsAsync(browserItems);
+            }
+        }
+        catch (Exception exception)
+        {
+            window.EndDeleteProgress();
+            window.StatusText = localizer.Format(TextKeys.DeleteFailed,
+                PresentationExceptionText.Describe(exception.GetBaseException()));
+        }
+    }
+
+    private async Task<bool> ConfirmDeleteAsync(Func<string, string, Task<bool>> confirm, ActivePane targetPane,
+        IReadOnlyList<CatalogDocument> browserItems)
+    {
+        string question;
+        if (targetPane == ActivePane.Tree)
+        {
+            if (window.SelectedTreeNode is not { } node || !window.CanDeleteTreeNode(node))
+            {
+                return true;
+            }
+
+            question = localizer.Format(TextKeys.DeleteItemConfirm, node.Title);
+        }
+        else
+        {
+            if (browserItems.Count == 0)
+            {
+                return true;
+            }
+
+            question = browserItems.Count == 1
+                ? localizer.Format(TextKeys.DeleteItemConfirm, browserItems[0].Name)
+                : localizer.Format(TextKeys.DeleteItemsConfirm, browserItems.Count,
+                    string.Join(", ", browserItems.Take(3).Select(item => item.Name)));
+        }
+
+        return await confirm(localizer.Get(TextKeys.DeleteItemsTitle), question)
+            .ConfigureAwait(false);
     }
 }

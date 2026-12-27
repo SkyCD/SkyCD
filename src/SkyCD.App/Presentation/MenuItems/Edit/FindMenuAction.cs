@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,7 +25,14 @@ internal sealed class FindMenuAction(ILocalizationService localizer, MainWindowV
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.FindCatalog();
+        Run();
         return Task.CompletedTask;
+    }
+    internal event EventHandler? Requested;
+
+    internal void Run()
+    {
+        window.IsQuickFilterOpen = true;
+        Requested?.Invoke(window, EventArgs.Empty);
     }
 }

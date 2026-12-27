@@ -47,7 +47,15 @@ internal sealed class DetailsColumnVisibilityMenuAction(ILocalizationService loc
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.ToggleDetailsColumn(definition.Id);
+        Run();
         return Task.CompletedTask;
+    }
+    internal void Run()
+    {
+        if (!definition.IsRequired && window.FindDetailsColumnSetting(definition.Id) is { } setting)
+        {
+            setting.IsVisible = !setting.IsVisible;
+            window.NotifyDetailsColumnVisibilityChanged();
+        }
     }
 }

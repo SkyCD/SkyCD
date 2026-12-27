@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Sources;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,7 +26,23 @@ internal sealed class OpenFromOriginalLocationMenuAction(ILocalizationService lo
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.OpenFromOriginalLocation(pane);
+        Run();
         return Task.CompletedTask;
+    }
+    internal void Run()
+    {
+        if (window.GetOriginalLocationEntry(pane) is not { } entry)
+        {
+            return;
+        }
+
+        var attempt = window.OriginalLocations.Open(entry, window.GetAllCatalogEntries());
+        if (attempt.Status is OriginalLocationStatus.Missing or OriginalLocationStatus.NoSourcePath)
+        {
+            window.RequestSourcePaths(attempt.Target);
+            return;
+        }
+
+        window.ShowOriginalLocationResult(attempt);
     }
 }

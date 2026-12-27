@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,7 +21,20 @@ internal sealed class AboutMenuAction(ILocalizationService localizer, MainWindow
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.OpenAbout();
+        Run();
         return Task.CompletedTask;
+    }
+    internal event EventHandler? Requested;
+
+    internal void Run()
+    {
+        if (Requested is not { } request)
+        {
+            window.StatusText = Localizer.Get(TextKeys.AboutDialogIsNotImplementedYet);
+            return;
+        }
+
+        request(window, EventArgs.Empty);
+        window.StatusText = Localizer.Get(TextKeys.Done);
     }
 }

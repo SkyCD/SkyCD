@@ -1,3 +1,4 @@
+using SkyCD.Presentation.MenuItems.Edit;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -20,28 +21,14 @@ public partial class MainWindowViewModel
     public OriginalLocationService OriginalLocations { get; set; } = new();
 
     [RelayCommand(CanExecute = nameof(CanOpenFromOriginalLocation))]
-    internal void OpenFromOriginalLocation(object? parameter)
-    {
-        if (GetOriginalLocationEntry(parameter) is not { } entry)
-        {
-            return;
-        }
-
-        var attempt = OriginalLocations.Open(entry, GetAllCatalogEntries());
-        if (attempt.Status is OriginalLocationStatus.Missing or OriginalLocationStatus.NoSourcePath)
-        {
-            RequestSourcePaths(attempt.Target);
-            return;
-        }
-
-        ShowOriginalLocationResult(attempt);
-    }
+    private void OpenFromOriginalLocation(object? parameter) =>
+        CreateMenuAction<OpenFromOriginalLocationMenuAction>(ResolveTargetPane(parameter)).Run();
 
     // Menu construction evaluates this command, so it must not read the catalog: resolution is deferred
     // to execution, where a missing or remote source is handled by the source-path dialog.
     internal bool CanOpenFromOriginalLocation(object? parameter) => GetOriginalLocationEntry(parameter) is not null;
 
-    private CatalogDocument? GetOriginalLocationEntry(object? parameter)
+    internal CatalogDocument? GetOriginalLocationEntry(object? parameter)
     {
         if (isDisposed || IsCatalogLoading)
         {
@@ -54,7 +41,7 @@ public partial class MainWindowViewModel
         return document is not null && OriginalLocationService.Supports(document.Type) ? document : null;
     }
 
-    private void RequestSourcePaths(OriginalLocationTarget target)
+    internal void RequestSourcePaths(OriginalLocationTarget target)
     {
         if (SourcePathsRequested is null)
         {
@@ -103,7 +90,7 @@ public partial class MainWindowViewModel
         ShowOriginalLocationResult(OriginalLocations.Open(entry, GetAllCatalogEntries()));
     }
 
-    private void ShowOriginalLocationResult(OriginalLocationAttempt attempt)
+    internal void ShowOriginalLocationResult(OriginalLocationAttempt attempt)
     {
         var name = attempt.Target.Entry.Name;
         switch (attempt.Status)

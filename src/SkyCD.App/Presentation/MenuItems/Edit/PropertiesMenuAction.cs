@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog.Scope;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,7 +26,49 @@ internal sealed class PropertiesMenuAction(ILocalizationService localizer, MainW
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.OpenProperties();
+        Run(null);
         return Task.CompletedTask;
+    }
+    internal void Run(string? initialDetailsTabKey)
+    {
+        if (!window.IsPropertiesEnabled)
+        {
+            return;
+        }
+
+        if (!window.TryBuildPropertiesDialog(out var dialog, initialDetailsTabKey))
+        {
+            window.StatusText = Localizer.Get(TextKeys.UnknownSelectedObject);
+            return;
+        }
+
+        var isTreeProperties = window.ActivePane == ActivePane.Tree && window.SelectedTreeNode is not null;
+        var selectedId = isTreeProperties
+            ? window.SelectedTreeNode?.Key
+            : window.SelectedBrowserItem?.Id ?? window.SelectedTreeNode?.Key;
+
+        if (selectedId is not null && window.GetInternetSource(selectedId) is { } source)
+        {
+            dialog.InitializeInternetSourceSettings(InternetSourceRefreshSettings.ReadInterval(source),
+                source.Properties.GetValueOrDefault(InternetSourceRefreshSettings.ErrorKey) as string);
+        }
+
+        window.PreparePropertiesDialog(dialog, selectedId, isTreeProperties);
+
+        window.RequestPropertiesDialog(new PropertiesDialogRequestedEventArgs
+        {
+            Dialog = dialog,
+            Complete = (accepted, comments) =>
+            {
+                if (!accepted)
+                {
+                    dialog.CancelTabsTransaction?.Invoke();
+                    return;
+                }
+                if (dialog.DialogAccepted) return;
+                dialog.Comments = comments;
+                dialog.ConfirmCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+            }
+        });
     }
 }

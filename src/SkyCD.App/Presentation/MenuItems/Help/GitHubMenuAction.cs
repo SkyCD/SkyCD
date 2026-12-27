@@ -20,7 +20,11 @@ internal sealed class GitHubMenuAction(ILocalizationService localizer, MainWindo
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.OpenGithubArea();
+        Run();
         return Task.CompletedTask;
     }
+    internal const string Url = "https://github.com/SkyCD/SkyCD";
+
+    internal void Run() => ProjectLinkLauncher.Open(window, Localizer, Url,
+        TextKeys.OpeningGitHubProjectArea, TextKeys.FailedToOpenGitHubArea);
 }

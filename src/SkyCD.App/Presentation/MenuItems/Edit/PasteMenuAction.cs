@@ -26,7 +26,14 @@ internal sealed class PasteMenuAction(ILocalizationService localizer, MainWindow
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.Paste();
+        Run();
         return Task.CompletedTask;
+    }
+    internal void Run()
+    {
+        if (window.ClipboardItem is not null)
+        {
+            window.StatusText = Localizer.Get(TextKeys.PasteUnavailable);
+        }
     }
 }

@@ -1155,15 +1155,27 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void AddItemCommand_RaisesAddToListRequest()
+    public async Task AddItemMenuAndShortcutRaiseTheSameWindowRequest()
     {
-        var vm = CreateViewModel();
-        var raised = false;
-        vm.AddToListRequested += (_, _) => raised = true;
+        using var vm = CreateViewModel();
+        var requests = 0;
+        EventHandler handleRequest = (sender, _) =>
+        {
+            Assert.Same(vm, sender);
+            requests++;
+        };
+        vm.AddToListRequested += handleRequest;
 
+        var edit = Assert.Single(vm.EditMenuItems, item => item.BuiltInItem?.CommandId == "skycd.add");
+        var browser = Assert.Single(vm.BrowserContextMenuItems, item => item.BuiltInItem?.CommandId == "skycd.add");
+        await Assert.IsAssignableFrom<IAsyncRelayCommand>(edit.Command).ExecuteAsync(null);
+        await Assert.IsAssignableFrom<IAsyncRelayCommand>(browser.Command).ExecuteAsync(null);
         vm.AddItemCommand.Execute(null);
 
-        Assert.True(raised);
+        Assert.Equal(3, requests);
+        vm.AddToListRequested -= handleRequest;
+        vm.AddItemCommand.Execute(null);
+        Assert.Equal(3, requests);
     }
 
     [Fact]

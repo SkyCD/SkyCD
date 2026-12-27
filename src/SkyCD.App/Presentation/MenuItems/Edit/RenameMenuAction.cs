@@ -27,7 +27,7 @@ internal sealed class RenameMenuAction(ILocalizationService localizer, MainWindo
     public string Title => localizer.Get(TextKeys.Rename);
     public int Order => 10;
     public byte[] Icon => [];
-    public bool CanExecuteInMenu => window.CanRenameItem(Parameter);
+    public bool CanExecuteInMenu => CanRename(window, pane);
     public string? Description => localizer.Get("core.menu.commands.rename");
     public object Parameter => pane == ActivePane.Tree ? "tree" : "list";
     public string? InputGesture => null;
@@ -43,11 +43,28 @@ internal sealed class RenameMenuAction(ILocalizationService localizer, MainWindo
     public Task ExecuteAsync(ICatalog catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        Run();
+        return Task.CompletedTask;
+    }
+
+    internal static bool CanRename(MainWindowViewModel window, ActivePane pane) =>
+        pane == ActivePane.Tree
+            ? window.CanRenameTreeNode(window.SelectedTreeNode)
+            : window.CanRenameBrowserItem(window.SelectedBrowserItem);
+
+    internal void Run()
+    {
         if (CanExecuteInMenu)
         {
-            window.RenameItem(Parameter);
+            if (pane == ActivePane.Tree)
+            {
+                window.BeginRename(window.SelectedTreeNode!);
+            }
+            else
+            {
+                window.BeginBrowserItemRename(window.SelectedBrowserItem!);
+            }
         }
 
-        return Task.CompletedTask;
     }
 }

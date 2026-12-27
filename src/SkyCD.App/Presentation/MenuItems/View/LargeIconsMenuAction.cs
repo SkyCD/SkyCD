@@ -6,6 +6,7 @@ using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
+using SkyCD.UI.Controls.Lists;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
@@ -24,7 +25,7 @@ internal sealed class LargeIconsMenuAction(ILocalizationService localizer, MainW
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.SetViewMode("LargeIcons");
+        ViewModeSelection.Apply(window, BrowserViewMode.LargeIcons, Localizer);
         return Task.CompletedTask;
     }
 }

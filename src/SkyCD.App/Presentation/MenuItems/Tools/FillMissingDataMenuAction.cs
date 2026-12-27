@@ -1,3 +1,8 @@
+using System;
+using System.Linq;
+using SkyCD.Documents;
+using SkyCD.Documents.Enum;
+using SkyCD.Presentation.MediaCache;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,7 +17,8 @@ namespace SkyCD.Presentation.MenuItems.Tools;
 internal sealed class FillMissingDataMenuAction(ILocalizationService localizer, MainWindowViewModel window)
     : BuiltInMenuItem("skycd.fill-missing-data", AppUiKeys.FillMissingData, localizer)
 {
-    public override bool CanExecuteInMenu => window.CanFillMissingData();
+    public override bool CanExecuteInMenu => window.CatalogStorage is not null &&
+        window.GetSelectedBrowserItems().Any(item => item.Type == CatalogDocumentType.File);
     public override string? Description => Localizer.Get("core.menu.commands.fill_missing_data");
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
@@ -23,7 +29,22 @@ internal sealed class FillMissingDataMenuAction(ILocalizationService localizer, 
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.FillMissingData();
+        Run();
         return Task.CompletedTask;
+    }
+    internal event Action<CatalogDocument[], MissingDataEditor, CatalogMetadataWorkflow?>? Requested;
+
+    internal void Run()
+    {
+        if (window.CatalogStorage is not { } repository)
+        {
+            return;
+        }
+
+        var files = window.GetSelectedBrowserItems().Where(item => item.Type == CatalogDocumentType.File).ToArray();
+        if (files.Length > 0)
+        {
+            Requested?.Invoke(files, new MissingDataEditor(repository), window.CatalogMetadataWorkflow);
+        }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,7 +27,13 @@ internal sealed class ExportCatalogMenuAction(ILocalizationService localizer, Ma
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.ExportCatalog();
+        Run();
         return Task.CompletedTask;
+    }
+    internal event EventHandler? Requested;
+
+    internal void Run()
+    {
+        Requested?.Invoke(window, EventArgs.Empty);
     }
 }

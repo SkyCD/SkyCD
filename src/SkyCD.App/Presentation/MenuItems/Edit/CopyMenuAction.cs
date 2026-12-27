@@ -27,7 +27,15 @@ internal sealed class CopyMenuAction(ILocalizationService localizer, MainWindowV
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.Copy("tree");
+        Run("tree");
         return Task.CompletedTask;
+    }
+    internal void Run(object? targetPane)
+    {
+        if (window.GetCopyTarget(targetPane) is { } target)
+        {
+            window.ClipboardItem = target;
+            window.ShowTransientStatus(Localizer.Format(TextKeys.Copied, target.Name));
+        }
     }
 }

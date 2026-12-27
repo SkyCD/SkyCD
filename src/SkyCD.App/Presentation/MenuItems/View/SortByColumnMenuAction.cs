@@ -25,7 +25,29 @@ internal sealed class SortByColumnMenuAction(ILocalizationService localizer, Mai
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.SetSortMode(column.Id);
+        Apply(window, column.Id, toggleDirection: false, Localizer);
         return Task.CompletedTask;
+    }
+    internal static void Apply(MainWindowViewModel window, string? columnId, bool toggleDirection,
+        ILocalizationService localizer)
+    {
+        var selected = window.GetSelectedBrowserItems();
+        var mode = MainWindowViewModel.NormalizeSortMode(columnId);
+        if (window.IsSortMode(mode))
+        {
+            window.CurrentSortMode = mode;
+            if (toggleDirection)
+            {
+                window.IsSortDescending = !window.IsSortDescending;
+            }
+        }
+        else
+        {
+            window.CurrentSortMode = mode;
+            window.IsSortDescending = false;
+        }
+
+        window.RefreshBrowserItemsForSelection(selectionToRestore: selected);
+        window.ShowTransientStatus(localizer.Format(TextKeys.ArrangeIconsBy, MainWindowViewModel.GetSortColumnLabel(mode)));
     }
 }

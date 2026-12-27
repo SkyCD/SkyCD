@@ -1,34 +1,25 @@
 using System;
-using System.Linq;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
-using SkyCD.Documents.Enum;
 using SkyCD.Presentation.MediaCache;
+using SkyCD.Presentation.MenuItems.Tools;
 
 namespace SkyCD.Presentation.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    public event Action<CatalogDocument[], MissingDataEditor, CatalogMetadataWorkflow?>? FillMissingDataRequested;
+    public event Action<CatalogDocument[], MissingDataEditor, CatalogMetadataWorkflow?>? FillMissingDataRequested
+    {
+        add => CreateMenuAction<FillMissingDataMenuAction>().Requested += value;
+        remove => CreateMenuAction<FillMissingDataMenuAction>().Requested -= value;
+    }
 
-    internal bool CanFillMissingData() =>
-        catalogRepository is not null && GetSelectedBrowserItems().Any(item => item.Type == CatalogDocumentType.File);
+    internal CatalogMetadataWorkflow? CatalogMetadataWorkflow => catalogMetadataWorkflow;
+
+    private bool CanFillMissingData() => CreateMenuAction<FillMissingDataMenuAction>().CanExecuteInMenu;
 
     [RelayCommand(CanExecute = nameof(CanFillMissingData))]
-    internal void FillMissingData()
-    {
-        if (catalogRepository is null)
-        {
-            return;
-        }
-
-        var files = GetSelectedBrowserItems().Where(item => item.Type == CatalogDocumentType.File).ToArray();
-        if (files.Length > 0)
-        {
-            FillMissingDataRequested?.Invoke(files, new MissingDataEditor(catalogRepository),
-                catalogMetadataWorkflow);
-        }
-    }
+    private void FillMissingData() => CreateMenuAction<FillMissingDataMenuAction>().Run();
 
     public void RefreshMissingData() => RefreshBrowserItemsForSelection(preserveViewport: true);
 }

@@ -21,7 +21,8 @@ internal sealed class LiveSourceDestinationMenuAction(ILocalizationService local
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.ChangeLiveSourceDestination(folderId);
+        Run();
         return Task.CompletedTask;
     }
+    internal void Run() => window.RequestLiveSourceDestinationDialog(folderId);
 }

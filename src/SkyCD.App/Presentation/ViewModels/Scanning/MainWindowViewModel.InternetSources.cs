@@ -1,3 +1,4 @@
+using SkyCD.Presentation.MenuItems.Sources;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Catalog.Writing;
 using Avalonia.Controls;
@@ -58,41 +59,10 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
-    internal async Task ToggleInternetSourceRefresh(string id)
-    {
-        var wasLocked = HasLockedCatalogProperties;
-        if (wasLocked && (UnlockCatalogPropertiesAsync is null || !await UnlockCatalogPropertiesAsync()))
-        {
-            return;
-        }
+    private Task ToggleInternetSourceRefresh(string id) =>
+        CreateMenuAction<KeepUpdatedMenuAction>(id, false, KeepUpdatedMenuAction.SourceKind.Internet).ToggleInternetAsync();
 
-        if (GetLiveInternetSyncFolder(id) is { } liveFolder)
-        {
-            var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(liveFolder);
-            var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(liveFolder), StringComparer.Ordinal)
-            {
-                ["isEnabled"] = wasLocked || !enabled
-            };
-            liveFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
-            PersistCatalogDocument(liveFolder);
-            MarkCatalogEdited(isUndoRecorded: false);
-            RefreshFeatureContextMenus();
-            openCatalogState?.NotifyLiveSourceFoldersChanged();
-            return;
-        }
-
-        if (GetInternetSource(id) is not { } folder)
-        {
-            return;
-        }
-
-        folder.Properties[InternetSourceRefreshSettings.EnabledKey] = wasLocked || !InternetSourceRefreshSettings.IsEnabled(folder);
-        PersistCatalogDocument(folder);
-        MarkCatalogEdited(isUndoRecorded: false);
-        RefreshFeatureContextMenus();
-    }
-
-    private CatalogDocument? GetLiveInternetSyncFolder(string id) =>
+    internal CatalogDocument? GetLiveInternetSyncFolder(string id) =>
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } folder &&
         InternetSourceRefreshSettings.IsLiveSyncFolder(folder) ? folder : null;
 }

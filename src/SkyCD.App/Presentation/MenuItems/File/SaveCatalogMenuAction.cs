@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,7 +26,25 @@ internal sealed class SaveCatalogMenuAction(ILocalizationService localizer, Main
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.SaveCatalog();
+        Run();
         return Task.CompletedTask;
+    }
+    internal event EventHandler? Requested;
+
+    internal void Run()
+    {
+        if (Requested is { } request)
+        {
+            request(window, EventArgs.Empty);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(window.CurrentCatalogPath))
+        {
+            window.StatusText = Localizer.Get(TextKeys.UseSaveAsToSelectFileLocation);
+            return;
+        }
+
+        window.CompleteSaveCatalog(window.CurrentCatalogPath);
     }
 }

@@ -1,3 +1,8 @@
+using SkyCD.SDK.Database.Catalog.Properties;
+using SkyCD.Core.Catalog.Writing;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Core.Catalog.Scope;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -35,10 +40,75 @@ internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, Main
         cancellationToken.ThrowIfCancellationRequested();
         if (sourceKind == SourceKind.Capture)
         {
-            window.ToggleCapturePaused(folderId);
+            ToggleCapture();
             return Task.CompletedTask;
         }
 
-        return window.ToggleInternetSourceRefresh(folderId);
+        return ToggleInternetAsync();
+    }
+    internal void ToggleCapture()
+    {
+        if (window.CatalogStorage is not { } repository || !window.IsCaptureCatalogOpen)
+        {
+            return;
+        }
+
+        var liveSourceChanged = false;
+        DatabaseGate.InBatch(repository.Collection.Database, () =>
+        {
+            if (repository.Get(folderId) is not { } folder || !MainWindowViewModel.IsCaptureFolder(folder))
+            {
+                return;
+            }
+
+            var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
+            {
+                ["isEnabled"] = !MainWindowViewModel.IsLiveSourceEnabled(folder)
+            };
+            folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
+            repository.Save(folder.Id, folder);
+            liveSourceChanged = folder.Properties.ContainsKey(CatalogItemProjection.SourceTypeProperty);
+            window.MarkCatalogEdited(isUndoRecorded: false);
+        });
+        if (liveSourceChanged)
+        {
+            window.NotifyLiveSourceFoldersChanged();
+        }
+
+        window.RefreshFeatureContextMenus();
+    }
+
+    internal async Task ToggleInternetAsync()
+    {
+        var wasLocked = window.HasLockedCatalogProperties;
+        if (wasLocked && (window.UnlockCatalogPropertiesAsync is null || !await window.UnlockCatalogPropertiesAsync()))
+        {
+            return;
+        }
+
+        if (window.GetLiveInternetSyncFolder(folderId) is { } liveFolder)
+        {
+            var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(liveFolder);
+            var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(liveFolder), StringComparer.Ordinal)
+            {
+                ["isEnabled"] = wasLocked || !enabled
+            };
+            liveFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
+            window.PersistCatalogDocument(liveFolder);
+            window.MarkCatalogEdited(isUndoRecorded: false);
+            window.RefreshFeatureContextMenus();
+            window.NotifyLiveSourceFoldersChanged();
+            return;
+        }
+
+        if (window.GetInternetSource(folderId) is not { } folder)
+        {
+            return;
+        }
+
+        folder.Properties[InternetSourceRefreshSettings.EnabledKey] = wasLocked || !InternetSourceRefreshSettings.IsEnabled(folder);
+        window.PersistCatalogDocument(folder);
+        window.MarkCatalogEdited(isUndoRecorded: false);
+        window.RefreshFeatureContextMenus();
     }
 }

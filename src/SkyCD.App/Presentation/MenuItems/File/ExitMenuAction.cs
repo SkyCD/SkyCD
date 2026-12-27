@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,7 +21,14 @@ internal sealed class ExitMenuAction(ILocalizationService localizer, MainWindowV
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.ExitApplication();
+        Run();
         return Task.CompletedTask;
+    }
+    internal event EventHandler? Requested;
+
+    internal void Run()
+    {
+        window.StatusText = Localizer.Get(TextKeys.ExitRequested);
+        Requested?.Invoke(window, EventArgs.Empty);
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,7 +23,19 @@ internal sealed class NewCatalogMenuAction(ILocalizationService localizer, MainW
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.NewCatalog();
+        Run();
         return Task.CompletedTask;
+    }
+    internal event EventHandler? Requested;
+
+    internal void Run()
+    {
+        if (Requested is { } request)
+        {
+            request(window, EventArgs.Empty);
+            return;
+        }
+
+        window.CompleteNewCatalog();
     }
 }

@@ -25,7 +25,16 @@ internal sealed class CollapseMenuAction(ILocalizationService localizer, MainWin
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.CollapseSelection("tree");
+        Run("tree");
         return Task.CompletedTask;
+    }
+    internal void Run(string? pane)
+    {
+        if (window.TryResolveContextNode(pane, out var target))
+        {
+            target.IsExpanded = false;
+            window.SelectedTreeNode = target;
+            window.ShowTransientStatus(Localizer.Format(TextKeys.Collapsed, target.Title));
+        }
     }
 }
