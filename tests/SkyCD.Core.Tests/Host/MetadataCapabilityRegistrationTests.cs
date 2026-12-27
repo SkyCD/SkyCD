@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
-using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Runtime.Configuration;

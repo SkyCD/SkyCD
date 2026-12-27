@@ -8,7 +8,7 @@ using SkyCD.Database.CouchbaseLite;
 
 using FsDirectory = SkyCD.IO.FileSystem.Directory;
 
-namespace SkyCD.App.DependencyInjection;
+namespace SkyCD.App.DependencyInjection.Registrators;
 
 public sealed class CouchbaseServiceRegistrator
 {

@@ -1,3 +1,5 @@
+using SkyCD.App.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection.Scopes;
 using System;
 using DryIoc;
 using SkyCD.Presentation.Localization;

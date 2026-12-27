@@ -16,6 +16,8 @@ using LiteCore.Interop;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection.Scopes;
 using SkyCD.Cli.Console;
 using SkyCD.Cli.Console.FileFormats;
 using SkyCD.Cli.Console.Plugins;

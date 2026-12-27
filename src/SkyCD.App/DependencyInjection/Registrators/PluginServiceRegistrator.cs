@@ -55,7 +55,7 @@ using SkyCD.SDK.Networking;
 using SkyCD.SDK.UI;
 
 
-namespace SkyCD.App.DependencyInjection;
+namespace SkyCD.App.DependencyInjection.Registrators;
 
 public sealed class PluginServiceRegistrator
 {

@@ -30,7 +30,7 @@ using SkyCD.SDK.Networking;
 using SkyCD.SDK.UI;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.App.DependencyInjection;
+namespace SkyCD.App.DependencyInjection.Registrators;
 
 internal static class DesktopServiceRegistrator
 {

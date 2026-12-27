@@ -1,4 +1,4 @@
-using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;

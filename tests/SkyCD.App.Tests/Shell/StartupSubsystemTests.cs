@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
 using System.Reflection.PortableExecutable;
 using System.Threading;
 using System.Threading.Tasks;

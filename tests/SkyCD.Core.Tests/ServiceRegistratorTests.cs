@@ -6,7 +6,7 @@ using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.SDK.FileFormats.Reading;
-using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.TestSupport;
 using Xunit;
