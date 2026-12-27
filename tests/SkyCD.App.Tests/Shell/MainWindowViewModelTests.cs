@@ -2108,6 +2108,42 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void BuiltInMenuActions_KeepTheirPlacementsWhenPluginMenusRefresh()
+    {
+        using var vm = CreateViewModel();
+        var contribution = new TestMenuItem("test.edit-action", "Plugin edit action", "Edit", 0);
+
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
+        Assert.Contains(vm.EditMenuItems, item => item.Key == contribution.CommandId);
+        Assert.Single(vm.EditMenuItems, item => ReferenceEquals(item.Command, vm.DeleteItemCommand));
+
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([]));
+
+        Assert.DoesNotContain(vm.EditMenuItems, item => item.Key == contribution.CommandId);
+        Assert.Single(vm.EditMenuItems, item => ReferenceEquals(item.Command, vm.DeleteItemCommand));
+        AssertContextActions(vm.BrowserContextMenuItems, "list");
+        AssertContextActions(vm.TreeContextMenuItems, "tree");
+
+        void AssertContextActions(IReadOnlyList<MainMenuItemViewModel> items, string pane)
+        {
+            var commands = items.Where(item => ReferenceEquals(item.Command, vm.RenameItemCommand)
+                || ReferenceEquals(item.Command, vm.DeleteItemCommand));
+            Assert.Collection(commands,
+                rename =>
+                {
+                    Assert.Same(vm.RenameItemCommand, rename.Command);
+                    Assert.Equal(pane, rename.CommandParameter);
+                },
+                delete =>
+                {
+                    Assert.Same(vm.DeleteItemCommand, delete.Command);
+                    Assert.Equal(pane, delete.CommandParameter);
+                    Assert.Equal("Delete", delete.InputGesture);
+                });
+        }
+    }
+
+    [Fact]
     public void TreeContextMenu_ListsAddAndDeleteOnceWithShortcuts()
     {
         var vm = CreateViewModel();

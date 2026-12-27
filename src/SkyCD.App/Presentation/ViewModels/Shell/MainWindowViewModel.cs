@@ -45,6 +45,7 @@ using SkyCD.SDK.Plugins;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
+using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.Staging;
@@ -269,9 +270,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return true;
     }
 
+    private IReadOnlyList<IMenuPluginCapability>? builtInMenuCapabilities;
+
+    private MenuExtensionManager RegisterBuiltInMenuActions(MenuExtensionManager manager) =>
+        manager.WithCapabilities(builtInMenuCapabilities ??=
+        [
+            new RenameMenuAction(RenameItemCommand),
+            new DeleteMenuAction(DeleteItemCommand)
+        ]);
+
     public void RefreshPluginMenuServices(MenuExtensionManager updatedManager)
     {
-        menuExtensionManager = updatedManager ?? throw new ArgumentNullException(nameof(updatedManager));
+        menuExtensionManager = RegisterBuiltInMenuActions(updatedManager ?? throw new ArgumentNullException(nameof(updatedManager)));
         pluginMenuEnabled.Clear();
         RebuildMenuItems();
         RefreshTopMenuState();
@@ -389,7 +399,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.scanTraversalFactory = CreateScanTraversalFactory(this.catalogRepository);
         this.propertyValueLocalizer =
             propertyValueLocalizer ?? throw new ArgumentNullException(nameof(propertyValueLocalizer));
-        this.menuExtensionManager = menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager));
+        this.menuExtensionManager = RegisterBuiltInMenuActions(menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager)));
         this.shouldSeedDefaultCatalog = shouldSeedDefaultCatalog;
 
         mediaPreviewResolver = new MediaPreviewResolver();
@@ -871,7 +881,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         inMemoryCatalogEntries = catalogEntries?.ToList() ?? throw new ArgumentNullException(nameof(catalogEntries));
         this.propertyValueLocalizer = propertyValueLocalizer ?? new PropertyValueLocalizer();
-        this.menuExtensionManager = menuExtensionManager ?? CreateEmptyMenuExtensionManager();
+        this.menuExtensionManager = RegisterBuiltInMenuActions(menuExtensionManager ?? CreateEmptyMenuExtensionManager());
         shouldSeedDefaultCatalog = false;
 
         mediaPreviewResolver = new MediaPreviewResolver();
@@ -4483,7 +4493,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Redo), HotKey = redoGesture, InputGesture = redoGesture, Command = RedoCommand },
                     Separator(),
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand },
+                    ..BuildBuiltInMenuItems(BuiltInMenuAction.Edit, false),
                     new MainMenuItemViewModel
                     {
                         Key = "edit_status",
@@ -4566,8 +4576,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         };
 
         var contributions = menuExtensionManager.GetMenuContributions();
-        menuItems.AddRange(BuildPluginMenuItems(contributions.Where(item => string.IsNullOrEmpty(item.Location)), false));
-        AttachPositionedMenuItems(menuItems, contributions.Where(item => !string.IsNullOrEmpty(item.Location) && !IsHostMenuLocation(item.Location)), false);
+        menuItems.AddRange(BuildContributedMenuItems(contributions.Where(item => string.IsNullOrEmpty(item.Location)), false));
+        AttachPositionedMenuItems(menuItems, contributions.Where(item => item is not BuiltInMenuAction.Placement && !string.IsNullOrEmpty(item.Location) && !IsHostMenuLocation(item.Location)), false);
 
         return menuItems;
     }
@@ -4584,7 +4594,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return [];
         }
 
-        return [Separator(), .. BuildPluginMenuItems(contributions, false, fileMenu: true)];
+        return [Separator(), .. BuildContributedMenuItems(contributions, false, fileMenu: true)];
     }
 
     private static string FilePluginMenuKey(string commandId) => "file_plugin_" + commandId;
@@ -4604,13 +4614,23 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool CanExecutePluginMenuContribution(IMenuItem contribution) =>
         pluginMenuEnabled.GetValueOrDefault(contribution, true);
 
-    private IReadOnlyList<MainMenuItemViewModel> BuildPluginMenuItems(IEnumerable<IMenuItem> contributions,
+    private IReadOnlyList<MainMenuItemViewModel> BuildBuiltInMenuItems(string location, bool fromContextMenu)
+    {
+        var contributions = fromContextMenu
+            ? menuExtensionManager.GetContextMenuContributions()
+            : menuExtensionManager.GetMenuContributions(location);
+        return BuildContributedMenuItems(contributions.OfType<BuiltInMenuAction.Placement>()
+            .Where(item => item.Location == location), fromContextMenu);
+    }
+
+    private IReadOnlyList<MainMenuItemViewModel> BuildContributedMenuItems(IEnumerable<IMenuItem> contributions,
         bool fromContextMenu, bool fileMenu = false)
     {
         var items = new List<MainMenuItemViewModel>();
         foreach (var contribution in contributions)
         {
             if (contribution.SeparatorBefore) items.Add(Separator());
+            var builtIn = contribution as BuiltInMenuAction.Placement;
             var children = menuExtensionManager.GetSubmenus(contribution, fromContextMenu);
             items.Add(new MainMenuItemViewModel
             {
@@ -4618,13 +4638,17 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 Header = contribution.Title,
                 Description = contribution.Description,
                 Icon = contribution.Icon.Length == 0 ? null : contribution.Icon,
-                PluginItem = contribution,
+                PluginItem = builtIn is null ? contribution : null,
+                CommandParameter = builtIn?.Parameter,
+                InputGesture = builtIn?.InputGesture,
                 FromContextMenu = fromContextMenu,
                 ToggleType = contribution is IToggleableMenuItem ? MenuItemToggleType.CheckBox : MenuItemToggleType.None,
                 IsChecked = contribution is IToggleableMenuItem { IsActivated: true },
                 IsEnabled = CanExecutePluginMenuContribution(contribution),
-                Items = NormalizeMenuSeparators(BuildPluginMenuItems(children, fromContextMenu, fileMenu)),
-                Command = children.Count > 0 ? null : new AsyncRelayCommand(() => ExecutePluginMenuCommandAsync(contribution.CommandId, fromContextMenu))
+                Items = NormalizeMenuSeparators(BuildContributedMenuItems(children, fromContextMenu, fileMenu)),
+                Command = builtIn?.Command ?? (children.Count > 0
+                    ? null
+                    : new AsyncRelayCommand(() => ExecutePluginMenuCommandAsync(contribution.CommandId, fromContextMenu)))
             });
             if (contribution.SeparatorAfter) items.Add(Separator());
         }
@@ -4650,7 +4674,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             toolsMenuItems.Add(Separator());
 
-            toolsMenuItems.AddRange(BuildPluginMenuItems(menuContributions, false));
+            toolsMenuItems.AddRange(BuildContributedMenuItems(menuContributions, false));
         }
 
         return NormalizeMenuSeparators(toolsMenuItems);
@@ -4970,8 +4994,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             BuildOpenFromOriginalLocationMenuItem(),
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "list" },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "list" },
+            ..BuildBuiltInMenuItems(BuiltInMenuAction.Browser, true),
             Separator(),
             ..BuildFeatureMenuGroups(),
             Separator(),
@@ -5056,7 +5079,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<MainMenuItemViewModel> AttachContextMenuItems(IReadOnlyList<MainMenuItemViewModel> items)
     {
-        AttachPositionedMenuItems(items, menuExtensionManager.GetContextMenuContributions().Where(item => !string.IsNullOrEmpty(item.Location)), true);
+        AttachPositionedMenuItems(items, menuExtensionManager.GetContextMenuContributions().Where(item => item is not BuiltInMenuAction.Placement && !string.IsNullOrEmpty(item.Location)), true);
         return items;
     }
 
@@ -5072,7 +5095,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 var target = FlattenMenuItems(items).FirstOrDefault(item =>
                     StringComparer.OrdinalIgnoreCase.Equals(item.PluginItem?.CommandId ?? item.Key, contribution.Location));
                 if (target is null) continue;
-                target.Items = NormalizeMenuSeparators(target.Items.Concat(BuildPluginMenuItems([contribution], fromContextMenu)));
+                target.Items = NormalizeMenuSeparators(target.Items.Concat(BuildContributedMenuItems([contribution], fromContextMenu)));
                 pending.Remove(contribution);
                 attached = true;
             }
@@ -5081,7 +5104,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     private IReadOnlyList<MainMenuItemViewModel> BuildFeatureMenuGroups() =>
-        BuildPluginMenuItems(menuExtensionManager.GetContextMenuContributions()
+        BuildContributedMenuItems(menuExtensionManager.GetContextMenuContributions()
             .Where(item => string.IsNullOrEmpty(item.Location)), true);
 
     private IReadOnlyList<MainMenuItemViewModel> BuildTreeExpansionMenuItems() =>
@@ -5142,8 +5165,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             BuildOpenFromOriginalLocationMenuItem(),
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "tree" },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "tree" },
+            ..BuildBuiltInMenuItems(BuiltInMenuAction.Tree, true),
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Copy), InputGesture = "Ctrl+C", Command = CopyCommand, CommandParameter = "tree" },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Paste), InputGesture = "Ctrl+V", Command = PasteCommand },
