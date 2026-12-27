@@ -5,27 +5,18 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Logging;
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.Core.Localization;
-using SkyCD.UI.Localization;
 using System;
 using System.Collections.Generic;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.SDK.FileFormats.Writing;
 
-namespace SkyCD.App.DependencyInjection;
+namespace SkyCD.App.DependencyInjection.Registrators;
 
 public sealed class CommonRuntimeServiceRegistrator
 {
     public void RegisterServices(IRegistrator registrator)
     {
-        registrator.RegisterDelegate<LocalizationService>(static _ =>
-        {
-            var localizer = LocalizationService.Current;
-            CoreTranslations.Register(localizer);
-            return localizer;
-        }, Reuse.Singleton);
-        registrator.RegisterMapping<ILocalizationService, LocalizationService>();
         registrator.Register<ILoggerFactory, PlatformLoggerFactory>(Reuse.Singleton,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.Register(typeof(ILogger<>), typeof(Logger<>), reuse: Reuse.Transient,

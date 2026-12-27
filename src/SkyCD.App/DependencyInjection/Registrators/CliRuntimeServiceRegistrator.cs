@@ -11,7 +11,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Discovery;
 
-namespace SkyCD.App.DependencyInjection;
+namespace SkyCD.App.DependencyInjection.Registrators;
 
 public sealed class CliRuntimeServiceRegistrator
 {

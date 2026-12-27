@@ -16,7 +16,7 @@ using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.SDK.FileFormats.Writing;
 
-using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;

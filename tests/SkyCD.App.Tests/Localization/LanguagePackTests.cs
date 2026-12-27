@@ -14,6 +14,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 using CblDatabase = Couchbase.Lite.Database;
+using SkyCD.App.DependencyInjection.Registrators;
 
 namespace SkyCD.App.Tests;
 
@@ -294,7 +295,7 @@ public sealed class LanguagePackTests : IDisposable
     private static LocalizationService CreateLocalizer(string? languageDirectory = null, string? userDirectory = null)
     {
         var service = new LocalizationService(languageDirectory, userDirectory);
-        SkyCD.Tests.HostTranslationSetup.RegisterControlCatalog(service);
+        LocalizationServiceRegistrator.RegisterEmbeddedCatalogs(service);
         return service;
     }
 }

@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DryIoc;
-using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Discovery;

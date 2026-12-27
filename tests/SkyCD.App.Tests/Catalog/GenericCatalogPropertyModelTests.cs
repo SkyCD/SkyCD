@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
-using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;

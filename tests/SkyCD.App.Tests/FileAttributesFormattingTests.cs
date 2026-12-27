@@ -1,9 +1,9 @@
 using System;
 using System.Globalization;
-using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 using FileAttributes = SkyCD.IO.FileSystem.Enums.FileAttributes;
+using SkyCD.App.DependencyInjection.Registrators;
 
 namespace SkyCD.App.Tests;
 
@@ -134,7 +134,7 @@ public class FileAttributesFormattingTests
     private static string FormatAttributes(FileAttributes attributes, string language = "en")
     {
         var localizer = new LocalizationService(languageDirectory: string.Empty);
-        localizer.RegisterEmbeddedCoreCatalog(typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
+        LocalizationServiceRegistrator.RegisterEmbeddedCatalogs(localizer);
         return string.Join(", ", localizer.GetFlagNames(attributes, "core.column.values.attribute_", CultureInfo.GetCultureInfo(language)));
     }
 }

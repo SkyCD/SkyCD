@@ -10,6 +10,7 @@ using SkyCD.App.Plugins;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Scopes;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Plugin.Runtime.Configuration;

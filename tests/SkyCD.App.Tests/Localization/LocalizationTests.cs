@@ -6,6 +6,7 @@ using Avalonia.Data;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.App.DependencyInjection.Registrators;
 
 namespace SkyCD.App.Tests;
 
@@ -28,7 +29,7 @@ public class LocalizationTests : IDisposable
     public void ComponentRegistration_LoadsEmbeddedCoreCatalog()
     {
         var service = new LocalizationService();
-        SkyCD.Tests.HostTranslationSetup.RegisterControlCatalog(service);
+        LocalizationServiceRegistrator.RegisterEmbeddedCatalogs(service);
 
         Assert.Equal("Cancel", service.Get(UiKeys.Cancel, CultureInfo.GetCultureInfo("en")));
     }

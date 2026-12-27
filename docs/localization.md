@@ -3,7 +3,8 @@
 SkyCD uses a shared `ILocalizationService` for presentation code and an Avalonia
 `TranslateExtension` for XAML. The `SkyCD.UI.Localization` NuGet package provides
 the service, YAML catalog loading, language packs, and Avalonia bindings.
-SkyCD ships its own translation catalogs. The host adapters in
+SkyCD ships its own translation catalogs. [`LocalizationServiceRegistrator`](../src/SkyCD.App/DependencyInjection/Registrators/LocalizationServiceRegistrator.cs)
+registers the shared service and loads the embedded host catalogs. The host adapters in
 [`SkyCD.App/Core/Localization`](../src/SkyCD.App/Core/Localization) load plugin catalogs
 and resolve translated plugin exceptions using the contracts in
 `SkyCD.SDK.Localization`.

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using Avalonia;
 using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Scopes;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Plugin.Runtime.Configuration;

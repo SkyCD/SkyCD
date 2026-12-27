@@ -6,6 +6,8 @@ using System.Linq;
 using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection.Scopes;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Plugin.Runtime.Factories;
@@ -46,16 +48,15 @@ public sealed class LocalizationHostIntegrationTests
     public void EmbeddedHostCatalogSuppliesAppStringsWithoutInstalledLanguagePacks()
     {
         var service = new LocalizationService(languageDirectory: string.Empty);
-        SkyCD.Tests.HostTranslationSetup.RegisterControlCatalog(service);
         var english = CultureInfo.GetCultureInfo("en");
 
         Assert.Equal(AppUiKeys.CatalogPasswordTitle, service.Get(AppUiKeys.CatalogPasswordTitle, english));
 
-        CoreTranslations.Register(service);
-        service.RegisterEmbeddedCoreCatalog(typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
+        LocalizationServiceRegistrator.RegisterEmbeddedCatalogs(service);
 
         Assert.Equal("Catalog password", service.Get(AppUiKeys.CatalogPasswordTitle, english));
         Assert.Equal("Cancel", service.Get(UiKeys.Cancel, english));
+        Assert.StartsWith("Specify --log-level", service.Get("core.message.cli.invalid_log_level", english));
     }
 
     [Fact]

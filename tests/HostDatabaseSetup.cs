@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using DryIoc;
 using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
 
 namespace SkyCD.TestSupport;
 
