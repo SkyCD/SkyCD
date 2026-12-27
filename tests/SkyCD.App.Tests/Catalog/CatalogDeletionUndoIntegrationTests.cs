@@ -944,7 +944,7 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
 
         public TestContext()
         {
-            new CouchbaseServiceRegistrator().RegisterServices(container);
+            HostDatabaseSetup.RegisterServices(container);
             Repositories = container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)Repositories.For<CatalogDocument>();
 

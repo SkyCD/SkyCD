@@ -87,7 +87,7 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
         }
 
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         using var viewModel = MainWindowViewModel.CreateNewCatalog(provider.Resolve<RepositoryManager>());
         var media = new MediaExtensionManager(includeTextProvider
             ? [new MediaProvider("fixture.text", "1.0.0", new TextCapability())]

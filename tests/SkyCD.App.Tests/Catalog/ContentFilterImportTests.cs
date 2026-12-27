@@ -41,7 +41,7 @@ public sealed class ContentFilterImportTests : IDisposable
         File.WriteAllText(Path.Combine(workspace.Root, "keep.txt"), "kept content");
         File.WriteAllText(Path.Combine(workspace.Root, "secret.txt"), "secret content");
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         using var viewModel = MainWindowViewModel.CreateNewCatalog(provider.Resolve<RepositoryManager>());
         viewModel.RefreshContentFilterServices(new ContentFilterExtensionManager(
             [new NameMatchingFilter("secret", expectedMimeType)]));
@@ -67,7 +67,7 @@ public sealed class ContentFilterImportTests : IDisposable
         File.WriteAllText(Path.Combine(workspace.Root, "keep.txt"), "kept content");
         File.WriteAllText(Path.Combine(workspace.Root, "secret.txt"), "secret content");
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         using var viewModel = MainWindowViewModel.CreateNewCatalog(provider.Resolve<RepositoryManager>());
         viewModel.RefreshContentFilterServices(new ContentFilterExtensionManager(
             []));

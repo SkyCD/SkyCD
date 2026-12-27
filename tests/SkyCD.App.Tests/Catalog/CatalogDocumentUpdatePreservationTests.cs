@@ -31,7 +31,7 @@ public sealed class CatalogDocumentUpdatePreservationTests : IDisposable
         public Stack()
         {
             Container = new Container();
-            new CouchbaseServiceRegistrator().RegisterServices(Container);
+            HostDatabaseSetup.RegisterServices(Container);
             var repositories = Container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
             Seed();

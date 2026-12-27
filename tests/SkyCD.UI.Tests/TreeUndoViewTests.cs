@@ -280,7 +280,7 @@ public sealed class TreeUndoViewTests : IDisposable
     {
         var created = new DryIoc.Container();
         container = created;
-        new CouchbaseServiceRegistrator().RegisterServices(created);
+        HostDatabaseSetup.RegisterServices(created);
         var repositories = created.Resolve<RepositoryManager>();
 
         var options = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();

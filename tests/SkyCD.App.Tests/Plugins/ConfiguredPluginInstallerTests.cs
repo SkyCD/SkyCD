@@ -36,7 +36,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
     public async Task InstallCreatesConfiguredFolderOrReportsWhyItCannot(bool blockedByFile)
     {
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repository = (AppOptionsDocumentRepository)container.Resolve<RepositoryManager>()
             .For<AppOptionsDocument>();
         var parent = Path.Combine(sandbox.Root, "custom");
@@ -74,7 +74,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
     public void PluginRoots_IncludeAndDeduplicateTheLegacyMarketplaceRoot()
     {
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repository = (AppOptionsDocumentRepository)container.Resolve<RepositoryManager>()
             .For<AppOptionsDocument>();
         var pluginRoot = Path.Combine(sandbox.Root, "plugins");
@@ -93,7 +93,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
     public async Task ExternalFolderUninstallUsesTheConfiguredRootAndRefusesOtherFolders()
     {
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repository = (AppOptionsDocumentRepository)container.Resolve<RepositoryManager>()
             .For<AppOptionsDocument>();
         var pluginRoot = Path.Combine(sandbox.Root, "plugins");
@@ -126,7 +126,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
         const string packageId = "SkyCD.SamplePackage";
         const string cancelId = "SkyCD.Plugin.Feature.Cancel";
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repository = (AppOptionsDocumentRepository)container.Resolve<RepositoryManager>()
             .For<AppOptionsDocument>();
         var firstPath = Path.Combine(sandbox.Root, "first");

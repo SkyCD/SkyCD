@@ -1139,7 +1139,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         {
             // macOS may expose the temporary directory through a symlink such as /var.
             MediaDirectory = ResolveWorkspacePath(new DirectoryInfo(workspace.Root));
-            new CouchbaseServiceRegistrator().RegisterServices(container);
+            HostDatabaseSetup.RegisterServices(container);
             Repositories = container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)Repositories.For<CatalogDocument>();
             Queue = (CaptureMetadataQueueRepository)Repositories.For<CaptureMetadataQueueDocument>();

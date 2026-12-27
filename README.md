@@ -44,7 +44,7 @@ platform's native assets and no native debug symbols, which keeps a Release buil
 `tests/**/bin`) removes it.
 
 ## Local persistence
-SkyCD stores local data in Couchbase Lite under the platform application data directory (`%APPDATA%/SkyCD` on Windows). Set `SKYCD_DATABASE_DIRECTORY` to use a different directory.
+SkyCD stores local data in Couchbase Lite under the platform application data directory (`%APPDATA%/SkyCD` on Windows).
 - `catalog` collection: browser/catalog seed data.
 - `settings` collection: application options (window state, plugin path, language, UI preferences).
 

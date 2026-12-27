@@ -31,7 +31,7 @@ public sealed class DatabaseGateConcurrencyTests : IDisposable
     public async Task QueriesBatchesAndSizeRecounts_RunConcurrentlyWithoutDeadlock()
     {
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repositories = container.Resolve<RepositoryManager>();
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         catalog.Save("root", new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder });

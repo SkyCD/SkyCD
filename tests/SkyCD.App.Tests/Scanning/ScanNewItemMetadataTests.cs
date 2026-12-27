@@ -157,7 +157,7 @@ public sealed class ScanNewItemMetadataTests : IDisposable
 
         public Harness Initialize()
         {
-            new CouchbaseServiceRegistrator().RegisterServices(Provider);
+            HostDatabaseSetup.RegisterServices(Provider);
             ViewModel = MainWindowViewModel.CreateNewCatalog(Provider.Resolve<RepositoryManager>());
             var media = new MediaExtensionManager([new MediaProvider("fixture.text", "1.0.0", Capability)]);
             ViewModel.RefreshMediaServices(media);
