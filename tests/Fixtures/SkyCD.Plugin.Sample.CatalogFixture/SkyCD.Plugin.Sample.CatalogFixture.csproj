@@ -7,6 +7,10 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
+        <!-- The gathered executable test runs the actual prerelease host. -->
+        <AssemblyAttribute Include="SkyCD.SDK.Attributes.MinHostVersionAttribute">
+            <_Parameter1>3.0.0-0</_Parameter1>
+        </AssemblyAttribute>
         <EmbeddedResource Include="../../SkyCD.Core.Tests/Fixtures/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico" />
     </ItemGroup>
 </Project>
