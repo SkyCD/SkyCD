@@ -1,3 +1,9 @@
+using System.Reflection;
+using Microsoft.Extensions.Logging;
+using SkyCD.Runtime.PluginMarketplace.Installation;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Transport;
+using SkyCD.SDK.Plugins;
 using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
@@ -11,8 +17,39 @@ using SkyCD.SDK.Attributes;
 namespace SkyCD.Plugin.Runtime.Hosting;
 
 /// <summary>SkyCD SDK and host assembly profile consumed by the plugin marketplace package.</summary>
-public static class PluginRuntimeProfile
+public sealed class PluginRuntimeProfile(
+    NuGetVersion hostVersion,
+    ILoggerFactory? loggerFactory = null,
+    Func<IPluginCatalogCache>? createCatalogCache = null,
+    Func<IPluginInstallLifecycle>? createInstallLifecycle = null) : IMarketplacePluginConfiguration
 {
+    private readonly PluginInstallLayout layout = PluginRootResolver.CreatePluginInstallLayout(hostVersion);
+    private readonly PluginCatalogOptions catalog = PluginCatalogDefaults.CreateOptions(hostVersion);
+
+    NuGetVersion IMarketplacePluginConfiguration.HostVersion => hostVersion;
+    string IMarketplacePluginConfiguration.InstallRoot => layout.PluginRoot;
+    string IMarketplacePluginConfiguration.StagingRoot => layout.StagingRoot;
+    IReadOnlyList<Type> IMarketplacePluginConfiguration.ContractInterfaces => Options.ContractInterfaces;
+    string IMarketplacePluginConfiguration.PluginIdAttributeFullName => Options.PluginIdAttributeFullName;
+    string IMarketplacePluginConfiguration.MinHostVersionAttributeFullName => Options.MinHostVersionAttributeFullName;
+    string IMarketplacePluginConfiguration.MaxHostVersionAttributeFullName => Options.MaxHostVersionAttributeFullName;
+    string IMarketplacePluginConfiguration.RequiredPluginAttributeFullName => Options.RequiredPluginAttributeFullName;
+    IReadOnlyCollection<string> IMarketplacePluginConfiguration.SharedHostAssemblies => Options.SharedHostAssemblies;
+    Assembly? IMarketplacePluginConfiguration.BuiltInPluginAssembly => Options.BuiltInPluginAssembly;
+    NuGetVersion IMarketplacePluginConfiguration.DefaultMinHostVersion => Options.DefaultMinHostVersion;
+    Func<Type, bool>? IMarketplacePluginConfiguration.EntryTypePredicate => Options.EntryTypePredicate;
+    IReadOnlyList<Uri> IMarketplacePluginConfiguration.CatalogEndpoints => catalog.CatalogEndpoints;
+    IReadOnlyList<Uri> IMarketplacePluginConfiguration.RetiredCatalogEndpoints => catalog.RetiredCatalogEndpoints;
+    Func<MarketplacePackage, Uri?>? IMarketplacePluginConfiguration.FallbackArtworkResolver =>
+        catalog.FallbackArtworkResolver;
+    ILoggerFactory? IMarketplacePluginConfiguration.LoggerFactory => loggerFactory;
+
+    IPluginCatalogCache IMarketplacePluginConfiguration.CreateCatalogCache() =>
+        createCatalogCache?.Invoke() ?? new InMemoryPluginCatalogCache();
+
+    IPluginInstallLifecycle? IMarketplacePluginConfiguration.CreateInstallLifecycle() =>
+        createInstallLifecycle?.Invoke();
+
     /// <summary>Logical name of the ICO icon resource embedded in every plugin assembly.</summary>
     public const string EmbeddedIconResourceName = "SkyCD.Plugin.Icon.ico";
 
@@ -21,7 +58,6 @@ public static class PluginRuntimeProfile
     private const string PluginIdAttributeFullName = "SkyCD.SDK.Attributes.PluginIdAttribute";
     private const string MinHostVersionAttributeFullName = "SkyCD.SDK.Attributes.MinHostVersionAttribute";
     private const string MaxHostVersionAttributeFullName = "SkyCD.SDK.Attributes.MaxHostVersionAttribute";
-    private const string CapabilityInterfaceFullName = "SkyCD.SDK.Plugins.IPluginCapability";
 
     /// <summary>Assemblies always loaded from the host context instead of the plugin folder.</summary>
     public static readonly IReadOnlyCollection<string> SharedHostAssemblies = new HashSet<string>(
@@ -69,7 +105,7 @@ public static class PluginRuntimeProfile
 
     public static readonly PluginRuntimeOptions Options = new()
     {
-        ContractInterfaceFullNames = [CapabilityInterfaceFullName],
+        ContractInterfaces = [typeof(IPluginCapability)],
         PluginIdAttributeFullName = PluginIdAttributeFullName,
         MinHostVersionAttributeFullName = MinHostVersionAttributeFullName,
         MaxHostVersionAttributeFullName = MaxHostVersionAttributeFullName,
@@ -80,15 +116,10 @@ public static class PluginRuntimeProfile
         EntryTypePredicate = IsEntryType
     };
 
-    public static PluginMarketplaceFactory CreateMarketplaceFactory(NuGetVersion hostVersion) =>
-        new(hostVersion, Options, PluginRootResolver.CreatePluginInstallLayout(hostVersion),
-            PluginCatalogDefaults.CreateOptions(hostVersion));
-
     private static bool IsEntryType(Type type) =>
         !type.IsAbstract &&
         (DiscoveredPluginFactory.IsBackgroundTaskType(type) ||
-         (type.GetInterfaces().Any(static face =>
-              string.Equals(face.FullName, CapabilityInterfaceFullName, StringComparison.Ordinal)) &&
+         (Options.MatchesMetadataContract(type) &&
           !type.GetInterfaces().Any(static face =>
               string.Equals(face.FullName, typeof(SkyCD.SDK.Plugins.IBackgroundTask).FullName,
                   StringComparison.Ordinal)))) &&

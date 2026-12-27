@@ -65,10 +65,11 @@ public sealed class PluginServiceRegistrator
     public void RegisterServices(IRegistrator registrator)
     {
         registrator.RegisterDelegate<PluginMarketplaceInstance>(static resolver =>
-                PluginRuntimeProfile.CreateMarketplaceFactory(resolver.Resolve<NuGetVersion>()).Create(
+                new PluginMarketplaceFactory(new PluginRuntimeProfile(
+                    resolver.Resolve<NuGetVersion>(),
                     resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
                     () => resolver.Resolve<CouchbasePluginCatalogCache>(),
-                    () => new PluginInstallLifecycle(resolver.Resolve<ExternalRuntimeService>())),
+                    () => new PluginInstallLifecycle(resolver.Resolve<ExternalRuntimeService>()))).Create(),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<AssembliesListFactory>(static resolver =>
                 resolver.Resolve<PluginMarketplaceInstance>().AssemblyScanner,
