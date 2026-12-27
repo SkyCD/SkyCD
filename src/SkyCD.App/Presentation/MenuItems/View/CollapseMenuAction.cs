@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class CollapseMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class CollapseMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.collapse", TextKeys.Collapse, localizer)
 {
-    public override bool CanExecuteInMenu => window.CanCollapseSelection("tree");
+    public override bool CanExecuteInMenu => catalogViewModel.CanCollapseSelection("tree");
     public override string? Description => Localizer.Get("core.menu.commands.collapse");
     public override object? Parameter => "tree";
 
@@ -25,16 +25,16 @@ internal sealed class CollapseMenuAction(ILocalizationService localizer, MainWin
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run("tree");
+        CollapseFolder("tree");
         return Task.CompletedTask;
     }
-    internal void Run(string? pane)
+    internal void CollapseFolder(string? pane)
     {
-        if (window.TryResolveContextNode(pane, out var target))
+        if (catalogViewModel.TryResolveContextNode(pane, out var target))
         {
             target.IsExpanded = false;
-            window.SelectedTreeNode = target;
-            window.ShowTransientStatus(Localizer.Format(TextKeys.Collapsed, target.Title));
+            catalogViewModel.SelectedTreeNode = target;
+            catalogViewModel.ShowTransientStatus(Localizer.Format(TextKeys.Collapsed, target.Title));
         }
     }
 }

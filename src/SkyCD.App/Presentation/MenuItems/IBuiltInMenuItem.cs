@@ -31,17 +31,22 @@ internal interface IBuiltInMenuItem : IMenuItem
         ExecuteAsync(catalog, [], cancellationToken);
 }
 
+// Each row configures its own action instance before it is added to a menu.
+internal interface IContextualMenuItem : IBuiltInMenuItem
+{
+}
+
 internal static class BuiltInMenuItemPresentation
 {
-    internal static MainMenuItemViewModel ToMenuItem(this IBuiltInMenuItem item, MainWindowViewModel window) => new()
+    internal static MainMenuItemViewModel ToMenuItem(this IBuiltInMenuItem item, MainWindowViewModel catalogViewModel) => new()
     {
         Key = item.Key,
         Header = item.Title,
         Description = item.Description,
         Icon = item.DisplayIcon,
         BuiltInItem = item,
-        Command = new AsyncRelayCommand(token => window.ExecuteBuiltInMenuItemAsync(item, token),
-            () => window.CanExecuteBuiltInMenuItem(item)),
+        Command = new AsyncRelayCommand(token => catalogViewModel.ExecuteBuiltInMenuItemAsync(item, token),
+            () => catalogViewModel.CanExecuteBuiltInMenuItem(item)),
         CommandParameter = item.Parameter,
         InputGesture = item.InputGesture,
         HotKey = item.HotKey,

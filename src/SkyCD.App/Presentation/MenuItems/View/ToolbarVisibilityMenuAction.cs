@@ -11,13 +11,25 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class ToolbarVisibilityMenuAction(ILocalizationService localizer, MainWindowViewModel window, ToolbarVisibilityMenuAction.Toolbar toolbar, bool isChecked)
-    : BuiltInMenuItem($"skycd.toolbar-visibility.{toolbar.Id}", string.Empty, localizer)
+internal sealed class ToolbarVisibilityMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.toolbar-visibility", string.Empty, localizer), IContextualMenuItem
 {
+    private Toolbar? toolbar;
+    private bool isChecked;
+
+    internal ToolbarVisibilityMenuAction ForToolbar(Toolbar target, bool visible)
+    {
+        toolbar = target;
+        isChecked = visible;
+        return this;
+    }
+
     internal sealed record Toolbar(string Id, string Title);
 
-    public override string Title => toolbar.Title;
-    public override string? Description => Localizer.Format("core.menu.commands.toolbar_visibility", toolbar.Title);
+    public override bool CanExecuteInMenu => toolbar is not null;
+    public override string CommandId => toolbar is { } target ? $"skycd.toolbar-visibility.{target.Id}" : base.CommandId;
+    public override string Title => toolbar?.Title ?? string.Empty;
+    public override string? Description => Localizer.Format("core.menu.commands.toolbar_visibility", Title);
     public override MenuItemToggleType ToggleType => MenuItemToggleType.CheckBox;
     public override bool Checked => isChecked;
 
@@ -28,19 +40,24 @@ internal sealed class ToolbarVisibilityMenuAction(ILocalizationService localizer
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var visible = !window.IsToolbarVisible(toolbar.Id);
-        window.SetToolbarVisibility(toolbar.Id, visible);
-        if (visible)
+        if (toolbar is not { } target)
         {
-            window.SelectedToolbarId = toolbar.Id;
-        }
-        else if (StringComparer.OrdinalIgnoreCase.Equals(toolbar.Id, window.SelectedToolbarId))
-        {
-            window.SelectedToolbarId = window.GetDockedToolbarIds(bottom: false)
-                .Concat(window.GetDockedToolbarIds(bottom: true)).FirstOrDefault(window.IsToolbarVisible);
+            return Task.CompletedTask;
         }
 
-        window.NotifyToolbarVisibilityChanged();
+        var visible = !catalogViewModel.IsToolbarVisible(target.Id);
+        catalogViewModel.SetToolbarVisibility(target.Id, visible);
+        if (visible)
+        {
+            catalogViewModel.SelectedToolbarId = target.Id;
+        }
+        else if (StringComparer.OrdinalIgnoreCase.Equals(target.Id, catalogViewModel.SelectedToolbarId))
+        {
+            catalogViewModel.SelectedToolbarId = catalogViewModel.GetDockedToolbarIds(bottom: false)
+                .Concat(catalogViewModel.GetDockedToolbarIds(bottom: true)).FirstOrDefault(catalogViewModel.IsToolbarVisible);
+        }
+
+        catalogViewModel.NotifyToolbarVisibilityChanged();
         return Task.CompletedTask;
     }
 }

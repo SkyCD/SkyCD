@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class ConfigureDetailsColumnsMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class ConfigureDetailsColumnsMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.configure-details-columns", AppUiKeys.ConfigureColumns, localizer)
 {
     public override string? Description => Localizer.Get("core.menu.commands.column_options");
@@ -24,7 +24,7 @@ internal sealed class ConfigureDetailsColumnsMenuAction(ILocalizationService loc
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.CreateMenuAction<OptionsMenuAction>().Run(OptionsDialogViewModel.DetailsColumnsCategoryId);
+        catalogViewModel.ResolveMenuAction<OptionsMenuAction>().ShowOptions(OptionsDialogViewModel.DetailsColumnsCategoryId);
         return Task.CompletedTask;
     }
 }

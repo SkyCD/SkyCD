@@ -9,7 +9,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Help;
 
-internal sealed class ProjectWebsiteMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class ProjectWebsiteMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.project-website", TextKeys.ProjectWebsiteInSourceForgeNET, localizer)
 {
     public override string? Description => Localizer.Get("core.menu.commands.source_forge");
@@ -20,11 +20,11 @@ internal sealed class ProjectWebsiteMenuAction(ILocalizationService localizer, M
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Run();
+        OpenProjectWebsite();
         return Task.CompletedTask;
     }
     internal const string Url = "https://sourceforge.net/projects/skycd/";
 
-    internal void Run() => ProjectLinkLauncher.Open(window, Localizer, Url,
+    internal void OpenProjectWebsite() => ProjectLinkLauncher.Open(catalogViewModel, Localizer, Url,
         TextKeys.OpeningSourceForgeProjectWebsite, TextKeys.FailedToOpenSourceForgeWebsite);
 }

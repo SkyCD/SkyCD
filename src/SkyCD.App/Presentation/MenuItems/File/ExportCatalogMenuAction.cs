@@ -10,13 +10,13 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
-internal sealed class ExportCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class ExportCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.export-catalog", TextKeys.ExportFileMenu, localizer)
 {
     public override bool CanExecuteInMenu => Enabled;
     public override string? Description => Localizer.Get("core.menu.commands.export_catalog");
     public override string? Key => "file_export";
-    public override bool Enabled => window.IsExportEnabled;
+    public override bool Enabled => catalogViewModel.IsExportEnabled;
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
@@ -27,13 +27,13 @@ internal sealed class ExportCatalogMenuAction(ILocalizationService localizer, Ma
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run();
+        RequestCatalogExport();
         return Task.CompletedTask;
     }
     internal event EventHandler? Requested;
 
-    internal void Run()
+    internal void RequestCatalogExport()
     {
-        Requested?.Invoke(window, EventArgs.Empty);
+        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
     }
 }

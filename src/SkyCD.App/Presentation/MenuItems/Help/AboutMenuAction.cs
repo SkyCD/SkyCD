@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Help;
 
-internal sealed class AboutMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class AboutMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.about", TextKeys.About, localizer)
 {
     public override string? Description => Localizer.Get("core.menu.commands.about");
@@ -21,20 +21,20 @@ internal sealed class AboutMenuAction(ILocalizationService localizer, MainWindow
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Run();
+        ShowAbout();
         return Task.CompletedTask;
     }
     internal event EventHandler? Requested;
 
-    internal void Run()
+    internal void ShowAbout()
     {
         if (Requested is not { } request)
         {
-            window.StatusText = Localizer.Get(TextKeys.AboutDialogIsNotImplementedYet);
+            catalogViewModel.StatusText = Localizer.Get(TextKeys.AboutDialogIsNotImplementedYet);
             return;
         }
 
-        request(window, EventArgs.Empty);
-        window.StatusText = Localizer.Get(TextKeys.Done);
+        request(catalogViewModel, EventArgs.Empty);
+        catalogViewModel.StatusText = Localizer.Get(TextKeys.Done);
     }
 }

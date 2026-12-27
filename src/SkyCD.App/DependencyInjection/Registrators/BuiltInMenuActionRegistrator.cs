@@ -12,9 +12,8 @@ internal static class BuiltInMenuActionRegistrator
         foreach (var action in contract.Assembly.GetTypes()
                      .Where(type => type.IsClass && !type.IsAbstract && contract.IsAssignableFrom(type)))
         {
-            registrator.Register(action, Reuse.Transient);
+            var reuse = typeof(IContextualMenuItem).IsAssignableFrom(action) ? Reuse.Transient : Reuse.Scoped;
+            registrator.Register(action, reuse);
         }
-
-        registrator.Register<BuiltInMenuActionFactory>();
     }
 }

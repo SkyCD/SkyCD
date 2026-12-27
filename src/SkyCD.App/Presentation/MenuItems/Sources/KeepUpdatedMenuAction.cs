@@ -15,9 +15,21 @@ using Avalonia.Controls;
 
 namespace SkyCD.Presentation.MenuItems.Sources;
 
-internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, MainWindowViewModel window, string folderId, bool isChecked, KeepUpdatedMenuAction.SourceKind sourceKind)
-    : BuiltInMenuItem("skycd.keep-updated", AppUiKeys.InternetSourceKeepUpdated, localizer)
+internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.keep-updated", AppUiKeys.InternetSourceKeepUpdated, localizer), IContextualMenuItem
 {
+    private string folderId = string.Empty;
+    private bool isChecked;
+    private SourceKind sourceKind;
+
+    internal KeepUpdatedMenuAction ForSource(string id, bool enabled, SourceKind kind)
+    {
+        folderId = id;
+        isChecked = enabled;
+        sourceKind = kind;
+        return this;
+    }
+
     internal enum SourceKind
     {
         Capture,
@@ -48,7 +60,7 @@ internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, Main
     }
     internal void ToggleCapture()
     {
-        if (window.CatalogStorage is not { } repository || !window.IsCaptureCatalogOpen)
+        if (catalogViewModel.CatalogStorage is not { } repository || !catalogViewModel.IsCaptureCatalogOpen)
         {
             return;
         }
@@ -68,25 +80,25 @@ internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, Main
             folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
             repository.Save(folder.Id, folder);
             liveSourceChanged = folder.Properties.ContainsKey(CatalogItemProjection.SourceTypeProperty);
-            window.MarkCatalogEdited(isUndoRecorded: false);
+            catalogViewModel.MarkCatalogEdited(isUndoRecorded: false);
         });
         if (liveSourceChanged)
         {
-            window.NotifyLiveSourceFoldersChanged();
+            catalogViewModel.NotifyLiveSourceFoldersChanged();
         }
 
-        window.RefreshFeatureContextMenus();
+        catalogViewModel.RefreshFeatureContextMenus();
     }
 
     internal async Task ToggleInternetAsync()
     {
-        var wasLocked = window.HasLockedCatalogProperties;
-        if (wasLocked && (window.UnlockCatalogPropertiesAsync is null || !await window.UnlockCatalogPropertiesAsync()))
+        var wasLocked = catalogViewModel.HasLockedCatalogProperties;
+        if (wasLocked && (catalogViewModel.UnlockCatalogPropertiesAsync is null || !await catalogViewModel.UnlockCatalogPropertiesAsync()))
         {
             return;
         }
 
-        if (window.GetLiveInternetSyncFolder(folderId) is { } liveFolder)
+        if (catalogViewModel.GetLiveInternetSyncFolder(folderId) is { } liveFolder)
         {
             var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(liveFolder);
             var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(liveFolder), StringComparer.Ordinal)
@@ -94,21 +106,21 @@ internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, Main
                 ["isEnabled"] = wasLocked || !enabled
             };
             liveFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
-            window.PersistCatalogDocument(liveFolder);
-            window.MarkCatalogEdited(isUndoRecorded: false);
-            window.RefreshFeatureContextMenus();
-            window.NotifyLiveSourceFoldersChanged();
+            catalogViewModel.PersistCatalogDocument(liveFolder);
+            catalogViewModel.MarkCatalogEdited(isUndoRecorded: false);
+            catalogViewModel.RefreshFeatureContextMenus();
+            catalogViewModel.NotifyLiveSourceFoldersChanged();
             return;
         }
 
-        if (window.GetInternetSource(folderId) is not { } folder)
+        if (catalogViewModel.GetInternetSource(folderId) is not { } folder)
         {
             return;
         }
 
         folder.Properties[InternetSourceRefreshSettings.EnabledKey] = wasLocked || !InternetSourceRefreshSettings.IsEnabled(folder);
-        window.PersistCatalogDocument(folder);
-        window.MarkCatalogEdited(isUndoRecorded: false);
-        window.RefreshFeatureContextMenus();
+        catalogViewModel.PersistCatalogDocument(folder);
+        catalogViewModel.MarkCatalogEdited(isUndoRecorded: false);
+        catalogViewModel.RefreshFeatureContextMenus();
     }
 }

@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Tools;
 
-internal sealed class OptionsMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class OptionsMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.options", TextKeys.Options, localizer)
 {
     public override string? Description => Localizer.Get("core.menu.commands.options");
@@ -23,20 +23,20 @@ internal sealed class OptionsMenuAction(ILocalizationService localizer, MainWind
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Run();
+        ShowOptions();
         return Task.CompletedTask;
     }
     internal event EventHandler<OptionsDialogRequestedEventArgs>? Requested;
 
-    internal void Run(string? preselectCategoryId = null)
+    internal void ShowOptions(string? preselectCategoryId = null)
     {
         if (Requested is not { } request)
         {
-            window.StatusText = Localizer.Get(TextKeys.OptionsDialogIsNotImplementedYet);
+            catalogViewModel.StatusText = Localizer.Get(TextKeys.OptionsDialogIsNotImplementedYet);
             return;
         }
 
-        request(window, CreateRequest(preselectCategoryId));
+        request(catalogViewModel, CreateRequest(preselectCategoryId));
     }
 
     internal OptionsDialogRequestedEventArgs CreateRequest(string? preselectCategoryId) => new()
@@ -47,7 +47,7 @@ internal sealed class OptionsMenuAction(ILocalizationService localizer, MainWind
         {
             if (accepted)
             {
-                window.ShowTransientStatus(Localizer.Format(TextKeys.OptionsSavedLanguage, language));
+                catalogViewModel.ShowTransientStatus(Localizer.Format(TextKeys.OptionsSavedLanguage, language));
             }
         }
     };

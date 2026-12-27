@@ -10,13 +10,13 @@ using SkyCD.UI.Controls.Lists;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class ListViewMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class ListViewMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.list-view", TextKeys.List, localizer)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override string? Key => "view_list";
     public override object? Parameter => "List";
-    public override object? DisplayIcon => window.IsListViewChecked ? '✓' : '\u00A0';
+    public override object? DisplayIcon => catalogViewModel.IsListViewChecked ? '✓' : '\u00A0';
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
@@ -25,7 +25,7 @@ internal sealed class ListViewMenuAction(ILocalizationService localizer, MainWin
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ViewModeSelection.Apply(window, BrowserViewMode.List, Localizer);
+        ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.List, Localizer);
         return Task.CompletedTask;
     }
 }

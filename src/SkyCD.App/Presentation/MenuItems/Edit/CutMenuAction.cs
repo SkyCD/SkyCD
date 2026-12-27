@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class CutMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class CutMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.cut", TextKeys.CutMenu, localizer)
 {
-    public override bool CanExecuteInMenu => window.IsCutEnabled;
+    public override bool CanExecuteInMenu => catalogViewModel.IsCutEnabled;
     public override string? Description => Localizer.Get("core.menu.commands.cut");
     public override string? InputGesture => "Ctrl+X";
 
@@ -25,15 +25,15 @@ internal sealed class CutMenuAction(ILocalizationService localizer, MainWindowVi
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run();
+        CutSelectionToClipboard();
         return Task.CompletedTask;
     }
-    internal void Run()
+    internal void CutSelectionToClipboard()
     {
-        if (window.SelectedBrowserItem is { } selected)
+        if (catalogViewModel.SelectedBrowserItem is { } selected)
         {
-            window.ClipboardItem = selected;
-            window.ShowTransientStatus(Localizer.Format(TextKeys.Cut, selected.Name));
+            catalogViewModel.ClipboardItem = selected;
+            catalogViewModel.ShowTransientStatus(Localizer.Format(TextKeys.Cut, selected.Name));
         }
     }
 }

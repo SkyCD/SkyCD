@@ -14,11 +14,11 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Tools;
 
-internal sealed class FillMissingDataMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class FillMissingDataMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.fill-missing-data", AppUiKeys.FillMissingData, localizer)
 {
-    public override bool CanExecuteInMenu => window.CatalogStorage is not null &&
-        window.GetSelectedBrowserItems().Any(item => item.Type == CatalogDocumentType.File);
+    public override bool CanExecuteInMenu => catalogViewModel.CatalogStorage is not null &&
+        catalogViewModel.GetSelectedBrowserItems().Any(item => item.Type == CatalogDocumentType.File);
     public override string? Description => Localizer.Get("core.menu.commands.fill_missing_data");
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
@@ -29,22 +29,22 @@ internal sealed class FillMissingDataMenuAction(ILocalizationService localizer, 
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run();
+        OpenMissingDataEditor();
         return Task.CompletedTask;
     }
     internal event Action<CatalogDocument[], MissingDataEditor, CatalogMetadataWorkflow?>? Requested;
 
-    internal void Run()
+    internal void OpenMissingDataEditor()
     {
-        if (window.CatalogStorage is not { } repository)
+        if (catalogViewModel.CatalogStorage is not { } repository)
         {
             return;
         }
 
-        var files = window.GetSelectedBrowserItems().Where(item => item.Type == CatalogDocumentType.File).ToArray();
+        var files = catalogViewModel.GetSelectedBrowserItems().Where(item => item.Type == CatalogDocumentType.File).ToArray();
         if (files.Length > 0)
         {
-            Requested?.Invoke(files, new MissingDataEditor(repository), window.CatalogMetadataWorkflow);
+            Requested?.Invoke(files, new MissingDataEditor(repository), catalogViewModel.CatalogMetadataWorkflow);
         }
     }
 }

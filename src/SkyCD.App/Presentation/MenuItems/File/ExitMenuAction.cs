@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
-internal sealed class ExitMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class ExitMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.exit", TextKeys.Exit, localizer)
 {
     public override string? Description => Localizer.Get("core.menu.commands.exit");
@@ -21,14 +21,14 @@ internal sealed class ExitMenuAction(ILocalizationService localizer, MainWindowV
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Run();
+        RequestExit();
         return Task.CompletedTask;
     }
     internal event EventHandler? Requested;
 
-    internal void Run()
+    internal void RequestExit()
     {
-        window.StatusText = Localizer.Get(TextKeys.ExitRequested);
-        Requested?.Invoke(window, EventArgs.Empty);
+        catalogViewModel.StatusText = Localizer.Get(TextKeys.ExitRequested);
+        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
     }
 }

@@ -10,13 +10,13 @@ using SkyCD.UI.Controls.Lists;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class SmallIconsMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class SmallIconsMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.small-icons", TextKeys.SmallIcons2, localizer)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override string? Key => "view_small";
     public override object? Parameter => "SmallIcons";
-    public override object? DisplayIcon => window.IsSmallIconsViewChecked ? '✓' : '\u00A0';
+    public override object? DisplayIcon => catalogViewModel.IsSmallIconsViewChecked ? '✓' : '\u00A0';
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
@@ -25,7 +25,7 @@ internal sealed class SmallIconsMenuAction(ILocalizationService localizer, MainW
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ViewModeSelection.Apply(window, BrowserViewMode.SmallIcons, Localizer);
+        ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.SmallIcons, Localizer);
         return Task.CompletedTask;
     }
 }

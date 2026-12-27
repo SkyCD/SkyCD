@@ -10,14 +10,14 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
-internal sealed class SaveCatalogAsMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class SaveCatalogAsMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.save-catalog-as", TextKeys.SaveAs, localizer)
 {
     public override bool CanExecuteInMenu => Enabled;
     public override string? Description => Localizer.Get("core.menu.commands.save_catalog_as");
     public override string? Key => "file_save_as";
     public override string? InputGesture => "F12";
-    public override bool Enabled => window.IsSaveAsEnabled;
+    public override bool Enabled => catalogViewModel.IsSaveAsEnabled;
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
@@ -28,19 +28,19 @@ internal sealed class SaveCatalogAsMenuAction(ILocalizationService localizer, Ma
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run();
+        SaveCatalogAs();
         return Task.CompletedTask;
     }
     internal event EventHandler? Requested;
 
-    internal void Run()
+    internal void SaveCatalogAs()
     {
         if (Requested is { } request)
         {
-            request(window, EventArgs.Empty);
+            request(catalogViewModel, EventArgs.Empty);
             return;
         }
 
-        window.CompleteSaveCatalogAs("catalog.scd");
+        catalogViewModel.CompleteSaveCatalogAs("catalog.scd");
     }
 }

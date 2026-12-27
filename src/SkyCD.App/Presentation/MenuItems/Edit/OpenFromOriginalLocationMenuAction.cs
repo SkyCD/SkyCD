@@ -10,10 +10,18 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class OpenFromOriginalLocationMenuAction(ILocalizationService localizer, MainWindowViewModel window, ActivePane pane)
-    : BuiltInMenuItem("skycd.open-from-original-location", AppUiKeys.OpenFromOriginalLocation, localizer)
+internal sealed class OpenFromOriginalLocationMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.open-from-original-location", AppUiKeys.OpenFromOriginalLocation, localizer), IContextualMenuItem
 {
-    public override bool CanExecuteInMenu => window.CanOpenFromOriginalLocation(pane);
+    private ActivePane pane;
+
+    internal OpenFromOriginalLocationMenuAction ForPane(ActivePane targetPane)
+    {
+        pane = targetPane;
+        return this;
+    }
+
+    public override bool CanExecuteInMenu => catalogViewModel.CanOpenFromOriginalLocation(pane);
     public override string? Key => "open_from_original_location";
     public override object? Parameter => pane;
 
@@ -26,23 +34,23 @@ internal sealed class OpenFromOriginalLocationMenuAction(ILocalizationService lo
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run();
+        OpenOriginalLocation();
         return Task.CompletedTask;
     }
-    internal void Run()
+    internal void OpenOriginalLocation()
     {
-        if (window.GetOriginalLocationEntry(pane) is not { } entry)
+        if (catalogViewModel.GetOriginalLocationEntry(pane) is not { } entry)
         {
             return;
         }
 
-        var attempt = window.OriginalLocations.Open(entry, window.GetAllCatalogEntries());
+        var attempt = catalogViewModel.OriginalLocations.Open(entry, catalogViewModel.GetAllCatalogEntries());
         if (attempt.Status is OriginalLocationStatus.Missing or OriginalLocationStatus.NoSourcePath)
         {
-            window.RequestSourcePaths(attempt.Target);
+            catalogViewModel.RequestSourcePaths(attempt.Target);
             return;
         }
 
-        window.ShowOriginalLocationResult(attempt);
+        catalogViewModel.ShowOriginalLocationResult(attempt);
     }
 }

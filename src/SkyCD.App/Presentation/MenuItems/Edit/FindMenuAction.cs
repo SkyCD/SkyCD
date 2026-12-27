@@ -10,13 +10,13 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class FindMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class FindMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.find", TextKeys.Find, localizer)
 {
     public override string? Description => Localizer.Get("core.menu.commands.find");
     public override string? Key => "edit_find";
     public override string? InputGesture => "Ctrl+F";
-    public override object? DisplayIcon => window.IsQuickFilterOpen ? '✓' : '\u00A0';
+    public override object? DisplayIcon => catalogViewModel.IsQuickFilterOpen ? '✓' : '\u00A0';
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
@@ -25,14 +25,14 @@ internal sealed class FindMenuAction(ILocalizationService localizer, MainWindowV
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Run();
+        OpenQuickFind();
         return Task.CompletedTask;
     }
     internal event EventHandler? Requested;
 
-    internal void Run()
+    internal void OpenQuickFind()
     {
-        window.IsQuickFilterOpen = true;
-        Requested?.Invoke(window, EventArgs.Empty);
+        catalogViewModel.IsQuickFilterOpen = true;
+        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
     }
 }

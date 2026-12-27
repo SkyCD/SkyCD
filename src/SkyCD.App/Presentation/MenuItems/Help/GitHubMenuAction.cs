@@ -9,7 +9,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Help;
 
-internal sealed class GitHubMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class GitHubMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.git-hub", TextKeys.ProjectAreaInGitHub, localizer)
 {
     public override string? Description => Localizer.Get("core.menu.commands.git_hub");
@@ -20,11 +20,11 @@ internal sealed class GitHubMenuAction(ILocalizationService localizer, MainWindo
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Run();
+        OpenGitHubProject();
         return Task.CompletedTask;
     }
     internal const string Url = "https://github.com/SkyCD/SkyCD";
 
-    internal void Run() => ProjectLinkLauncher.Open(window, Localizer, Url,
+    internal void OpenGitHubProject() => ProjectLinkLauncher.Open(catalogViewModel, Localizer, Url,
         TextKeys.OpeningGitHubProjectArea, TextKeys.FailedToOpenGitHubArea);
 }

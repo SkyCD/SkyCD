@@ -10,10 +10,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
-internal sealed class SaveCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class SaveCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.save-catalog", TextKeys.Save, localizer)
 {
-    public override bool CanExecuteInMenu => window.IsSaveEnabled;
+    public override bool CanExecuteInMenu => catalogViewModel.IsSaveEnabled;
     public override string? Description => Localizer.Get("core.menu.commands.save_catalog");
     public override string? InputGesture => "Ctrl+S";
 
@@ -26,25 +26,25 @@ internal sealed class SaveCatalogMenuAction(ILocalizationService localizer, Main
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run();
+        SaveCatalog();
         return Task.CompletedTask;
     }
     internal event EventHandler? Requested;
 
-    internal void Run()
+    internal void SaveCatalog()
     {
         if (Requested is { } request)
         {
-            request(window, EventArgs.Empty);
+            request(catalogViewModel, EventArgs.Empty);
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(window.CurrentCatalogPath))
+        if (string.IsNullOrWhiteSpace(catalogViewModel.CurrentCatalogPath))
         {
-            window.StatusText = Localizer.Get(TextKeys.UseSaveAsToSelectFileLocation);
+            catalogViewModel.StatusText = Localizer.Get(TextKeys.UseSaveAsToSelectFileLocation);
             return;
         }
 
-        window.CompleteSaveCatalog(window.CurrentCatalogPath);
+        catalogViewModel.CompleteSaveCatalog(catalogViewModel.CurrentCatalogPath);
     }
 }

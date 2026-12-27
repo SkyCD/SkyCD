@@ -10,13 +10,21 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class RenameMenuAction(ILocalizationService localizer, MainWindowViewModel window, ActivePane pane)
-    : IBuiltInMenuItem, IPositionedMenuItem, IMenuPluginCapability
+internal sealed class RenameMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : IContextualMenuItem, IPositionedMenuItem, IMenuPluginCapability
 {
-    internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel window) =>
+    private ActivePane pane;
+
+    internal RenameMenuAction ForPane(ActivePane targetPane)
+    {
+        pane = targetPane;
+        return this;
+    }
+
+    internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel catalogViewModel) =>
     [
-        window.CreateMenuAction<RenameMenuAction>(ActivePane.Browser),
-        window.CreateMenuAction<RenameMenuAction>(ActivePane.Tree)
+        catalogViewModel.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Browser),
+        catalogViewModel.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Tree)
     ];
 
     public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
@@ -27,7 +35,7 @@ internal sealed class RenameMenuAction(ILocalizationService localizer, MainWindo
     public string Title => localizer.Get(TextKeys.Rename);
     public int Order => 10;
     public byte[] Icon => [];
-    public bool CanExecuteInMenu => CanRename(window, pane);
+    public bool CanExecuteInMenu => CanRename(catalogViewModel, pane);
     public string? Description => localizer.Get("core.menu.commands.rename");
     public object Parameter => pane == ActivePane.Tree ? "tree" : "list";
     public string? InputGesture => null;
@@ -43,26 +51,26 @@ internal sealed class RenameMenuAction(ILocalizationService localizer, MainWindo
     public Task ExecuteAsync(ICatalog catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Run();
+        BeginRename();
         return Task.CompletedTask;
     }
 
-    internal static bool CanRename(MainWindowViewModel window, ActivePane pane) =>
+    internal static bool CanRename(MainWindowViewModel catalogViewModel, ActivePane pane) =>
         pane == ActivePane.Tree
-            ? window.CanRenameTreeNode(window.SelectedTreeNode)
-            : window.CanRenameBrowserItem(window.SelectedBrowserItem);
+            ? catalogViewModel.CanRenameTreeNode(catalogViewModel.SelectedTreeNode)
+            : catalogViewModel.CanRenameBrowserItem(catalogViewModel.SelectedBrowserItem);
 
-    internal void Run()
+    internal void BeginRename()
     {
         if (CanExecuteInMenu)
         {
             if (pane == ActivePane.Tree)
             {
-                window.BeginRename(window.SelectedTreeNode!);
+                catalogViewModel.BeginRename(catalogViewModel.SelectedTreeNode!);
             }
             else
             {
-                window.BeginBrowserItemRename(window.SelectedBrowserItem!);
+                catalogViewModel.BeginBrowserItemRename(catalogViewModel.SelectedBrowserItem!);
             }
         }
 

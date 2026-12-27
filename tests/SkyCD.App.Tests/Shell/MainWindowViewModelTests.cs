@@ -2090,12 +2090,52 @@ public class MainWindowViewModelTests
         container.RegisterInstance<ILocalizationService>(localizer);
 
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
-            TestCatalogEntries.Default(), container.Resolve<BuiltInMenuActionFactory>());
+            TestCatalogEntries.Default(), container);
 
         Assert.Equal("Create a catalog from the test container", FileMenuItem(vm, "skycd.new-catalog").Header);
         var statusBar = Assert.Single(vm.ViewMenuItems, item => item.Key == "statusbar");
         vm.IsStatusBarVisible = !vm.IsStatusBarVisible;
         Assert.Equal("Test status bar", statusBar.Header);
+    }
+
+    [Fact]
+    public void MenuActionsResolveTheCatalogViewModelFromTheirOwnScope()
+    {
+        using var services = new Container();
+        services.RegisterInstance<ILocalizationService>(new LocalizationService(languageDirectory: string.Empty));
+        services.RegisterDelegate<MainWindowViewModel>(_ =>
+            throw new InvalidOperationException("Menu actions must resolve the catalog from their scope."));
+        BuiltInMenuActionRegistrator.RegisterServices(services);
+
+        using var first = MainWindowViewModel.CreateForInMemoryCatalog([], services);
+        using var second = MainWindowViewModel.CreateForInMemoryCatalog([], services);
+        var firstRequests = 0;
+        var secondRequests = 0;
+        first.AddToListRequested += (sender, _) =>
+        {
+            Assert.Same(first, sender);
+            firstRequests++;
+        };
+        second.AddToListRequested += (sender, _) =>
+        {
+            Assert.Same(second, sender);
+            secondRequests++;
+        };
+
+        first.ResolveMenuAction<AddMenuAction>().RequestAddToList();
+        second.ResolveMenuAction<AddMenuAction>().RequestAddToList();
+
+        Assert.Equal(1, firstRequests);
+        Assert.Equal(1, secondRequests);
+        Assert.Same(first.ResolveMenuAction<AddMenuAction>(), first.ResolveMenuAction<AddMenuAction>());
+        var browserRename = first.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Browser);
+        var treeRename = first.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Tree);
+        Assert.Equal("list", browserRename.Parameter);
+        Assert.Equal("tree", treeRename.Parameter);
+
+        first.Dispose();
+        second.ResolveMenuAction<AddMenuAction>().RequestAddToList();
+        Assert.Equal(2, secondRequests);
     }
 
     [Fact]
@@ -2218,8 +2258,8 @@ public class MainWindowViewModelTests
         var catalog = new CatalogItemCollection([]);
         var name = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.NameId)!;
         var size = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.SizeId)!;
-        IMenuItem visibility = vm.CreateMenuAction<DetailsColumnVisibilityMenuAction>(name);
-        IMenuItem sort = vm.CreateMenuAction<SortByColumnMenuAction>(size, vm.IsSortBySizeChecked);
+        IMenuItem visibility = vm.ResolveMenuAction<DetailsColumnVisibilityMenuAction>().ForColumn(name);
+        IMenuItem sort = vm.ResolveMenuAction<SortByColumnMenuAction>().ForColumn(size, vm.IsSortBySizeChecked);
 
         Assert.False(await visibility.IsEnabledAsync(catalog));
         await visibility.ExecuteAsync(catalog, CancellationToken.None);

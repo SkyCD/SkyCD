@@ -92,7 +92,7 @@ internal static class DesktopServiceRegistrator
         registrator.Register<OpenCatalogState>(Reuse.Singleton);
         registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);
         registrator.RegisterDelegate<MainWindowViewModel>(static resolver => new MainWindowViewModel(
-            resolver.Resolve<RepositoryManager>(), resolver.Resolve<BuiltInMenuActionFactory>()), Reuse.Singleton);
+            resolver.Resolve<RepositoryManager>(), resolver), Reuse.Singleton);
         registrator.Register<MainWindow>(Reuse.Singleton);
     }
 }

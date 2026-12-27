@@ -13,9 +13,16 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindowViewModel window,
-    DeleteMenuAction.Placement placement) : IBuiltInMenuItem, IPositionedMenuItem, IMenuPluginCapability
+internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel) : IContextualMenuItem, IPositionedMenuItem, IMenuPluginCapability
 {
+    private Placement placement;
+
+    internal DeleteMenuAction AtPlacement(Placement targetPlacement)
+    {
+        placement = targetPlacement;
+        return this;
+    }
+
     internal enum Placement
     {
         Edit,
@@ -23,11 +30,11 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
         Tree
     }
 
-    internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel window) =>
+    internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel catalogViewModel) =>
     [
-        window.CreateMenuAction<DeleteMenuAction>(Placement.Edit),
-        window.CreateMenuAction<DeleteMenuAction>(Placement.Browser),
-        window.CreateMenuAction<DeleteMenuAction>(Placement.Tree)
+        catalogViewModel.ResolveMenuAction<DeleteMenuAction>().AtPlacement(Placement.Edit),
+        catalogViewModel.ResolveMenuAction<DeleteMenuAction>().AtPlacement(Placement.Browser),
+        catalogViewModel.ResolveMenuAction<DeleteMenuAction>().AtPlacement(Placement.Tree)
     ];
 
     public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => placement == Placement.Edit ? [this] : [];
@@ -48,7 +55,7 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
     public string Title => localizer.Get(TextKeys.Delete);
     public int Order => 20;
     public byte[] Icon => [];
-    public bool CanExecuteInMenu => window.CanDeleteItem(Parameter);
+    public bool CanExecuteInMenu => catalogViewModel.CanDeleteItem(Parameter);
     public string? Description => localizer.Get("core.menu.commands.delete_item");
     public object? Parameter => placement switch
     {
@@ -70,15 +77,15 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
     {
         cancellationToken.ThrowIfCancellationRequested();
         return CanExecuteInMenu
-            ? RunAsync(Parameter)
+            ? DeleteSelectionAsync(Parameter)
             : Task.CompletedTask;
     }
-    internal async Task RunAsync(object? parameter)
+    internal async Task DeleteSelectionAsync(object? parameter)
     {
-        var targetPane = window.ResolveTargetPane(parameter);
-        var browserItems = targetPane == ActivePane.Browser ? window.GetSelectedBrowserItems() : [];
+        var targetPane = catalogViewModel.ResolveTargetPane(parameter);
+        var browserItems = targetPane == ActivePane.Browser ? catalogViewModel.GetSelectedBrowserItems() : [];
         // No ConfigureAwait(false): the deletion below touches UI-bound state and must resume on the caller's context.
-        if (window.DeleteConfirmation is { } confirm && !await ConfirmDeleteAsync(confirm, targetPane, browserItems))
+        if (catalogViewModel.DeleteConfirmation is { } confirm && !await ConfirmDeleteAsync(confirm, targetPane, browserItems))
         {
             return;
         }
@@ -87,17 +94,17 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
         {
             if (targetPane == ActivePane.Tree)
             {
-                await window.DeleteSelectedTreeNodeAsync();
+                await catalogViewModel.DeleteSelectedTreeNodeAsync();
             }
             else
             {
-                await window.DeleteSelectedBrowserItemsAsync(browserItems);
+                await catalogViewModel.DeleteSelectedBrowserItemsAsync(browserItems);
             }
         }
         catch (Exception exception)
         {
-            window.EndDeleteProgress();
-            window.StatusText = localizer.Format(TextKeys.DeleteFailed,
+            catalogViewModel.EndDeleteProgress();
+            catalogViewModel.StatusText = localizer.Format(TextKeys.DeleteFailed,
                 PresentationExceptionText.Describe(exception.GetBaseException()));
         }
     }
@@ -108,7 +115,7 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
         string question;
         if (targetPane == ActivePane.Tree)
         {
-            if (window.SelectedTreeNode is not { } node || !window.CanDeleteTreeNode(node))
+            if (catalogViewModel.SelectedTreeNode is not { } node || !catalogViewModel.CanDeleteTreeNode(node))
             {
                 return true;
             }

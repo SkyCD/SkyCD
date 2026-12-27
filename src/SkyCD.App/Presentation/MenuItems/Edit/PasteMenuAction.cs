@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class PasteMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class PasteMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.paste", TextKeys.Paste, localizer)
 {
-    public override bool CanExecuteInMenu => window.IsPasteEnabled;
+    public override bool CanExecuteInMenu => catalogViewModel.IsPasteEnabled;
     public override string? Description => Localizer.Get("core.menu.commands.paste");
     public override string? InputGesture => "Ctrl+V";
     public override string? HotKey => null;
@@ -26,14 +26,14 @@ internal sealed class PasteMenuAction(ILocalizationService localizer, MainWindow
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run();
+        ReportPasteUnavailable();
         return Task.CompletedTask;
     }
-    internal void Run()
+    internal void ReportPasteUnavailable()
     {
-        if (window.ClipboardItem is not null)
+        if (catalogViewModel.ClipboardItem is not null)
         {
-            window.StatusText = Localizer.Get(TextKeys.PasteUnavailable);
+            catalogViewModel.StatusText = Localizer.Get(TextKeys.PasteUnavailable);
         }
     }
 }

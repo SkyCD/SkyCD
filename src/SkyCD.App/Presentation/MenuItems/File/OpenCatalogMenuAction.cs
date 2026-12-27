@@ -10,14 +10,14 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
-internal sealed class OpenCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class OpenCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.open-catalog", TextKeys.Open, localizer)
 {
     public override bool CanExecuteInMenu => Enabled;
     public override string? Description => Localizer.Get("core.menu.commands.open_catalog");
     public override string? Key => "file_open";
     public override string? InputGesture => "Ctrl+O";
-    public override bool Enabled => window.IsOpenEnabled;
+    public override bool Enabled => catalogViewModel.IsOpenEnabled;
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
@@ -28,19 +28,19 @@ internal sealed class OpenCatalogMenuAction(ILocalizationService localizer, Main
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run();
+        OpenCatalog();
         return Task.CompletedTask;
     }
     internal event EventHandler? Requested;
 
-    internal void Run()
+    internal void OpenCatalog()
     {
         if (Requested is { } request)
         {
-            request(window, EventArgs.Empty);
+            request(catalogViewModel, EventArgs.Empty);
             return;
         }
 
-        window.CompleteOpenCatalog();
+        catalogViewModel.CompleteOpenCatalog();
     }
 }

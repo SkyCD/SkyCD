@@ -10,17 +10,26 @@ using Avalonia.Controls;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class DetailsColumnVisibilityMenuAction(ILocalizationService localizer, MainWindowViewModel window, DetailsColumnDefinition definition)
-    : BuiltInMenuItem($"skycd.details-column-visibility.{definition.Id}", string.Empty, localizer)
+internal sealed class DetailsColumnVisibilityMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.details-column-visibility", string.Empty, localizer), IContextualMenuItem
 {
+    private DetailsColumnDefinition? definition;
+
+    internal DetailsColumnVisibilityMenuAction ForColumn(DetailsColumnDefinition column)
+    {
+        definition = column;
+        return this;
+    }
+
+    public override string CommandId => definition is { } column ? $"skycd.details-column-visibility.{column.Id}" : base.CommandId;
     public override bool CanExecuteInMenu => Enabled;
-    public override string? Description => Localizer.Format(definition.IsRequired
+    public override string? Description => Localizer.Format(definition?.IsRequired == true
         ? "core.menu.commands.required_column"
         : "core.menu.commands.column_visibility", MnemonicText.Strip(Title));
-    public override string? Key => "details_column_" + definition.Id;
-    public override string Title => GetTitle(definition);
-    public override bool Enabled => !definition.IsRequired;
-    public override object? Parameter => definition.Id;
+    public override string? Key => definition is { } column ? "details_column_" + column.Id : null;
+    public override string Title => definition is { } column ? GetTitle(column) : string.Empty;
+    public override bool Enabled => definition is { IsRequired: false };
+    public override object? Parameter => definition?.Id;
     public override MenuItemToggleType ToggleType => MenuItemToggleType.CheckBox;
 
     internal void UpdatePresentation(MainMenuItemViewModel item, DetailsColumnDefinition definition, bool isVisible)
@@ -47,15 +56,15 @@ internal sealed class DetailsColumnVisibilityMenuAction(ILocalizationService loc
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run();
+        ToggleColumnVisibility();
         return Task.CompletedTask;
     }
-    internal void Run()
+    internal void ToggleColumnVisibility()
     {
-        if (!definition.IsRequired && window.FindDetailsColumnSetting(definition.Id) is { } setting)
+        if (definition is { IsRequired: false } column && catalogViewModel.FindDetailsColumnSetting(column.Id) is { } setting)
         {
             setting.IsVisible = !setting.IsVisible;
-            window.NotifyDetailsColumnVisibilityChanged();
+            catalogViewModel.NotifyDetailsColumnVisibilityChanged();
         }
     }
 }

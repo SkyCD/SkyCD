@@ -9,12 +9,12 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class StatusBarMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class StatusBarMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.status-bar", TextKeys.StatusBar, localizer)
 {
     public override string? Description => Localizer.Get("core.menu.commands.status_bar");
     public override string? Key => "statusbar";
-    public override object? DisplayIcon => window.IsStatusBarVisible ? '✓' : '\u00A0';
+    public override object? DisplayIcon => catalogViewModel.IsStatusBarVisible ? '✓' : '\u00A0';
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
@@ -23,11 +23,11 @@ internal sealed class StatusBarMenuAction(ILocalizationService localizer, MainWi
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Run();
+        ToggleStatusBar();
         return Task.CompletedTask;
     }
-    internal void Run()
+    internal void ToggleStatusBar()
     {
-        window.IsStatusBarVisible = !window.IsStatusBarVisible;
+        catalogViewModel.IsStatusBarVisible = !catalogViewModel.IsStatusBarVisible;
     }
 }

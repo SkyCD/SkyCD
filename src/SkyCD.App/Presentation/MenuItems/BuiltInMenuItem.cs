@@ -10,7 +10,7 @@ namespace SkyCD.Presentation.MenuItems;
 
 internal abstract class BuiltInMenuItem(string commandId, string titleKey, ILocalizationService localizer) : IBuiltInMenuItem
 {
-    public string CommandId => commandId;
+    public virtual string CommandId => commandId;
     protected ILocalizationService Localizer => localizer;
     public virtual string Title => Localizer.Get(titleKey);
     public byte[] Icon => [];

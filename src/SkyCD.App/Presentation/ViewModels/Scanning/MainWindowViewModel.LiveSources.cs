@@ -41,7 +41,7 @@ public partial class MainWindowViewModel
 
     [RelayCommand]
     private void ChangeLiveSourceDestination(string id) =>
-        CreateMenuAction<LiveSourceDestinationMenuAction>(id).Run();
+        ResolveMenuAction<LiveSourceDestinationMenuAction>().ForFolder(id).RequestDestinationDialog();
 
     internal void RequestLiveSourceDestinationDialog(string id) => LiveSourceDestinationRequested?.Invoke(id);
 

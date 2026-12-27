@@ -9,9 +9,17 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Sources;
 
-internal sealed class LiveSourceDestinationMenuAction(ILocalizationService localizer, MainWindowViewModel window, string folderId)
-    : BuiltInMenuItem("skycd.live-source-destination", AppUiKeys.LiveSourceDestination, localizer)
+internal sealed class LiveSourceDestinationMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.live-source-destination", AppUiKeys.LiveSourceDestination, localizer), IContextualMenuItem
 {
+    private string folderId = string.Empty;
+
+    internal LiveSourceDestinationMenuAction ForFolder(string id)
+    {
+        folderId = id;
+        return this;
+    }
+
     public override object? Parameter => folderId;
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
@@ -21,8 +29,8 @@ internal sealed class LiveSourceDestinationMenuAction(ILocalizationService local
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Run();
+        RequestDestinationDialog();
         return Task.CompletedTask;
     }
-    internal void Run() => window.RequestLiveSourceDestinationDialog(folderId);
+    internal void RequestDestinationDialog() => catalogViewModel.RequestLiveSourceDestinationDialog(folderId);
 }

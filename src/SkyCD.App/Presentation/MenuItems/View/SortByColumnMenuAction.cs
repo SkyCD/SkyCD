@@ -9,13 +9,27 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class SortByColumnMenuAction(ILocalizationService localizer, MainWindowViewModel window, DetailsColumnDefinition column, bool isChecked)
-    : BuiltInMenuItem($"skycd.sort-by-column.{column.Id}", string.Empty, localizer)
+internal sealed class SortByColumnMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.sort-by-column", string.Empty, localizer), IContextualMenuItem
 {
-    public override string? Description => MainWindowViewModel.DescribeSortCriterion(column.Id, MnemonicText.Strip(Title), Localizer);
-    public override string Title => Localizer.Get(column.MenuHeaderKey ?? column.HeaderKey);
-    public override string? Key => "sort_" + column.Id;
-    public override object? Parameter => column.Id;
+    private DetailsColumnDefinition? column;
+    private bool isChecked;
+
+    internal SortByColumnMenuAction ForColumn(DetailsColumnDefinition definition, bool selected)
+    {
+        column = definition;
+        isChecked = selected;
+        return this;
+    }
+
+    public override bool CanExecuteInMenu => column is not null;
+    public override string CommandId => column is { } definition ? $"skycd.sort-by-column.{definition.Id}" : base.CommandId;
+    public override string? Description => MainWindowViewModel.DescribeSortCriterion(column?.Id, MnemonicText.Strip(Title), Localizer);
+    public override string Title => column is { } definition
+        ? Localizer.Get(definition.MenuHeaderKey ?? definition.HeaderKey)
+        : string.Empty;
+    public override string? Key => column is { } definition ? "sort_" + definition.Id : null;
+    public override object? Parameter => column?.Id;
     public override object? DisplayIcon => isChecked ? '✓' : '\u00A0';
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
@@ -25,29 +39,33 @@ internal sealed class SortByColumnMenuAction(ILocalizationService localizer, Mai
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Apply(window, column.Id, toggleDirection: false, Localizer);
+        if (column is { } definition)
+        {
+            Apply(catalogViewModel, definition.Id, toggleDirection: false, Localizer);
+        }
+
         return Task.CompletedTask;
     }
-    internal static void Apply(MainWindowViewModel window, string? columnId, bool toggleDirection,
+    internal static void Apply(MainWindowViewModel catalogViewModel, string? columnId, bool toggleDirection,
         ILocalizationService localizer)
     {
-        var selected = window.GetSelectedBrowserItems();
+        var selected = catalogViewModel.GetSelectedBrowserItems();
         var mode = MainWindowViewModel.NormalizeSortMode(columnId);
-        if (window.IsSortMode(mode))
+        if (catalogViewModel.IsSortMode(mode))
         {
-            window.CurrentSortMode = mode;
+            catalogViewModel.CurrentSortMode = mode;
             if (toggleDirection)
             {
-                window.IsSortDescending = !window.IsSortDescending;
+                catalogViewModel.IsSortDescending = !catalogViewModel.IsSortDescending;
             }
         }
         else
         {
-            window.CurrentSortMode = mode;
-            window.IsSortDescending = false;
+            catalogViewModel.CurrentSortMode = mode;
+            catalogViewModel.IsSortDescending = false;
         }
 
-        window.RefreshBrowserItemsForSelection(selectionToRestore: selected);
-        window.ShowTransientStatus(localizer.Format(TextKeys.ArrangeIconsBy, MainWindowViewModel.GetSortColumnLabel(mode)));
+        catalogViewModel.RefreshBrowserItemsForSelection(selectionToRestore: selected);
+        catalogViewModel.ShowTransientStatus(localizer.Format(TextKeys.ArrangeIconsBy, MainWindowViewModel.GetSortColumnLabel(mode)));
     }
 }

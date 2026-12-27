@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class CopyMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class CopyMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.copy", TextKeys.Copy, localizer)
 {
-    public override bool CanExecuteInMenu => window.CanCopy("tree");
+    public override bool CanExecuteInMenu => catalogViewModel.CanCopy("tree");
     public override string? Description => Localizer.Get("core.menu.commands.copy");
     public override string? InputGesture => "Ctrl+C";
     public override object? Parameter => "tree";
@@ -27,15 +27,15 @@ internal sealed class CopyMenuAction(ILocalizationService localizer, MainWindowV
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run("tree");
+        CopySelectionToClipboard("tree");
         return Task.CompletedTask;
     }
-    internal void Run(object? targetPane)
+    internal void CopySelectionToClipboard(object? targetPane)
     {
-        if (window.GetCopyTarget(targetPane) is { } target)
+        if (catalogViewModel.GetCopyTarget(targetPane) is { } target)
         {
-            window.ClipboardItem = target;
-            window.ShowTransientStatus(Localizer.Format(TextKeys.Copied, target.Name));
+            catalogViewModel.ClipboardItem = target;
+            catalogViewModel.ShowTransientStatus(Localizer.Format(TextKeys.Copied, target.Name));
         }
     }
 }

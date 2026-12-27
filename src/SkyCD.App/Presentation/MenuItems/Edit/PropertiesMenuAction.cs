@@ -10,10 +10,18 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class PropertiesMenuAction(ILocalizationService localizer, MainWindowViewModel window, bool mainMenu)
-    : BuiltInMenuItem("skycd.properties", TextKeys.Properties, localizer)
+internal sealed class PropertiesMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.properties", TextKeys.Properties, localizer), IContextualMenuItem
 {
-    public override bool CanExecuteInMenu => window.IsPropertiesEnabled;
+    private bool mainMenu;
+
+    internal PropertiesMenuAction InMainMenu()
+    {
+        mainMenu = true;
+        return this;
+    }
+
+    public override bool CanExecuteInMenu => catalogViewModel.IsPropertiesEnabled;
     public override string? Description => Localizer.Get("core.menu.commands.properties");
     public override string? InputGesture => mainMenu ? "Alt+Enter" : null;
 
@@ -26,36 +34,36 @@ internal sealed class PropertiesMenuAction(ILocalizationService localizer, MainW
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run(null);
+        ShowProperties(null);
         return Task.CompletedTask;
     }
-    internal void Run(string? initialDetailsTabKey)
+    internal void ShowProperties(string? initialDetailsTabKey)
     {
-        if (!window.IsPropertiesEnabled)
+        if (!catalogViewModel.IsPropertiesEnabled)
         {
             return;
         }
 
-        if (!window.TryBuildPropertiesDialog(out var dialog, initialDetailsTabKey))
+        if (!catalogViewModel.TryBuildPropertiesDialog(out var dialog, initialDetailsTabKey))
         {
-            window.StatusText = Localizer.Get(TextKeys.UnknownSelectedObject);
+            catalogViewModel.StatusText = Localizer.Get(TextKeys.UnknownSelectedObject);
             return;
         }
 
-        var isTreeProperties = window.ActivePane == ActivePane.Tree && window.SelectedTreeNode is not null;
+        var isTreeProperties = catalogViewModel.ActivePane == ActivePane.Tree && catalogViewModel.SelectedTreeNode is not null;
         var selectedId = isTreeProperties
-            ? window.SelectedTreeNode?.Key
-            : window.SelectedBrowserItem?.Id ?? window.SelectedTreeNode?.Key;
+            ? catalogViewModel.SelectedTreeNode?.Key
+            : catalogViewModel.SelectedBrowserItem?.Id ?? catalogViewModel.SelectedTreeNode?.Key;
 
-        if (selectedId is not null && window.GetInternetSource(selectedId) is { } source)
+        if (selectedId is not null && catalogViewModel.GetInternetSource(selectedId) is { } source)
         {
             dialog.InitializeInternetSourceSettings(InternetSourceRefreshSettings.ReadInterval(source),
                 source.Properties.GetValueOrDefault(InternetSourceRefreshSettings.ErrorKey) as string);
         }
 
-        window.PreparePropertiesDialog(dialog, selectedId, isTreeProperties);
+        catalogViewModel.PreparePropertiesDialog(dialog, selectedId, isTreeProperties);
 
-        window.RequestPropertiesDialog(new PropertiesDialogRequestedEventArgs
+        catalogViewModel.RequestPropertiesDialog(new PropertiesDialogRequestedEventArgs
         {
             Dialog = dialog,
             Complete = (accepted, comments) =>

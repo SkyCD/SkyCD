@@ -12,10 +12,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class RedoMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class RedoMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.redo", TextKeys.Redo, localizer)
 {
-    public override bool CanExecuteInMenu => window.CanRedo;
+    public override bool CanExecuteInMenu => catalogViewModel.CanRedo;
     public override string? Description => Localizer.Get("core.menu.commands.redo");
     public override string? InputGesture => OperatingSystem.IsMacOS() ? "Meta+Shift+Z" : "Ctrl+Y";
 
@@ -28,38 +28,38 @@ internal sealed class RedoMenuAction(ILocalizationService localizer, MainWindowV
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        return RunAsync();
+        return RedoLastEditAsync();
     }
-    internal async Task RunAsync()
+    internal async Task RedoLastEditAsync()
     {
-        if (window.UndoManager is null)
+        if (catalogViewModel.UndoManager is null)
         {
             return;
         }
 
-        var actionName = window.UndoManager.RedoActionName;
-        var selectedIds = window.GetSelectedBrowserItems().Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+        var actionName = catalogViewModel.UndoManager.RedoActionName;
+        var selectedIds = catalogViewModel.GetSelectedBrowserItems().Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
         try
         {
-            await window.UndoManager.RedoAsync();
+            await catalogViewModel.UndoManager.RedoAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            window.UpdateUndoRedoState();
-            window.StatusText = Localizer.Format(TextKeys.RedoFailed, PresentationExceptionText.Describe(exception));
+            catalogViewModel.UpdateUndoRedoState();
+            catalogViewModel.StatusText = Localizer.Format(TextKeys.RedoFailed, PresentationExceptionText.Describe(exception));
             return;
         }
 
-        window.SelectedBrowserItem = null;
-        window.SelectedBrowserItems = new List<CatalogDocument>();
+        catalogViewModel.SelectedBrowserItem = null;
+        catalogViewModel.SelectedBrowserItems = new List<CatalogDocument>();
 
-        window.UpdateUndoRedoState();
-        window.RefreshTreeNodes();
-        window.RefreshBrowserItemsForSelection();
-        window.RestoreHistorySelection(selectedIds);
+        catalogViewModel.UpdateUndoRedoState();
+        catalogViewModel.RefreshTreeNodes();
+        catalogViewModel.RefreshBrowserItemsForSelection();
+        catalogViewModel.RestoreHistorySelection(selectedIds);
 
-        window.IsDirtyDocument = window.UndoManager.IsDirty;
-        window.NotifyLiveSourceFoldersChanged();
-        window.ShowTransientStatus(Localizer.Format(TextKeys.RedoCompleted, actionName ?? string.Empty));
+        catalogViewModel.IsDirtyDocument = catalogViewModel.UndoManager.IsDirty;
+        catalogViewModel.NotifyLiveSourceFoldersChanged();
+        catalogViewModel.ShowTransientStatus(Localizer.Format(TextKeys.RedoCompleted, actionName ?? string.Empty));
     }
 }

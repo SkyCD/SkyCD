@@ -10,13 +10,13 @@ using SkyCD.UI.Controls.Lists;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class TilesMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class TilesMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.tiles", TextKeys.Tiles, localizer)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override string? Key => "view_tiles";
     public override object? Parameter => "Tiles";
-    public override object? DisplayIcon => window.IsTilesViewChecked ? '✓' : '\u00A0';
+    public override object? DisplayIcon => catalogViewModel.IsTilesViewChecked ? '✓' : '\u00A0';
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
@@ -25,7 +25,7 @@ internal sealed class TilesMenuAction(ILocalizationService localizer, MainWindow
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ViewModeSelection.Apply(window, BrowserViewMode.Tiles, Localizer);
+        ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.Tiles, Localizer);
         return Task.CompletedTask;
     }
 }

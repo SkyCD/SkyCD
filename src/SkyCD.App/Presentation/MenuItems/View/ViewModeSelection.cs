@@ -7,9 +7,9 @@ namespace SkyCD.Presentation.MenuItems.View;
 
 internal static class ViewModeSelection
 {
-    internal static void Apply(MainWindowViewModel window, BrowserViewMode mode, ILocalizationService localizer)
+    internal static void Apply(MainWindowViewModel catalogViewModel, BrowserViewMode mode, ILocalizationService localizer)
     {
-        window.CurrentViewMode = mode;
+        catalogViewModel.CurrentViewMode = mode;
         var title = mode switch
         {
             BrowserViewMode.SmallIcons => localizer.Get(TextKeys.SmallIcons),
@@ -19,6 +19,6 @@ internal static class ViewModeSelection
             BrowserViewMode.Details => localizer.Get(TextKeys.Details2),
             _ => mode.ToString()
         };
-        window.ShowTransientStatus(localizer.Format(TextKeys.ViewMode, title));
+        catalogViewModel.ShowTransientStatus(localizer.Format(TextKeys.ViewMode, title));
     }
 }

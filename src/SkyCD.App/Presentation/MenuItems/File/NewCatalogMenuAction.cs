@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
-internal sealed class NewCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class NewCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.new-catalog", TextKeys.New, localizer)
 {
     public override string? Description => Localizer.Get("core.menu.commands.new_catalog");
@@ -23,19 +23,19 @@ internal sealed class NewCatalogMenuAction(ILocalizationService localizer, MainW
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Run();
+        StartNewCatalog();
         return Task.CompletedTask;
     }
     internal event EventHandler? Requested;
 
-    internal void Run()
+    internal void StartNewCatalog()
     {
         if (Requested is { } request)
         {
-            request(window, EventArgs.Empty);
+            request(catalogViewModel, EventArgs.Empty);
             return;
         }
 
-        window.CompleteNewCatalog();
+        catalogViewModel.CompleteNewCatalog();
     }
 }

@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class ExpandMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+internal sealed class ExpandMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.expand", TextKeys.Expand, localizer)
 {
-    public override bool CanExecuteInMenu => window.CanExpandSelection("tree");
+    public override bool CanExecuteInMenu => catalogViewModel.CanExpandSelection("tree");
     public override string? Description => Localizer.Get("core.menu.commands.expand");
     public override object? Parameter => "tree";
 
@@ -25,16 +25,16 @@ internal sealed class ExpandMenuAction(ILocalizationService localizer, MainWindo
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Run("tree");
+        ExpandFolder("tree");
         return Task.CompletedTask;
     }
-    internal void Run(string? pane)
+    internal void ExpandFolder(string? pane)
     {
-        if (window.TryResolveContextNode(pane, out var target))
+        if (catalogViewModel.TryResolveContextNode(pane, out var target))
         {
             target.IsExpanded = true;
-            window.SelectedTreeNode = target;
-            window.ShowTransientStatus(Localizer.Format(TextKeys.Expanded, target.Title));
+            catalogViewModel.SelectedTreeNode = target;
+            catalogViewModel.ShowTransientStatus(Localizer.Format(TextKeys.Expanded, target.Title));
         }
     }
 }
