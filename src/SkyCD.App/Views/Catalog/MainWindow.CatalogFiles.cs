@@ -45,13 +45,13 @@ public partial class MainWindow
 {
     internal static (string Title, string Question, QuestionButtons Buttons, IReadOnlyList<string> Details) BuildSaveDataLossQuestion(CatalogSavePreview preview)
     {
-        var localization = LocalizationService.Current;
+        var localization = ServiceProvider.ResolveHost<ILocalizationService>();
         return (
             localization.Get(AppUiKeys.SaveDataLoss),
             localization.Format(AppUiKeys.SaveDataLossIntro,
                 preview.FormatDisplayName),
             QuestionButtons.SaveAnywayCancel,
-            preview.Items.GetTranslatedItems(new HostDataLossTranslationService()).ToArray());
+            preview.Items.GetTranslatedItems(key => localization.Get(key), localization.Format).ToArray());
     }
 
     internal static FilePickerSaveOptions BuildExportPickerOptions(
