@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.App.Icons;
 using SkyCD.App.Marketplace;
 using SkyCD.App.Plugins;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Configuration;

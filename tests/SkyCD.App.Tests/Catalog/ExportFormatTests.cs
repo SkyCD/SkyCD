@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.App.Views;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;

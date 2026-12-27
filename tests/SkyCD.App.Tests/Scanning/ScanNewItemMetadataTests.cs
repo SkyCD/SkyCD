@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Couchbase.Lite;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;

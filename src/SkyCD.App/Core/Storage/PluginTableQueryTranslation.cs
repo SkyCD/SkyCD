@@ -5,8 +5,11 @@ using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Parameters = Couchbase.Lite.Query.Parameters;
 using SkyCD.Core.Storage.Exceptions;
+using SkyCD.Documents;
+using SkyCD.SDK.Database.ActionLog;
 using SkyCD.Plugin.Runtime.Storage;
 
 namespace SkyCD.Core.Storage;
@@ -122,13 +125,21 @@ internal sealed class PluginTableQueryTranslation(Type recordType)
 
     private string CompareFieldWithValue(string field, object? value, ParameterExpression record)
     {
-        _ = record;
         if (value is null)
         {
             return $"(IFMISSINGORNULL({field}, NULL) IS NULL)";
         }
 
-        return $"IFMISSINGORNULL({field} = {Bind(value)}, FALSE)";
+        var parameter = Bind(value);
+        if (record.Type == typeof(IActionLogItem) && value is Type modelType &&
+            modelType.Assembly == typeof(ActionLogItem).Assembly && modelType.FullName is { } name)
+        {
+            // Action log records retain the assembly identity used when they were written.
+            var historicalIdentity = Bind($"^{Regex.Escape(name)}, (SkyCD[.]Core|SkyCD[.]Documents)(,|$)");
+            return $"IFMISSINGORNULL(({field} = {parameter} OR REGEXP_CONTAINS({field}, {historicalIdentity})), FALSE)";
+        }
+
+        return $"IFMISSINGORNULL({field} = {parameter}, FALSE)";
     }
 
     private string CompareOrdered(BinaryExpression comparison, ParameterExpression record, string operation,

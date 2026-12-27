@@ -1,7 +1,7 @@
 using DryIoc;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Documents;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
 

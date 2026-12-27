@@ -1,12 +1,10 @@
-using SkyCD.App.Localization;
 using SkyCD.Core.Localization;
 using System;
 using System.Globalization;
 using System.Linq;
 using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Core.DependencyInjection;
-using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Host.SettingsFixture;
@@ -25,7 +23,9 @@ public sealed class LocalizationHostIntegrationTests
     [Fact]
     public void SharedHostRegistration_IsAvailableToSiblingContainersAndPluginRefresh()
     {
-        ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
+        var localizer = ServiceProvider.ResolveHost<ILocalizationService>();
+        Assert.Same(LocalizationService.Current, localizer);
+        Assert.Equal("Catalog password", localizer.Get(AppUiKeys.CatalogPasswordTitle, CultureInfo.GetCultureInfo("en")));
         using var application = ServiceProvider.RegisterChildContainer(static registrator =>
             registrator.Register<LocalizationConsumer>());
         using var sibling = ServiceProvider.RegisterChildContainer(static registrator =>
@@ -44,7 +44,7 @@ public sealed class LocalizationHostIntegrationTests
     public void EmbeddedHostCatalogSuppliesAppStringsWithoutInstalledLanguagePacks()
     {
         var service = new LocalizationService(languageDirectory: string.Empty);
-        AppControlTranslations.Register(service);
+        SkyCD.Tests.HostTranslationSetup.RegisterControlCatalog(service);
         var english = CultureInfo.GetCultureInfo("en");
 
         Assert.Equal(AppUiKeys.CatalogPasswordTitle, service.Get(AppUiKeys.CatalogPasswordTitle, english));

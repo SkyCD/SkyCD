@@ -92,7 +92,7 @@ public sealed class PluginInventoryTests
 
         Assert.True(result.Handled);
         Assert.Equal(CliExitCodes.ConfigurationError, result.ExitCode);
-        Assert.Contains("CLI command collision on 'open' between 'SkyCD.Cli' and 'SkyCD.Cli.Tests'",
+        Assert.Contains("CLI command collision on 'open' between 'SkyCD.App' and 'SkyCD.Cli.Tests'",
             error.ToString(), StringComparison.Ordinal);
         Assert.Empty(output.ToString());
         Assert.False(conflictingCommand.WasCalled);

@@ -9,7 +9,7 @@
         xmlns:rt="clr-namespace:SkyCD.UI.Controls.RichText;assembly=SkyCD.UI.Components"
         xmlns:rating="clr-namespace:SkyCD.UI.Controls.Rating;assembly=SkyCD.UI.Components"
         xmlns:converters="clr-namespace:SkyCD.App.Converters"
-        xmlns:catalog="clr-namespace:SkyCD.Core.Catalog.Scope;assembly=SkyCD.Core"
+        xmlns:catalog="using:SkyCD.Core.Catalog.Scope"
         x:Class="SkyCD.App.Views.PropertiesWindow"
         x:DataType="vm:PropertiesDialogViewModel"
         Width="411"

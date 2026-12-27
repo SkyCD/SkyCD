@@ -10,7 +10,7 @@ using SkyCD.Database.CouchbaseLite;
 
 using FsDirectory = SkyCD.IO.FileSystem.Directory;
 
-namespace SkyCD.Core.DependencyInjection;
+namespace SkyCD.App.DependencyInjection;
 
 public sealed class CouchbaseServiceRegistrator
 {

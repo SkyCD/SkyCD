@@ -24,11 +24,12 @@
 
 ## Project Structure (SkyCD)
 
-- `src/SkyCD.App`: Avalonia desktop entry point, views, view models and platform integration.
+- `src/SkyCD.App`: executable project for the Avalonia desktop app and CLI, including shared runtime code.
 - `src/SkyCD.UI`: UI resources and controls. The app owns the desktop icon adapter and uses `SkyCD.IO.IconResolver` and `SkyCD.UI.Imaging` for shared icon resolution and imaging. Shared formatting comes from `SkyCD.Text.Formatting`.
-- `src/SkyCD.Core`: shared host services, document models, catalog repository adapters, Couchbase Lite registration, and plugin discovery, loading and execution. Persistence contracts and their Couchbase Lite implementation come from the published SkyCD database libraries.
+- `src/SkyCD.App/Core`: shared host services, document models, catalog repository adapters, Couchbase Lite registration, and plugin discovery, loading and execution. Persistence contracts and their Couchbase Lite implementation come from the published SkyCD database libraries.
   See the [catalog code map](docs/architecture/core-catalog-layout.md) for import, save, persistence, and file-format dispatch.
-- `src/SkyCD.Cli`: command-line entry point and commands.
+- `src/SkyCD.App/DependencyInjection`: DryIoc container setup and service registrations for the shared host, desktop, CLI, and plugins.
+- `src/SkyCD.App/Cli`: command-line entry point and commands.
 - `Plugins/`: bundled implementations and shared source; standalone plugins and the [plugin SDK](https://github.com/SkyCD/SkyCD.SDK) live in their own repositories.
 - `tests/`: test projects grouped by component, with shared fixtures in `SkyCD.TestSupport`.
 - `tools/`: build, validation, release and maintenance tools.

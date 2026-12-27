@@ -1,10 +1,10 @@
+using SkyCD.App.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using DryIoc;
-using SkyCD.Core.DependencyInjection;
 using SkyCD.Plugin.Host.Media;
 using Xunit;
 
@@ -24,7 +24,7 @@ public sealed class PluginRuntimeContainerScopeIntegrationTests : IDisposable
         @"(?<![A-Za-z0-9_])appServiceProvider!?\.Resolve(?:<\s*(?<type>[A-Za-z0-9_.]+)\s*>|\(\s*typeof\(\s*(?<type>[A-Za-z0-9_.]+)\s*\)\s*\))",
         RegexOptions.Compiled);
 
-    private readonly IContainer appContainer = App.CreateAppServiceProvider();
+    private readonly IContainer appContainer = AppContainer.CreateContainer(desktop: true);
 
     public void Dispose() => appContainer.Dispose();
 

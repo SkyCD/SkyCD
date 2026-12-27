@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
@@ -117,7 +117,7 @@ public sealed class AiDescriptionUiContractTests
 
         foreach (var language in new[] { "en", "lt" })
         {
-            var ui = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{language}-UI.yaml");
+            var ui = ReadRepoFile("src", "SkyCD.App", "Translations", "Presentation", $"{language}-UI.yaml");
             Assert.Contains("ai_provider_category:", ui, StringComparison.Ordinal);
         }
     }
@@ -127,9 +127,9 @@ public sealed class AiDescriptionUiContractTests
     {
         foreach (var language in new[] { "en", "lt" })
         {
-            var ui = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{language}-UI.yaml");
-            var text = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{language}-Text.yaml");
-            var metadata = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{language}-Metadata.yaml");
+            var ui = ReadRepoFile("src", "SkyCD.App", "Translations", "Presentation", $"{language}-UI.yaml");
+            var text = ReadRepoFile("src", "SkyCD.App", "Translations", "Presentation", $"{language}-Text.yaml");
+            var metadata = ReadRepoFile("src", "SkyCD.App", "Translations", "Presentation", $"{language}-Metadata.yaml");
 
             foreach (var key in new[]
                      {
