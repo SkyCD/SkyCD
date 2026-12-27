@@ -28,11 +28,10 @@ internal static class CatalogSavePicker
         }
 
         var defaultExtension = manager.GetPreferredSaveExtension();
-
         return new FilePickerSaveOptions
         {
             Title = title,
-            SuggestedFileName = $"catalog.{defaultExtension}",
+            SuggestedFileName = defaultExtension is null ? "catalog" : $"catalog.{defaultExtension}",
             DefaultExtension = defaultExtension,
             FileTypeChoices = filters
                 .ToFilePickerTypes(allSupportedFilesLabel: null, allFilesLabel: allFilesLabel)

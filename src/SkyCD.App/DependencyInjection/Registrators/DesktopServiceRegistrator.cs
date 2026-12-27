@@ -89,7 +89,8 @@ internal static class DesktopServiceRegistrator
         registrator.Register<PluginMarketplaceService>(Reuse.Singleton);
         registrator.Register<OpenCatalogState>(Reuse.Singleton);
         registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);
-        registrator.Register<MainWindowViewModel>(Reuse.Singleton);
+        registrator.RegisterDelegate<MainWindowViewModel>(static resolver => new MainWindowViewModel(
+            resolver.Resolve<RepositoryManager>(), resolver), Reuse.Singleton);
         registrator.Register<MainWindow>(Reuse.Singleton);
     }
 }

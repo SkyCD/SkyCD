@@ -1125,7 +1125,7 @@
       "SkyCD.Runtime.PluginMarketplace": {
         "type": "Transitive",
         "resolved": "0.1.0-alpha.4",
-        "contentHash": "M1EjeGG2HY0FYxzkHv3KpVykaEohzbfK6qSkdnkF4esJIOfRqHfWr/E1ejTDRIIeAGXKYTAuRKSI4gBgS/1y9Q==",
+        "contentHash": "YFf/MNB9KarYUIOA7x4hxLLnBtByGDu6aYFlUx/rpJxIUpTDrEFr6PRA1A0gYem2NBh1cJijPWDIDEarz/DUZA==",
         "dependencies": {
           "AsyncKeyedLock": "8.1.3",
           "NuGet.Packaging": "8.0.0",

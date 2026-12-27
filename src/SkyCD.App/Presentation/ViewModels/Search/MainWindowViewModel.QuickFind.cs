@@ -72,7 +72,7 @@ public partial class MainWindowViewModel
             return;
         }
 
-        FindCatalog();
+        FindCatalogCommand.Execute(null);
     }
 
     private bool CanOpenQuickFindResult() => SelectedQuickFindResult is not null;
