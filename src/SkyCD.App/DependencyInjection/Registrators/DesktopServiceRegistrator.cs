@@ -40,7 +40,7 @@ internal static class DesktopServiceRegistrator
         registrator.RegisterInstance<PluginMenuExceptionTranslator>(
             (pluginId, exception) => LocalizationService.Current.FindExceptionTranslation(exception, pluginId),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-        PluginServiceRegistrator.RegisterTranslationResolver(registrator, LocalizationService.Current);
+        LocalizationServiceRegistrator.RegisterPluginTranslationResolver(registrator, LocalizationService.Current);
         registrator.RegisterInstance<INetworkAvailability>(NetworkAvailability.Current,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
     }

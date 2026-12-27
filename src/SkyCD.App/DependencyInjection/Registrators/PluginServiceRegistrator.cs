@@ -11,7 +11,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
-using SkyCD.UI.Localization;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
@@ -201,14 +200,6 @@ public sealed class PluginServiceRegistrator
         return (itemModels.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
             catalogModels.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
     }
-
-    internal static void RegisterTranslationResolver(IRegistrator registrator, LocalizationService localizer) =>
-        registrator.RegisterInstance<PluginTranslationResolver>(
-            namespaceName =>
-            {
-                var scope = localizer.ForNamespace(namespaceName);
-                return (key => scope.Get(key), (key, arguments) => scope.Format(key, arguments));
-            }, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
     internal static void RegisterCapabilities(IRegistrator registrator, DiscoveredPlugin plugin)
     {

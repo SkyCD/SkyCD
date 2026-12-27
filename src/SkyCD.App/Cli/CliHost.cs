@@ -173,7 +173,7 @@ public sealed class CliHost(
                 }
 
                 var localizer = LocalizationService.Current;
-                PluginServiceRegistrator.RegisterTranslationResolver(ServiceProvider.HostContainer, localizer);
+                LocalizationServiceRegistrator.RegisterPluginTranslationResolver(ServiceProvider.HostContainer, localizer);
                 var translations = new PluginTranslationRegistry(localizer, NullLogger<PluginTranslationRegistry>.Instance);
                 pluginDiscoveryBusyMessage = TryDiscoverPlugins(() =>
                 {
