@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;

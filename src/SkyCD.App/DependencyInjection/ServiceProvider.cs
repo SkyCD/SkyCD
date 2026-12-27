@@ -2,11 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DryIoc;
-using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Managers;
 
-namespace SkyCD.Core.DependencyInjection;
+namespace SkyCD.App.DependencyInjection;
 
 /// <summary>
 /// Runtime container facade with global registration support.

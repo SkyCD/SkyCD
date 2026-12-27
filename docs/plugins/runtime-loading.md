@@ -27,6 +27,6 @@ all its capability interfaces.
 
 ## Capability Lookup
 Use `PluginManager.GetCapabilities<TCapability>()` for enabled plugins, or register
-plugins with `DiscoveredPlugin.RegisterPluginServices` and resolve capability
+plugins with `PluginServiceRegistrator.RegisterCapabilities` and resolve capability
 interfaces through the existing container. Ownership and account methods and
 explicitly selected action handlers receive host cancellation tokens.

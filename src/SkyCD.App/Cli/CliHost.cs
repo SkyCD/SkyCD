@@ -15,7 +15,7 @@ using DryIoc;
 using LiteCore.Interop;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Cli.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Cli.Console;
 using SkyCD.Cli.Console.FileFormats;
 using SkyCD.Cli.Console.Plugins;
@@ -27,8 +27,6 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Console;
-using SkyCD.Core.DependencyInjection;
-using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.UI.Localization;
@@ -102,7 +100,7 @@ public sealed class CliHost(
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.Cancelled };
         }
 
-        using var cliServiceProvider = CreateCliExecutionServiceProvider();
+        using var cliServiceProvider = CliRuntimeServiceRegistrator.CreateContainer();
         var (jsonOutput, commandTokens) = ExtractJsonFlag(args);
         var routedTokens = ExpandCompositeCommandToken(commandTokens);
 
@@ -173,12 +171,7 @@ public sealed class CliHost(
                 }
 
                 var localizer = LocalizationService.Current;
-                ServiceProvider.RegisterInstance<PluginTranslationResolver>(
-                    namespaceName =>
-                    {
-                        var scope = localizer.ForNamespace(namespaceName);
-                        return (key => scope.Get(key), (key, arguments) => scope.Format(key, arguments));
-                    });
+                PluginServiceRegistrator.RegisterTranslationResolver(ServiceProvider.HostContainer, localizer);
                 var translations = new PluginTranslationRegistry(localizer, NullLogger<PluginTranslationRegistry>.Instance);
                 pluginDiscoveryBusyMessage = TryDiscoverPlugins(() =>
                 {
@@ -314,7 +307,7 @@ public sealed class CliHost(
             try
             {
                 System.Console.SetOut(diagnostics);
-                using var services = CreateCliExecutionServiceProvider();
+                using var services = CliRuntimeServiceRegistrator.CreateContainer();
                 TryDiscoverPlugins(() => LocalizationService.Current.SetLanguage(
                     GetAppOptionsRepository(services).Get(AppOptionsDocument.DocumentId)?.Language));
             }
@@ -327,7 +320,7 @@ public sealed class CliHost(
 
     internal static string? TryReadPluginPathFromAppSettings()
     {
-        using var cliServiceProvider = CreateCliExecutionServiceProvider();
+        using var cliServiceProvider = CliRuntimeServiceRegistrator.CreateContainer();
         return TryReadPluginPathFromAppSettings(cliServiceProvider);
     }
 
@@ -347,9 +340,6 @@ public sealed class CliHost(
             ? string.Join(Path.PathSeparator, installedPath, deployed)
             : path;
     }
-
-    private static IContainer CreateCliExecutionServiceProvider() =>
-        ServiceProvider.RegisterChildContainer(new CliRuntimeServiceRegistrator().RegisterServices);
 
     private static AppOptionsDocumentRepository GetAppOptionsRepository(IResolverContext resolver) =>
         (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>();

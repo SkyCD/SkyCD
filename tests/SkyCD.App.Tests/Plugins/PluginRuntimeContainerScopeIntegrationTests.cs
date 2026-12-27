@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using DryIoc;
-using SkyCD.Core.DependencyInjection;
 using SkyCD.Plugin.Host.Media;
 using Xunit;
 

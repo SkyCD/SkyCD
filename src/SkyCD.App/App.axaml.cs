@@ -23,13 +23,11 @@ using SkyCD.App.PluginHost;
 using SkyCD.App.Views;
 using SkyCD.App.Marketplace;
 using SkyCD.App.StatusBar;
-using SkyCD.Cli.Automation;
 using SkyCD.App.Plugins;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Core.BackgroundServices;
-using SkyCD.Core.DependencyInjection;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
@@ -40,7 +38,6 @@ using SkyCD.SDK.UI.Catalog.Columns;
 using SkyCD.SDK.UI.Configuration;
 using SkyCD.Plugin.Runtime.Configuration;
 
-using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Presentation.Catalog;
@@ -54,11 +51,8 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
 
-using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.UI.Localization;
 using SkyCD.Presentation.Localization;
-using SkyCD.SDK.Console;
-using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.Networking;
 using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.StatusBar;
@@ -233,22 +227,16 @@ public partial class App : Avalonia.Application
                 ? window.EnsureActiveCatalogPasswordAsync()
                 : Task.FromResult(false),
             appServiceProvider.Resolve<DatabaseManager>());
-        appServiceProvider.RegisterInstance(catalogHost);
-        ServiceProvider.RegisterInstance(catalogHost);
-        ServiceProvider.RegisterInstance<PluginCatalogCollectionResolver>(catalogHost.ForPlugin);
-        ServiceProvider.RegisterInstance<UserInterfaceServiceResolver>(_ => new UserInterfaceService(
-            ResolveActiveCatalog, ServiceProvider.ResolveHost<DesktopStatusBarService>(),
-            () => ApplicationLifetime as IClassicDesktopStyleApplicationLifetime));
-        ServiceProvider.RegisterInstance<IFileFormatService>(exportHost.FileFormats);
-        var pluginManager = ServiceProvider.Resolve<PluginManager>();
-        ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
+        var pluginManager = DesktopServiceRegistrator.RegisterPluginHostServices(
+            appServiceProvider!, catalogHost, exportHost.FileFormats, _ => new UserInterfaceService(
+                ResolveActiveCatalog, ServiceProvider.ResolveHost<DesktopStatusBarService>(),
+                () => ApplicationLifetime as IClassicDesktopStyleApplicationLifetime));
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
         // Options can show a plugin as soon as it is enabled in the draft, before the runtime activates it.
         pluginManager.PluginsChanged += (_, _) => translations.Refresh(pluginManager.AvailablePlugins);
         pluginManager.PluginsChanged += (_, _) => Dispatcher.UIThread.Post(async () =>
             await SynchronizeLiveSourcesAsync(pluginManager));
         // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
-        ServiceProvider.RegisterInstance<IConsoleCommandService>(new CliCommandService(pluginManager));
         AppOptionsMigration.MigrateAppOptions(appOptionsRepository, options,
             ServiceProvider.Resolve<PluginConfigurationStore>());
         var synchronizer = appServiceProvider.Resolve<PluginRuntimeSynchronizer>();

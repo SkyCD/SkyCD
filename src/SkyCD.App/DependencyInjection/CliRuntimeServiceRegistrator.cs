@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DryIoc;
+using SkyCD.Cli;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
@@ -10,10 +11,13 @@ using SkyCD.Documents.Repository;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Discovery;
 
-namespace SkyCD.Cli.DependencyInjection;
+namespace SkyCD.App.DependencyInjection;
 
 public sealed class CliRuntimeServiceRegistrator
 {
+    internal static IContainer CreateContainer() =>
+        ServiceProvider.RegisterChildContainer(new CliRuntimeServiceRegistrator().RegisterServices);
+
     public void RegisterServices(IRegistrator registrator)
     {
         ArgumentNullException.ThrowIfNull(registrator);

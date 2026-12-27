@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -24,7 +25,7 @@ public class ModalCapabilityRegistrationTests
             FileName = "fixture.modal.dll",
             Capabilities = [new FixtureModal()]
         };
-        plugin.RegisterPluginServices(services);
+        PluginServiceRegistrator.RegisterCapabilities(services, plugin);
         services.Register<ModalExtensionManager>();
 
         var keyed = services.Resolve<IModalPluginCapability>(serviceKey: typeof(IModalPluginCapability));

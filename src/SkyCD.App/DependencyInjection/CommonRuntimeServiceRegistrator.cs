@@ -14,7 +14,7 @@ using SkyCD.SDK.Plugins;
 using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.SDK.FileFormats.Writing;
 
-namespace SkyCD.Core.DependencyInjection.Registrators;
+namespace SkyCD.App.DependencyInjection;
 
 public sealed class CommonRuntimeServiceRegistrator
 {

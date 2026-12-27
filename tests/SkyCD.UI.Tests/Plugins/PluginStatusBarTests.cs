@@ -28,7 +28,7 @@ public sealed class PluginStatusBarTests
         try
         {
             var bar = window.FindControl<StatusBarControl>("MainStatusBar")!;
-            var service = SkyCD.Core.DependencyInjection.ServiceProvider.ResolveHost<DesktopStatusBarService>();
+            var service = SkyCD.App.DependencyInjection.ServiceProvider.ResolveHost<DesktopStatusBarService>();
             var originalText = bar.StatusText;
             var originalProgress = bar.IsProgressVisible;
             var originalMaximum = bar.ProgressMax;
