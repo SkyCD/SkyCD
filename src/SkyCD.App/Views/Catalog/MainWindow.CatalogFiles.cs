@@ -8,7 +8,6 @@ using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Core.Localization;
 using SkyCD.Plugin.Host.Modal;
-using SkyCD.App.Localization;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -36,6 +35,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.Localization;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Controls.Lists;
@@ -46,13 +46,13 @@ public partial class MainWindow
 {
     internal static (string Title, string Question, QuestionButtons Buttons, IReadOnlyList<string> Details) BuildSaveDataLossQuestion(CatalogSavePreview preview)
     {
-        var localization = LocalizationService.Current;
+        var localization = ServiceProvider.ResolveHost<ITranslationService>();
         return (
             localization.Get(AppUiKeys.SaveDataLoss),
             localization.Format(AppUiKeys.SaveDataLossIntro,
                 preview.FormatDisplayName),
             QuestionButtons.SaveAnywayCancel,
-            CatalogDataLossText.BuildLines(preview.Items));
+            preview.Items.GetTranslatedItems(localization).ToArray());
     }
 
     internal static FilePickerSaveOptions BuildExportPickerOptions(

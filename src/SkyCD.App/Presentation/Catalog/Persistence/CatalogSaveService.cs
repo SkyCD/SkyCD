@@ -10,7 +10,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
-using SkyCD.App.Localization;
 
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;

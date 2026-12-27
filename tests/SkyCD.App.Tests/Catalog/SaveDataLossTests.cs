@@ -7,7 +7,7 @@ using static SkyCD.App.Tests.DataLossFixture;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using SkyCD.SDK.Database.Catalog;
 
-using SkyCD.App.Localization;
+using SkyCD.App.Views;
 
 using System;
 using System.Collections.Generic;
@@ -279,7 +279,7 @@ public sealed class SaveDataLossTests
         foreach (var category in Enum.GetValues<FileFormatDataLossCategories>()) loss.Add(category, 2);
         loss.Add("plugin.example.custom_warning", 3);
         loss.Add("plugin.example.custom_warning", 4);
-        var lines = CatalogDataLossText.BuildLines(loss);
+        var lines = MainWindow.BuildSaveDataLossQuestion(new CatalogSavePreview("Test format", loss)).Details;
         Assert.Equal(Enum.GetValues<FileFormatDataLossCategories>().Length + 1, lines.Count);
         Assert.Contains(lines, line => line.Contains("plugin.example.custom_warning", StringComparison.Ordinal) && line.Contains("7", StringComparison.Ordinal));
     }
@@ -294,7 +294,8 @@ public sealed class SaveDataLossTests
         {
             var loss = Loss(domain + ".warning", 2);
             loss.Add(domain + ".warning", 3);
-            var line = Assert.Single(CatalogDataLossText.BuildLines(loss));
+            var lines = MainWindow.BuildSaveDataLossQuestion(new CatalogSavePreview("Test format", loss)).Details;
+            var line = Assert.Single(lines);
             Assert.Contains("Format-specific limitation", line, StringComparison.Ordinal);
             Assert.Contains("5", line, StringComparison.Ordinal);
         }
@@ -312,8 +313,8 @@ public sealed class SaveDataLossTests
         try
         {
             localization.SetCulture(CultureInfo.GetCultureInfo("lt"));
-            var lines = CatalogDataLossText.BuildLines(
-                Loss(FileFormatDataLossCategories.EntrySizes, 1));
+            var lines = MainWindow.BuildSaveDataLossQuestion(
+                new CatalogSavePreview("Test format", Loss(FileFormatDataLossCategories.EntrySizes, 1))).Details;
 
             Assert.Contains("Įrašų dydžiai", Assert.Single(lines), StringComparison.Ordinal);
         }
@@ -336,8 +337,8 @@ public sealed class SaveDataLossTests
         try
         {
             localization.SetCulture(CultureInfo.GetCultureInfo("lt"));
-            var lines = CatalogDataLossText.BuildLines(
-                Loss(name, 1));
+            var lines = MainWindow.BuildSaveDataLossQuestion(
+                new CatalogSavePreview("Test format", Loss(name, 1))).Details;
 
             var line = Assert.Single(lines);
             Assert.Contains(name, line, StringComparison.Ordinal);

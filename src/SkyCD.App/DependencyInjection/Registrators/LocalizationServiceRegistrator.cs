@@ -1,5 +1,8 @@
 using DryIoc;
+using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.DependencyInjection.Registrators;
@@ -15,6 +18,13 @@ internal static class LocalizationServiceRegistrator
             return localizer;
         }, Reuse.Singleton);
         registrator.RegisterMapping<ILocalizationService, LocalizationService>();
+        registrator.RegisterDelegate<ITranslationService>(static resolver =>
+        {
+            var localizer = resolver.Resolve<ILocalizationService>();
+            return new PluginTranslationService(
+                () => (key => localizer.Get(key), localizer.Format),
+                new PluginAutomaticTranslationServices(static () => [], NullLogger.Instance));
+        }, Reuse.Singleton);
     }
 
     internal static void RegisterEmbeddedCatalogs(LocalizationService localizer)
