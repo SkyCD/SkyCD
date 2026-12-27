@@ -37,11 +37,11 @@ public sealed class PluginRuntimeProfile(
     IReadOnlyCollection<string> IMarketplacePluginConfiguration.SharedHostAssemblies => Options.SharedHostAssemblies;
     Assembly? IMarketplacePluginConfiguration.BuiltInPluginAssembly => Options.BuiltInPluginAssembly;
     NuGetVersion IMarketplacePluginConfiguration.DefaultMinHostVersion => Options.DefaultMinHostVersion;
-    Func<Type, bool>? IMarketplacePluginConfiguration.EntryTypePredicate => Options.EntryTypePredicate;
+    bool? IMarketplacePluginConfiguration.IsEntryType(Type type) => IsEntryType(type);
     IReadOnlyList<Uri> IMarketplacePluginConfiguration.CatalogEndpoints => catalog.CatalogEndpoints;
     IReadOnlyList<Uri> IMarketplacePluginConfiguration.RetiredCatalogEndpoints => catalog.RetiredCatalogEndpoints;
-    Func<MarketplacePackage, Uri?>? IMarketplacePluginConfiguration.FallbackArtworkResolver =>
-        catalog.FallbackArtworkResolver;
+    Uri? IMarketplacePluginConfiguration.ResolveFallbackArtwork(MarketplacePackage package) =>
+        PluginCatalogDefaults.ResolveFallbackArtwork(package);
     ILoggerFactory? IMarketplacePluginConfiguration.LoggerFactory => loggerFactory;
 
     IPluginCatalogCache IMarketplacePluginConfiguration.CreateCatalogCache() =>
