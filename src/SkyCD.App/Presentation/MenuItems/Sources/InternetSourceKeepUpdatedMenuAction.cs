@@ -9,7 +9,7 @@ using Avalonia.Controls;
 
 namespace SkyCD.Presentation.MenuItems.Sources;
 
-internal sealed class InternetSourceRefreshMenuAction(IAsyncRelayCommand command, string folderId, bool isChecked)
+internal sealed class InternetSourceKeepUpdatedMenuAction(IAsyncRelayCommand command, string folderId, bool isChecked)
     : BuiltInMenuItem("skycd.internet-source-refresh", command, AppUiKeys.InternetSourceKeepUpdated)
 {
     public override object? Parameter => folderId;

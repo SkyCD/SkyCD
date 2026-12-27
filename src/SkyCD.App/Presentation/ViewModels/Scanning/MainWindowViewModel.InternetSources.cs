@@ -112,7 +112,7 @@ public partial class MainWindowViewModel
 
         var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(folder);
         yield return Separator();
-        yield return new InternetSourceRefreshMenuAction(ToggleInternetSourceRefreshCommand, id,
+        yield return new InternetSourceKeepUpdatedMenuAction(ToggleInternetSourceRefreshCommand, id,
             !HasLockedCatalogProperties && enabled).ToMenuItem();
     }
 }
