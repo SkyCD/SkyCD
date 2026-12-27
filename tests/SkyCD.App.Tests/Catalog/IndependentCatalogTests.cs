@@ -3,7 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Core.Catalog.Persistence;
 using DryIoc;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
@@ -24,7 +24,7 @@ public sealed class IndependentCatalogTests
     {
         using var sandbox = new AppDataSandbox();
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var databases = container.Resolve<DatabaseManager>();
         var application = container.Resolve<RepositoryManager>().For<CatalogDocument>();
         application.Save("same", new CatalogDocument { Id = "same", Name = "Application", Size = 24 });
@@ -69,7 +69,7 @@ public sealed class IndependentCatalogTests
     {
         using var sandbox = new AppDataSandbox();
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var databases = container.Resolve<DatabaseManager>();
         using var host = new CatalogServiceHost(new OpenCatalogState(), () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databases);
@@ -96,7 +96,7 @@ public sealed class IndependentCatalogTests
     {
         using var sandbox = new AppDataSandbox();
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var databases = container.Resolve<DatabaseManager>();
         var application = container.Resolve<RepositoryManager>().For<CatalogDocument>();
         var state = new OpenCatalogState();
@@ -137,8 +137,8 @@ public sealed class IndependentCatalogTests
         using var sandbox = new AppDataSandbox();
         using var first = new Container();
         using var second = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(first);
-        new CouchbaseServiceRegistrator().RegisterServices(second);
+        HostDatabaseSetup.RegisterServices(first);
+        HostDatabaseSetup.RegisterServices(second);
         var firstRepositories = first.Resolve<RepositoryManager>();
         var secondRepositories = second.Resolve<RepositoryManager>();
         var firstCatalog = firstRepositories.For<CatalogDocument>();
@@ -181,7 +181,7 @@ public sealed class IndependentCatalogTests
 
         using (var container = new Container())
         {
-            new CouchbaseServiceRegistrator().RegisterServices(container);
+            HostDatabaseSetup.RegisterServices(container);
             var repositories = container.Resolve<RepositoryManager>();
             Assert.Equal("Original", repositories.For<CatalogDocument>().Get("legacy")!.Name);
             Assert.Equal("legacy.scd", repositories.For<CatalogWorkingStateDocument>().Get(CatalogWorkingStateDocument.DocumentId)!.LastOpenedCatalogPath);
@@ -189,7 +189,7 @@ public sealed class IndependentCatalogTests
         }
 
         using var reopened = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(reopened);
+        HostDatabaseSetup.RegisterServices(reopened);
         Assert.Equal("Edited", reopened.Resolve<RepositoryManager>().For<CatalogDocument>().Get("legacy")!.Name);
     }
 }

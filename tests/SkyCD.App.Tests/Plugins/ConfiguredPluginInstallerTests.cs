@@ -4,11 +4,10 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Runtime.PluginMarketplace.Installation;
@@ -23,11 +22,11 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly AppDataSandbox sandbox = new();
     private readonly string? previousPluginStateDirectory =
-        Environment.GetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable);
+        Environment.GetEnvironmentVariable(PluginRootResolver.PluginStateDirectoryEnvironmentVariable);
 
     public ConfiguredPluginInstallerTests()
     {
-        Environment.SetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable,
+        Environment.SetEnvironmentVariable(PluginRootResolver.PluginStateDirectoryEnvironmentVariable,
             Path.Combine(sandbox.Root, "plugin-state"));
     }
 
@@ -37,7 +36,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
     public async Task InstallCreatesConfiguredFolderOrReportsWhyItCannot(bool blockedByFile)
     {
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repository = (AppOptionsDocumentRepository)container.Resolve<RepositoryManager>()
             .For<AppOptionsDocument>();
         var parent = Path.Combine(sandbox.Root, "custom");
@@ -75,7 +74,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
     public void PluginRoots_IncludeAndDeduplicateTheLegacyMarketplaceRoot()
     {
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repository = (AppOptionsDocumentRepository)container.Resolve<RepositoryManager>()
             .For<AppOptionsDocument>();
         var pluginRoot = Path.Combine(sandbox.Root, "plugins");
@@ -94,7 +93,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
     public async Task ExternalFolderUninstallUsesTheConfiguredRootAndRefusesOtherFolders()
     {
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repository = (AppOptionsDocumentRepository)container.Resolve<RepositoryManager>()
             .For<AppOptionsDocument>();
         var pluginRoot = Path.Combine(sandbox.Root, "plugins");
@@ -127,7 +126,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
         const string packageId = "SkyCD.SamplePackage";
         const string cancelId = "SkyCD.Plugin.Feature.Cancel";
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repository = (AppOptionsDocumentRepository)container.Resolve<RepositoryManager>()
             .For<AppOptionsDocument>();
         var firstPath = Path.Combine(sandbox.Root, "first");
@@ -209,7 +208,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
 
     public void Dispose()
     {
-        Environment.SetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable,
+        Environment.SetEnvironmentVariable(PluginRootResolver.PluginStateDirectoryEnvironmentVariable,
             previousPluginStateDirectory);
         sandbox.Dispose();
     }

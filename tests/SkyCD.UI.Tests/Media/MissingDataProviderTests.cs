@@ -12,7 +12,7 @@ using Avalonia.VisualTree;
 using DryIoc;
 using SkyCD.App.Views;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
@@ -36,7 +36,7 @@ public sealed class MissingDataProviderTests
     {
         using var sandbox = new AppDataSandbox();
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var catalog = (CatalogDocumentRepository)container.Resolve<RepositoryManager>().For<CatalogDocument>();
         var file = new CatalogDocument { Id = "provider-test", Name = "Cowboy Bebop.mkv", Type = CatalogDocumentType.File };
         file.Properties["Title"] = "Cowboy Bebop";

@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.App.Views;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
@@ -163,7 +163,7 @@ public sealed class ExportFormatTests
     {
         using var sandbox = new AppDataSandbox();
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
 

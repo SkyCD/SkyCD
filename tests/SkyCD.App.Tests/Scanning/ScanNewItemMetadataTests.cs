@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Couchbase.Lite;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
@@ -157,7 +157,7 @@ public sealed class ScanNewItemMetadataTests : IDisposable
 
         public Harness Initialize()
         {
-            new CouchbaseServiceRegistrator().RegisterServices(Provider);
+            HostDatabaseSetup.RegisterServices(Provider);
             ViewModel = MainWindowViewModel.CreateNewCatalog(Provider.Resolve<RepositoryManager>());
             var media = new MediaExtensionManager([new MediaProvider("fixture.text", "1.0.0", Capability)]);
             ViewModel.RefreshMediaServices(media);

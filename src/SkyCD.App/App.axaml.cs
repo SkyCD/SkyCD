@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Media;
@@ -22,13 +23,11 @@ using SkyCD.App.PluginHost;
 using SkyCD.App.Views;
 using SkyCD.App.Marketplace;
 using SkyCD.App.StatusBar;
-using SkyCD.Cli.Automation;
 using SkyCD.App.Plugins;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Core.BackgroundServices;
-using SkyCD.Core.DependencyInjection;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
@@ -39,7 +38,6 @@ using SkyCD.SDK.UI.Catalog.Columns;
 using SkyCD.SDK.UI.Configuration;
 using SkyCD.Plugin.Runtime.Configuration;
 
-using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Presentation.Catalog;
@@ -53,11 +51,8 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
 
-using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.UI.Localization;
 using SkyCD.Presentation.Localization;
-using SkyCD.SDK.Console;
-using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.Networking;
 using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.StatusBar;
@@ -88,7 +83,7 @@ public partial class App : Avalonia.Application
             PluginFailure.Reported += startupPluginFailures.Enqueue;
             try
             {
-                appServiceProvider = CreateAppServiceProvider();
+                appServiceProvider = AppContainer.CreateContainer(AppContainerKind.Desktop);
                 databaseInitializationIsActive = true;
                 appServiceProvider.Resolve<DatabaseManager>();
                 databaseInitializationIsActive = false;
@@ -232,29 +227,23 @@ public partial class App : Avalonia.Application
                 ? window.EnsureActiveCatalogPasswordAsync()
                 : Task.FromResult(false),
             appServiceProvider.Resolve<DatabaseManager>());
-        appServiceProvider.RegisterInstance(catalogHost);
-        ServiceProvider.RegisterInstance(catalogHost);
-        ServiceProvider.RegisterInstance<PluginCatalogCollectionResolver>(catalogHost.ForPlugin);
-        ServiceProvider.RegisterInstance<UserInterfaceServiceResolver>(_ => new UserInterfaceService(
-            ResolveActiveCatalog, ServiceProvider.ResolveHost<DesktopStatusBarService>(),
-            () => ApplicationLifetime as IClassicDesktopStyleApplicationLifetime));
-        ServiceProvider.RegisterInstance<IFileFormatService>(exportHost.FileFormats);
-        var pluginManager = ServiceProvider.Resolve<PluginManager>();
-        ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
+        var pluginManager = DesktopServiceRegistrator.RegisterPluginHostServices(
+            appServiceProvider!, catalogHost, exportHost.FileFormats, _ => new UserInterfaceService(
+                ResolveActiveCatalog, ServiceProvider.ResolveHost<DesktopStatusBarService>(),
+                () => ApplicationLifetime as IClassicDesktopStyleApplicationLifetime));
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
         // Options can show a plugin as soon as it is enabled in the draft, before the runtime activates it.
         pluginManager.PluginsChanged += (_, _) => translations.Refresh(pluginManager.AvailablePlugins);
         pluginManager.PluginsChanged += (_, _) => Dispatcher.UIThread.Post(async () =>
             await SynchronizeLiveSourcesAsync(pluginManager));
         // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
-        ServiceProvider.RegisterInstance<IConsoleCommandService>(new CliCommandService(pluginManager));
         AppOptionsMigration.MigrateAppOptions(appOptionsRepository, options,
             ServiceProvider.Resolve<PluginConfigurationStore>());
         var synchronizer = appServiceProvider.Resolve<PluginRuntimeSynchronizer>();
         synchronizer.ApplyPendingInstallsAtStartup();
         synchronizer.DiscoverPlugins(pluginPath);
 
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
         InitializePluginConsumers(pluginManager);
         this.pluginManager = pluginManager;
         synchronizer.ActivatePlugins();
@@ -371,60 +360,6 @@ public partial class App : Avalonia.Application
         var scanRuleRepository =
             (ScanExclusionRuleDocumentRepository)repositoryManager.For<ScanExclusionRuleDocument>();
         scanRuleRepository.EnsureDefaultRules();
-    }
-
-    /// <summary>
-    /// Builds the app-scope container. Services registered here are invisible to the static
-    /// <see cref="ServiceProvider"/> facade, so app-scope consumers must be resolved from this container.
-    /// </summary>
-    internal static IContainer CreateAppServiceProvider()
-    {
-        ServiceProvider.RegisterInstance(new DesktopStatusBarService());
-        ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
-        ServiceProvider.RegisterInstance<PluginMenuExceptionTranslator>(
-            (pluginId, exception) => LocalizationService.Current.FindExceptionTranslation(exception, pluginId));
-        ServiceProvider.RegisterInstance<PluginTranslationResolver>(
-            namespaceName =>
-                    {
-                        var scope = LocalizationService.Current.ForNamespace(namespaceName);
-                        return (key => scope.Get(key), (key, arguments) => scope.Format(key, arguments));
-                    });
-        ServiceProvider.RegisterInstance<INetworkAvailability>(NetworkAvailability.Current);
-        return ServiceProvider.RegisterChildContainer(static registrator =>
-        {
-            registrator.Register<IMediaDriveProvider, SystemMediaDriveProvider>(Reuse.Singleton);
-            registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
-                new AppBackgroundServiceHost([], resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
-            registrator.Register<PluginActivationService>(Reuse.Singleton);
-            registrator.Register<PluginTranslationRegistry>(Reuse.Singleton);
-            registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
-                (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),
-                resolver.Resolve<HostVersionProvider>(),
-                resolver.Resolve<ILogger<PluginInstallService>>(),
-                resolver.Resolve<SkyCD.Plugin.Runtime.ExternalRuntimes.ExternalRuntimeService>()), Reuse.Singleton);
-            registrator.RegisterDelegate<IPluginPackageInstaller>(
-                static resolver => resolver.Resolve<ConfiguredPluginInstaller>(), Reuse.Singleton,
-                ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-            registrator.RegisterDelegate<IPluginInstallStateSource>(
-                static resolver => resolver.Resolve<ConfiguredPluginInstaller>(), Reuse.Singleton,
-                ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-            registrator.RegisterDelegate<IPluginPackageUninstaller>(
-                static resolver => resolver.Resolve<ConfiguredPluginInstaller>(), Reuse.Singleton,
-                ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-            registrator.RegisterDelegate<ExternalPluginRemovalService>(static resolver =>
-                new ExternalPluginRemovalService(
-                    new ExternalPluginRemovalContext(
-                        resolver.Resolve<PluginManager>(),
-                        resolver.Resolve<ConfiguredPluginInstaller>()),
-                    resolver.Resolve<ILogger<ExternalPluginRemovalService>>()), Reuse.Singleton);
-            registrator.RegisterDelegate<IExternalPluginRemovalService>(
-                static resolver => resolver.Resolve<ExternalPluginRemovalService>(), Reuse.Singleton);
-            registrator.Register<PluginMarketplaceService>(Reuse.Singleton);
-            registrator.Register<OpenCatalogState>(Reuse.Singleton);
-            registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);
-            registrator.Register<MainWindowViewModel>(Reuse.Singleton);
-            registrator.Register<MainWindow>(Reuse.Singleton);
-        });
     }
 
     /// <summary>

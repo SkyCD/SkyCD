@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using SkyCD.App.DependencyInjection;
 using System.Reflection.PortableExecutable;
 using System.Threading;
 using System.Threading.Tasks;
@@ -40,6 +41,7 @@ public sealed class StartupSubsystemTests
         var databaseDirectory = Directory.CreateTempSubdirectory("skycd-gathered-cli-");
         try
         {
+            var appPath = PrepareIsolatedExecutable(appDirectory, databaseDirectory.FullName);
             var pluginState = Path.Combine(databaseDirectory.FullName, "plugin-state");
             var pluginDirectory = Path.Combine(pluginState, "plugins", "catalog", "lib", "net10.0");
             Directory.CreateDirectory(pluginDirectory);
@@ -47,17 +49,16 @@ public sealed class StartupSubsystemTests
             File.Copy(Path.Combine(AppContext.BaseDirectory, fixtureAssembly),
                 Path.Combine(pluginDirectory, fixtureAssembly));
 
-            var startInfo = new ProcessStartInfo(Path.Combine(appDirectory, "SkyCD.App.exe"))
+            var startInfo = new ProcessStartInfo(appPath)
             {
                 UseShellExecute = false,
-                WorkingDirectory = appDirectory,
+                WorkingDirectory = Path.GetDirectoryName(appPath)!,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
             startInfo.ArgumentList.Add("plugins");
             startInfo.ArgumentList.Add("list");
             startInfo.ArgumentList.Add("--json");
-            startInfo.Environment["SKYCD_DATABASE_DIRECTORY"] = databaseDirectory.FullName;
             startInfo.Environment["SKYCD_PLUGIN_STATE_DIRECTORY"] = pluginState;
 
             using var process = Process.Start(startInfo)!;
@@ -103,14 +104,14 @@ public sealed class StartupSubsystemTests
         var databaseDirectory = Directory.CreateTempSubdirectory("skycd-cli-");
         try
         {
-            var startInfo = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "SkyCD.App.exe"))
+            var appPath = PrepareIsolatedExecutable(AppContext.BaseDirectory, databaseDirectory.FullName);
+            var startInfo = new ProcessStartInfo(appPath)
             {
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
             startInfo.ArgumentList.Add(argument);
-            startInfo.Environment["SKYCD_DATABASE_DIRECTORY"] = databaseDirectory.FullName;
 
             using var process = Process.Start(startInfo)!;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -136,4 +137,19 @@ public sealed class StartupSubsystemTests
             databaseDirectory.Delete(recursive: true);
         }
     }
+    private static string PrepareIsolatedExecutable(string source, string databaseDirectory)
+    {
+        var appDirectory = Path.Combine(databaseDirectory, "app");
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var destination = Path.Combine(appDirectory, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(file, destination);
+        }
+
+        File.WriteAllText(Path.Combine(appDirectory, Path.GetFileName(CouchbaseServiceRegistrator.RecoveryLocationFile)),
+            databaseDirectory);
+        return Path.Combine(appDirectory, "SkyCD.App.exe");
+    }
+
 }

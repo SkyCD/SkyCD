@@ -8,7 +8,7 @@ using DryIoc;
 using SkyCD.App;
 using SkyCD.App.Views;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.TestSupport;
@@ -32,7 +32,7 @@ public sealed class DatabaseRecoveryTests
         }
 
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repositories = container.Resolve<RepositoryManager>();
         var repository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
 

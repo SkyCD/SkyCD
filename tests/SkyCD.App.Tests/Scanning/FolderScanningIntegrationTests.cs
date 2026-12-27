@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Couchbase.Lite;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
@@ -41,7 +41,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
     {
         File.WriteAllText(Path.Combine(scanTestDirectory, "inside.txt"), "scanned content");
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         using var viewModel = MainWindowViewModel.CreateNewCatalog(provider.Resolve<RepositoryManager>());
         Assert.Empty(viewModel.TreeNodes);
 
@@ -62,7 +62,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
     public async Task FolderScan_DistinguishesCatalogRootFromRealLibraryFolder()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         catalog.Save("library", new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder });
@@ -87,7 +87,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
     {
         File.WriteAllText(Path.Combine(scanTestDirectory, "hash.txt"), "hashable content");
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         foreach (var entry in catalog.CreateDefaultEntries()) catalog.Save(entry.Id, entry);
@@ -166,7 +166,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
 
         // 2. Initialize Container and Repositories
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
 
@@ -240,7 +240,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         File.WriteAllText(Path.Combine(ignoredSubDir, "child.txt"), "child-data");
 
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
 

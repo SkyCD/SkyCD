@@ -1,4 +1,3 @@
-using SkyCD.App.Localization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -29,7 +28,7 @@ public class LocalizationTests : IDisposable
     public void ComponentRegistration_LoadsEmbeddedCoreCatalog()
     {
         var service = new LocalizationService();
-        AppControlTranslations.Register(service);
+        SkyCD.Tests.HostTranslationSetup.RegisterControlCatalog(service);
 
         Assert.Equal("Cancel", service.Get(UiKeys.Cancel, CultureInfo.GetCultureInfo("en")));
     }

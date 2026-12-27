@@ -12,7 +12,7 @@ using Avalonia.Threading;
 using DryIoc;
 using SkyCD.App.Views;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
@@ -280,7 +280,7 @@ public sealed class TreeUndoViewTests : IDisposable
     {
         var created = new DryIoc.Container();
         container = created;
-        new CouchbaseServiceRegistrator().RegisterServices(created);
+        HostDatabaseSetup.RegisterServices(created);
         var repositories = created.Resolve<RepositoryManager>();
 
         var options = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();

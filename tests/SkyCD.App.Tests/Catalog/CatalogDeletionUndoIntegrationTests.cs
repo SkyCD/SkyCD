@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Couchbase.Lite;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
@@ -944,7 +944,7 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
 
         public TestContext()
         {
-            new CouchbaseServiceRegistrator().RegisterServices(container);
+            HostDatabaseSetup.RegisterServices(container);
             Repositories = container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)Repositories.For<CatalogDocument>();
 

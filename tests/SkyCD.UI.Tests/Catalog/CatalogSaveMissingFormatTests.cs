@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -43,7 +44,7 @@ public sealed class CatalogSaveMissingFormatTests
         using var workspace = new TestWorkspace();
         var target = workspace.CreateFile("old.scd", "old");
         using var sandbox = new AppDataSandbox();
-        using var services = SkyCD.App.App.CreateAppServiceProvider();
+        using var services = AppContainer.CreateContainer(AppContainerKind.Desktop);
         var (window, viewModel, state) = CreateWindow(services, out var pickerCalls, out _);
         using var viewModelScope = viewModel;
         window.Show();
@@ -83,7 +84,7 @@ public sealed class CatalogSaveMissingFormatTests
         var target = workspace.CreateFile("old.scd", "old");
         var newPath = workspace.GetPath("converted.new");
         using var sandbox = new AppDataSandbox();
-        using var services = SkyCD.App.App.CreateAppServiceProvider();
+        using var services = AppContainer.CreateContainer(AppContainerKind.Desktop);
         var (window, viewModel, state) = CreateWindow(services, out var pickerCalls, out var pickedOptions, newPath);
         using var viewModelScope = viewModel;
         window.Show();

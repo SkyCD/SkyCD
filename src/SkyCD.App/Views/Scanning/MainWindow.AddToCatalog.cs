@@ -14,7 +14,7 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using SkyCD.App.Connectivity;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Storage;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;

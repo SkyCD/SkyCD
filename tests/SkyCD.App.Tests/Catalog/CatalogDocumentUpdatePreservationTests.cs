@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using SkyCD.Core.Catalog.Persistence;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
@@ -31,7 +31,7 @@ public sealed class CatalogDocumentUpdatePreservationTests : IDisposable
         public Stack()
         {
             Container = new Container();
-            new CouchbaseServiceRegistrator().RegisterServices(Container);
+            HostDatabaseSetup.RegisterServices(Container);
             var repositories = Container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
             Seed();

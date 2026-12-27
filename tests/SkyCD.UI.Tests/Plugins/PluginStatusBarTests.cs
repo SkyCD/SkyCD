@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -19,7 +20,7 @@ public sealed class PluginStatusBarTests
     public void TemporaryStatusRestoresTheHostDisplay()
     {
         using var sandbox = new AppDataSandbox();
-        using var services = SkyCD.App.App.CreateAppServiceProvider();
+        using var services = AppContainer.CreateContainer(AppContainerKind.Desktop);
         using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
         var window = services.Resolve<MainWindow>();
         window.DataContext = viewModel;
@@ -27,7 +28,7 @@ public sealed class PluginStatusBarTests
         try
         {
             var bar = window.FindControl<StatusBarControl>("MainStatusBar")!;
-            var service = SkyCD.Core.DependencyInjection.ServiceProvider.ResolveHost<DesktopStatusBarService>();
+            var service = SkyCD.App.DependencyInjection.ServiceProvider.ResolveHost<DesktopStatusBarService>();
             var originalText = bar.StatusText;
             var originalProgress = bar.IsProgressVisible;
             var originalMaximum = bar.ProgressMax;

@@ -1,12 +1,10 @@
-using SkyCD.App.Localization;
 using SkyCD.Core.Localization;
 using System;
 using System.Globalization;
 using System.Linq;
 using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Core.DependencyInjection;
-using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Host.SettingsFixture;
@@ -23,28 +21,32 @@ namespace SkyCD.App.Tests;
 public sealed class LocalizationHostIntegrationTests
 {
     [Fact]
-    public void SharedHostRegistration_IsAvailableToSiblingContainersAndPluginRefresh()
+    public void SharedHostLocalization_IsAvailableInDesktopAndCliScopesAfterPluginRefresh()
     {
-        ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
-        using var application = ServiceProvider.RegisterChildContainer(static registrator =>
-            registrator.Register<LocalizationConsumer>());
-        using var sibling = ServiceProvider.RegisterChildContainer(static registrator =>
-            registrator.Register<LocalizationConsumer>());
+        var localizer = ServiceProvider.ResolveHost<ILocalizationService>();
+        Assert.Same(LocalizationService.Current, localizer);
+        Assert.Equal("Catalog password", localizer.Get(AppUiKeys.CatalogPasswordTitle, CultureInfo.GetCultureInfo("en")));
+        using var desktop = AppContainer.CreateContainer(AppContainerKind.Desktop);
+        desktop.Register<LocalizationConsumer>();
+        using var cli = AppContainer.CreateContainer(AppContainerKind.Cli);
+        cli.Register<LocalizationConsumer>();
 
-        Assert.Same(LocalizationService.Current, application.Resolve<LocalizationConsumer>().Service);
-        Assert.Same(LocalizationService.Current, sibling.Resolve<LocalizationConsumer>().Service);
+        Assert.Same(LocalizationService.Current, desktop.Resolve<LocalizationConsumer>().Service);
+        Assert.Same(LocalizationService.Current, cli.Resolve<LocalizationConsumer>().Service);
         Assert.Same(LocalizationService.Current, ServiceProvider.Resolve<ILocalizationService>());
 
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
 
-        Assert.Same(LocalizationService.Current, ServiceProvider.Resolve<ILocalizationService>());
+        Assert.Same(localizer, desktop.Resolve<LocalizationConsumer>().Service);
+        Assert.Same(localizer, cli.Resolve<LocalizationConsumer>().Service);
+        Assert.Same(localizer, ServiceProvider.Resolve<ILocalizationService>());
     }
 
     [Fact]
     public void EmbeddedHostCatalogSuppliesAppStringsWithoutInstalledLanguagePacks()
     {
         var service = new LocalizationService(languageDirectory: string.Empty);
-        AppControlTranslations.Register(service);
+        SkyCD.Tests.HostTranslationSetup.RegisterControlCatalog(service);
         var english = CultureInfo.GetCultureInfo("en");
 
         Assert.Equal(AppUiKeys.CatalogPasswordTitle, service.Get(AppUiKeys.CatalogPasswordTitle, english));

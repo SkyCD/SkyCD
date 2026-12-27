@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
@@ -21,7 +21,7 @@ public sealed class PropertiesRatingPersistenceTests
     {
         using var sandbox = new AppDataSandbox();
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repositories = container.Resolve<RepositoryManager>();
         var repository = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
         repository.Save("root", new CatalogDocument

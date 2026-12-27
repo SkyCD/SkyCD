@@ -15,8 +15,7 @@ using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.SDK.FileFormats.Writing;
 
-using SkyCD.Core.DependencyInjection;
-using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -207,7 +206,7 @@ public sealed class RuntimeCoverageTests
             FileName = "test.plugin.dll",
             Capabilities = [instance]
         };
-        plugin.RegisterPluginServices(services);
+        PluginServiceRegistrator.RegisterCapabilities(services, plugin);
 
         Assert.NotNull(services.Resolve<IFakePluginCapability>(ifUnresolved: IfUnresolved.ReturnDefault));
         Assert.NotNull(services.Resolve<IFakePluginCapability>(serviceKey: typeof(IFakePluginCapability),

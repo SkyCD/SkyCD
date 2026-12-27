@@ -20,7 +20,7 @@ using Avalonia.Threading;
 using DryIoc;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;

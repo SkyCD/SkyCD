@@ -8,45 +8,33 @@ public sealed class AppDataSandboxTests
 {
     private const string AppDataVariable = "APPDATA";
     private const string XdgConfigVariable = "XDG_CONFIG_HOME";
-    private const string DatabaseVariable = "SKYCD_DATABASE_DIRECTORY";
 
     [Fact]
-    public void Constructor_RedirectsAllThreeVariablesToTheSandbox()
+    public void Constructor_RedirectsAppDataAndExposesDatabaseDirectory()
     {
         var previousAppData = Environment.GetEnvironmentVariable(AppDataVariable);
         var previousXdgConfig = Environment.GetEnvironmentVariable(XdgConfigVariable);
-        var previousDatabaseDirectory = Environment.GetEnvironmentVariable(DatabaseVariable);
         var sandbox = new AppDataSandbox();
         try
         {
             Assert.True(Directory.Exists(sandbox.Root));
             Assert.Equal(sandbox.Root, Environment.GetEnvironmentVariable(AppDataVariable));
             Assert.Equal(sandbox.Root, Environment.GetEnvironmentVariable(XdgConfigVariable));
-            Assert.Equal(sandbox.DatabaseDirectory, Environment.GetEnvironmentVariable(DatabaseVariable));
+            Assert.Equal(sandbox.DatabaseDirectory, AppDataSandbox.CurrentDatabaseDirectory);
         }
         finally
         {
             sandbox.Dispose();
             Restore(AppDataVariable, previousAppData);
             Restore(XdgConfigVariable, previousXdgConfig);
-            Restore(DatabaseVariable, previousDatabaseDirectory);
         }
     }
 
     [Fact]
     public void DatabaseDirectory_IsSkyCdFolderInsideTheRoot()
     {
-        var previousDatabaseDirectory = Environment.GetEnvironmentVariable(DatabaseVariable);
-        var sandbox = new AppDataSandbox();
-        try
-        {
-            Assert.Equal(Path.Combine(sandbox.Root, "SkyCD"), sandbox.DatabaseDirectory);
-        }
-        finally
-        {
-            sandbox.Dispose();
-            Restore(DatabaseVariable, previousDatabaseDirectory);
-        }
+        using var sandbox = new AppDataSandbox();
+        Assert.Equal(Path.Combine(sandbox.Root, "SkyCD"), sandbox.DatabaseDirectory);
     }
 
     [Fact]
@@ -54,15 +42,13 @@ public sealed class AppDataSandboxTests
     {
         var previousAppData = Environment.GetEnvironmentVariable(AppDataVariable);
         var previousXdgConfig = Environment.GetEnvironmentVariable(XdgConfigVariable);
-        var previousDatabaseDirectory = Environment.GetEnvironmentVariable(DatabaseVariable);
+        var previousDatabaseDirectory = AppDataSandbox.CurrentDatabaseDirectory;
         var dummyAppData = Path.Combine(Path.GetTempPath(), "skycd-sandbox-previous-appdata");
         var dummyXdgConfig = Path.Combine(Path.GetTempPath(), "skycd-sandbox-previous-xdg");
-        var dummyDatabaseDirectory = Path.Combine(Path.GetTempPath(), "skycd-sandbox-previous-database");
         try
         {
             Environment.SetEnvironmentVariable(AppDataVariable, dummyAppData);
             Environment.SetEnvironmentVariable(XdgConfigVariable, dummyXdgConfig);
-            Environment.SetEnvironmentVariable(DatabaseVariable, dummyDatabaseDirectory);
 
             var sandbox = new AppDataSandbox();
             Assert.NotEqual(dummyAppData, Environment.GetEnvironmentVariable(AppDataVariable));
@@ -70,13 +56,12 @@ public sealed class AppDataSandboxTests
 
             Assert.Equal(dummyAppData, Environment.GetEnvironmentVariable(AppDataVariable));
             Assert.Equal(dummyXdgConfig, Environment.GetEnvironmentVariable(XdgConfigVariable));
-            Assert.Equal(dummyDatabaseDirectory, Environment.GetEnvironmentVariable(DatabaseVariable));
+            Assert.Equal(previousDatabaseDirectory, AppDataSandbox.CurrentDatabaseDirectory);
         }
         finally
         {
             Restore(AppDataVariable, previousAppData);
             Restore(XdgConfigVariable, previousXdgConfig);
-            Restore(DatabaseVariable, previousDatabaseDirectory);
         }
     }
 
@@ -85,7 +70,6 @@ public sealed class AppDataSandboxTests
     {
         var previousAppData = Environment.GetEnvironmentVariable(AppDataVariable);
         var previousXdgConfig = Environment.GetEnvironmentVariable(XdgConfigVariable);
-        var previousDatabaseDirectory = Environment.GetEnvironmentVariable(DatabaseVariable);
         var sandbox = new AppDataSandbox();
         string root;
         try
@@ -99,7 +83,6 @@ public sealed class AppDataSandboxTests
             sandbox.Dispose();
             Restore(AppDataVariable, previousAppData);
             Restore(XdgConfigVariable, previousXdgConfig);
-            Restore(DatabaseVariable, previousDatabaseDirectory);
         }
 
         Assert.False(Directory.Exists(root));
@@ -110,7 +93,7 @@ public sealed class AppDataSandboxTests
     {
         var previousAppData = Environment.GetEnvironmentVariable(AppDataVariable);
         var previousXdgConfig = Environment.GetEnvironmentVariable(XdgConfigVariable);
-        var previousDatabaseDirectory = Environment.GetEnvironmentVariable(DatabaseVariable);
+        var previousDatabaseDirectory = AppDataSandbox.CurrentDatabaseDirectory;
         var sandbox = new AppDataSandbox();
         var root = sandbox.Root;
         try
@@ -121,13 +104,12 @@ public sealed class AppDataSandboxTests
             Assert.False(Directory.Exists(root));
             Assert.Equal(previousAppData, Environment.GetEnvironmentVariable(AppDataVariable));
             Assert.Equal(previousXdgConfig, Environment.GetEnvironmentVariable(XdgConfigVariable));
-            Assert.Equal(previousDatabaseDirectory, Environment.GetEnvironmentVariable(DatabaseVariable));
+            Assert.Equal(previousDatabaseDirectory, AppDataSandbox.CurrentDatabaseDirectory);
         }
         finally
         {
             Restore(AppDataVariable, previousAppData);
             Restore(XdgConfigVariable, previousXdgConfig);
-            Restore(DatabaseVariable, previousDatabaseDirectory);
         }
     }
 

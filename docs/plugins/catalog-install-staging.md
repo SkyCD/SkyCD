@@ -59,7 +59,7 @@ touches the active version.
 
 ## Startup Activation and Rollback
 
-`PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync` is called by the desktop app and the
+`IPluginPackageInstaller.ApplyPendingAsync` is called by the desktop app and the
 CLI before discovery. For each pending marker (ordered by plugin id):
 
 1. Read the prepared identity; a pending marker whose staged content disappeared is recovered from the

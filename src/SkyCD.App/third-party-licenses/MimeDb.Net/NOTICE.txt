@@ -1,0 +1,4 @@
+MimeDb.Net
+Copyright (c) www.totpe.ro
+https://github.com/totpero/MimeDb.Net
+License: Apache License 2.0

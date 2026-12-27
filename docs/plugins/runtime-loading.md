@@ -1,7 +1,7 @@
 # Plugin Runtime Loading
 
 ## Discovery Flow
-0. Apply staged catalog installs and updates. `ApplyPendingOperationsBeforeDiscoveryAsync` activates
+0. Apply staged catalog installs and updates. `IPluginPackageInstaller.ApplyPendingAsync` activates
    pending operations before the scan; see [catalog install staging](catalog-install-staging.md).
 1. Enumerate configured plugin directories and scan DLLs recursively.
 2. Skip SDK contract assemblies, intermediate (`obj`), and reference outputs.
@@ -27,6 +27,6 @@ all its capability interfaces.
 
 ## Capability Lookup
 Use `PluginManager.GetCapabilities<TCapability>()` for enabled plugins, or register
-plugins with `DiscoveredPlugin.RegisterPluginServices` and resolve capability
+plugins with `PluginServiceRegistrator.RegisterCapabilities` and resolve capability
 interfaces through the existing container. Ownership and account methods and
 explicitly selected action handlers receive host cancellation tokens.

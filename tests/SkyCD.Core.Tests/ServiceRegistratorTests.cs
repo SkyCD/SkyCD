@@ -6,8 +6,7 @@ using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.SDK.FileFormats.Reading;
-using SkyCD.Core.DependencyInjection;
-using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.TestSupport;
 using Xunit;
@@ -53,7 +52,7 @@ public sealed class ServiceRegistratorTests
         provider.RegisterInstance<IReadOnlyList<DiscoveredPlugin>>([plugin]);
         provider.RegisterInstance<IReadOnlyCollection<DiscoveredPlugin>>([plugin]);
         provider.RegisterInstance<IReadOnlyDictionary<string, DiscoveredPlugin>>(pluginById);
-        plugin.RegisterPluginServices(provider);
+        PluginServiceRegistrator.RegisterCapabilities(provider, plugin);
 
         var discovered = provider.Resolve<IReadOnlyList<DiscoveredPlugin>>();
         var byId = provider.Resolve<IReadOnlyDictionary<string, DiscoveredPlugin>>();

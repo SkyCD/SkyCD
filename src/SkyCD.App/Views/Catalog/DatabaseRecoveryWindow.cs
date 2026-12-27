@@ -8,7 +8,8 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Couchbase.Lite;
-using SkyCD.Core.DependencyInjection;
+using DryIoc;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using CblDatabase = Couchbase.Lite.Database;
@@ -33,9 +34,11 @@ public sealed class DatabaseRecoveryWindow : Window
             {
                 try
                 {
-                    DatabaseRecovery.Recreate(CouchbaseServiceRegistrator.ResolveDatabaseDirectory(), lastOpenedCatalogPath);
+                    var directory = ServiceProvider.HostContainer.Resolve<string>(
+                        serviceKey: CouchbaseServiceRegistrator.DatabaseDirectoryKey);
+                    DatabaseRecovery.Recreate(directory, lastOpenedCatalogPath);
                 }
-                catch (UnauthorizedAccessException) when (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SKYCD_DATABASE_DIRECTORY")))
+                catch (UnauthorizedAccessException)
                 {
                     DatabaseRecovery.CreateInWritableLocation(lastOpenedCatalogPath);
                 }

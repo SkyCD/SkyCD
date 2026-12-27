@@ -24,7 +24,7 @@ public sealed class PackagedFileIconResolverTests
     [Fact]
     public async Task ExtractExecutableIconAsync_ReadsApplicationIconFromPeResources()
     {
-        var path = typeof(SkyCD.App.Converters.CatalogIconConverter).Assembly.Location;
+        var path = typeof(SkyCD.App.Icons.CatalogIconResolver).Assembly.Location;
         var defaultIcon = await Resolver.ExtractExecutableIconAsync(path);
         Assert.NotNull(defaultIcon);
         Assert.Equal(IconFileFormat.Ico, defaultIcon.Format);

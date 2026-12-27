@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using SkyCD.Core.Catalog.Persistence;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
@@ -86,7 +86,7 @@ public sealed class VolumeSerialPersistenceTests : IDisposable
         public TestStack()
         {
             Provider = new Container();
-            new CouchbaseServiceRegistrator().RegisterServices(Provider);
+            HostDatabaseSetup.RegisterServices(Provider);
             Manager = Provider.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)Manager.For<CatalogDocument>();
             foreach (var entry in Catalog.CreateDefaultEntries())

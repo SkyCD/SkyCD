@@ -4,7 +4,7 @@ SkyCD uses a shared `ILocalizationService` for presentation code and an Avalonia
 `TranslateExtension` for XAML. The `SkyCD.UI.Localization` NuGet package provides
 the service, YAML catalog loading, language packs, and Avalonia bindings.
 SkyCD ships its own translation catalogs. The host adapters in
-[`SkyCD.Core/Localization`](../src/SkyCD.Core/Localization) load plugin catalogs
+[`SkyCD.App/Core/Localization`](../src/SkyCD.App/Core/Localization) load plugin catalogs
 and resolve translated plugin exceptions using the contracts in
 `SkyCD.SDK.Localization`.
 
@@ -74,7 +74,7 @@ An explicit culture passed to `Get` only controls that lookup.
 
 The `SkyCD.UI.Components` package owns the labels used by reusable controls.
 SkyCD registers those catalogs with `ComponentTranslations.Register` before
-adding its desktop and CLI catalogs from `SkyCD.App/Presentation/Translations`.
+adding its desktop and CLI catalogs from `SkyCD.App/Translations/Presentation`.
 Application entries can override component defaults. When changing a shared
 control label, update the corresponding SkyCD entry when the app overrides it.
 The desktop plugin management screen ships its own labels in
@@ -91,12 +91,9 @@ across a pack's files. A malformed or unreadable pack is skipped with a warning;
 empty and metadata-only packs are not offered.
 
 Add a new culture directory to the deployed `Data/i18n` folder to offer another
-language without rebuilding. The host discovers packs at startup. Set
-`SKYCD_I18N_DIRECTORY` to an optional user pack root with the same layout to merge
-overrides after installed packs. Overrides retain unspecified installed strings
-and metadata. Embedded resources supply missing strings; English always remains
-available even when the language directory is absent or corrupt. Plugin
-translation namespaces remain independent.
+language without rebuilding. The host discovers packs at startup. Embedded
+resources supply missing strings, and English is available even when the language
+directory is absent or corrupt. Plugin translation namespaces remain independent.
 
 Options uses `GetAvailableLanguages()` and applies `SetLanguage(code)` as soon
 as the selection changes. Cancel, Escape, or closing the window restores the

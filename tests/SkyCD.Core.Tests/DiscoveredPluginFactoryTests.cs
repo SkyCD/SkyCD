@@ -9,7 +9,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
-using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Media;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Hosting;
@@ -279,7 +279,7 @@ public sealed class DiscoveredPluginFactoryTests
     {
         using var sandbox = new SkyCD.TestSupport.AppDataSandbox();
         using var container = new Container();
-        new SkyCD.Core.DependencyInjection.CouchbaseServiceRegistrator().RegisterServices(container);
+        new SkyCD.App.DependencyInjection.CouchbaseServiceRegistrator().RegisterServices(container);
         var collection = container.Resolve<IActionLogCollection>();
         var factory = new DiscoveredPluginFactory(resolveActionLogCollection: () => collection);
 

@@ -1,0 +1,13 @@
+Twemoji artwork
+Copyright Twitter, Inc. and other contributors.
+Source: https://github.com/jdecked/twemoji
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The language picker uses Twemoji SVG artwork distributed by IconifyBundle.Twemoji.
+The Locations country picker uses the Twemoji flag artwork distributed by Flags.Icons.Avalonia.
+The capture folder uses the Twemoji video camera artwork distributed by Twitter.
+https://github.com/twitter/twemoji/blob/master/assets/72x72/1f4f9.png
+https://www.nuget.org/packages/IconifyBundle.Twemoji/0.3.1
+The Unicode character map is distributed by SkyCD.Lookup.Twemoji and comes from the Iconify Twemoji collection.
+https://github.com/SkyCD/SkyCD.Lookup.Twemoji/blob/main/THIRD-PARTY-NOTICES.md

@@ -1,6 +1,6 @@
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.TestSupport;
@@ -15,7 +15,7 @@ public sealed class MimeTypeMappingPersistenceTests
     {
         using var sandbox = new AppDataSandbox();
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repository = (AppOptionsDocumentRepository)provider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
         var options = repository.GetOrCreateAppOptions();
         Assert.Empty(options.MimeTypeMappings);

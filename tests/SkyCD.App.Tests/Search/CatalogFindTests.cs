@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using SkyCD.Core.Catalog.Persistence;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
@@ -180,7 +180,7 @@ public sealed class CatalogFindTests
     {
         using var sandbox = new AppDataSandbox();
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repositories = container.Resolve<RepositoryManager>();
         var repository = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         repository.Save("folder", new CatalogDocument

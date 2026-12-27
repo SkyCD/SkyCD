@@ -5,7 +5,7 @@ using SkyCD.Core.Catalog.Persistence;
 using Couchbase.Lite;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
@@ -182,7 +182,7 @@ public sealed class CaptureMetadataQueueIntegrationTests : IDisposable
 
         public TestContext()
         {
-            new CouchbaseServiceRegistrator().RegisterServices(container);
+            HostDatabaseSetup.RegisterServices(container);
             Repositories = container.Resolve<RepositoryManager>();
             Queue = (CaptureMetadataQueueRepository)Repositories.For<CaptureMetadataQueueDocument>();
         }

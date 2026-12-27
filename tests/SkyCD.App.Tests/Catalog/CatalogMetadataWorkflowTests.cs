@@ -10,7 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
@@ -40,7 +40,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         public Stack()
         {
             Container = new Container();
-            new CouchbaseServiceRegistrator().RegisterServices(Container);
+            HostDatabaseSetup.RegisterServices(Container);
             var repositories = Container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         }

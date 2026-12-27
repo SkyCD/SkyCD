@@ -5,8 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using Avalonia;
-using SkyCD.Core.DependencyInjection;
-using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Core.BackgroundServices;
@@ -39,7 +38,7 @@ public sealed class PluginRuntimeSynchronizer(
     /// </summary>
     public Task ApplyPendingInstallsAsync(CancellationToken cancellationToken = default)
     {
-        return PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(installer, cancellationToken);
+        return installer.ApplyPendingAsync(cancellationToken);
     }
 
     internal void ApplyPendingInstallsAtStartup()
@@ -73,7 +72,7 @@ public sealed class PluginRuntimeSynchronizer(
     /// </summary>
     public void ReinjectHostApis()
     {
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
         // The MIME registry needs the consumers from the new discovery snapshot.
         (Application.Current as App)?.InitializePluginConsumers(pluginManager);
         ActivatePlugins();
