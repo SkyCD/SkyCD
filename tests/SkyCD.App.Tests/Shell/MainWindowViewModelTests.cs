@@ -8,11 +8,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia.Input;
+using CommunityToolkit.Mvvm.Input;
 using SkyCD.App.Converters;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Menu;
+using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.MenuItems;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
@@ -2105,6 +2108,36 @@ public class MainWindowViewModelTests
         Assert.Equal(items.Count - 1, items.IndexOf(properties));
         Assert.Equal("-", items[^2].Header);
         Assert.Equal(localization.Get(TextKeys.AdvancedFind), items[^3].Header);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BuiltInMenuActions_RunTheirOwnSdkCallbacks(bool rename)
+    {
+        var calls = new List<string?>();
+        var renameCommand = new RelayCommand<string>(calls.Add, pane => pane == "tree");
+        var deleteCommand = new AsyncRelayCommand<string>(pane =>
+        {
+            calls.Add(pane);
+            return Task.CompletedTask;
+        }, pane => pane == "tree");
+        var manager = new MenuExtensionManager(rename
+            ? RenameMenuAction.Create(renameCommand)
+            : DeleteMenuAction.Create(deleteCommand));
+        var catalog = new CatalogItemCollection([]);
+        var contributions = manager.GetContextMenuContributions();
+        var browserItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Browser);
+        var treeItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Tree);
+
+        Assert.False(await manager.IsEnabledAsync(browserItem, catalog, []));
+        Assert.True(await manager.IsEnabledAsync(treeItem, catalog, []));
+
+        var result = await manager.ExecuteAsync(treeItem.CommandId, catalog, [], TimeSpan.FromSeconds(5),
+            fromContextMenu: true);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("tree", Assert.Single(calls));
     }
 
     [Fact]

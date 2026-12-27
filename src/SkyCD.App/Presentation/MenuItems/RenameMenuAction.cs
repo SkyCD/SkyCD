@@ -1,15 +1,55 @@
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using SkyCD.Presentation.Localization;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI.Menu;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems;
 
-internal sealed class RenameMenuAction(ICommand command) : BuiltInMenuAction
+internal sealed class RenameMenuAction : IBuiltInMenuItem, IMenuPluginCapability
 {
-    public override IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions { get; } =
+    private RenameMenuAction(ICommand command, string commandId, string location, string parameter)
+    {
+        Command = command;
+        CommandId = commandId;
+        Location = location;
+        Parameter = parameter;
+    }
+
+    internal static IReadOnlyCollection<IMenuPluginCapability> Create(ICommand command) =>
     [
-        new Placement("skycd.rename.browser", TextKeys.Rename, Browser, 10, command, "list"),
-        new Placement("skycd.rename.tree", TextKeys.Rename, Tree, 10, command, "tree")
+        new RenameMenuAction(command, "skycd.rename.browser", IBuiltInMenuItem.Browser, "list"),
+        new RenameMenuAction(command, "skycd.rename.tree", IBuiltInMenuItem.Tree, "tree")
     ];
+
+    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
+    public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => [this];
+
+    public string CommandId { get; }
+    public string Location { get; }
+    public string Title => LocalizationService.Current.Get(TextKeys.Rename);
+    public int Order => 10;
+    public byte[] Icon => [];
+    public ICommand Command { get; }
+    public string Parameter { get; }
+    public string? InputGesture => null;
+
+    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(Command.CanExecute(Parameter));
+
+    public Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        IsEnabledAsync(catalog);
+
+    public Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
+        CancellationToken cancellationToken) => ExecuteAsync(catalog, cancellationToken);
+
+    public Task ExecuteAsync(ICatalog catalog, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Command.CanExecute(Parameter)) Command.Execute(Parameter);
+        return Task.CompletedTask;
+    }
 }
