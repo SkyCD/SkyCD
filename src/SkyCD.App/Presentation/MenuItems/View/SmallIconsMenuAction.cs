@@ -14,12 +14,9 @@ internal sealed class SmallIconsMenuAction(ILocalizationService localizer, MainW
     : BuiltInMenuItem("skycd.small-icons", TextKeys.SmallIcons2, localizer)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
+    public override object? DisplayIcon => catalogViewModel.IsSmallIconsViewChecked ? '✓' : '\u00A0';
     public override string? Key => "view_small";
     public override object? Parameter => "SmallIcons";
-    public override object? DisplayIcon => catalogViewModel.IsSmallIconsViewChecked ? '✓' : '\u00A0';
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -28,4 +25,7 @@ internal sealed class SmallIconsMenuAction(ILocalizationService localizer, MainW
         ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.SmallIcons, Localizer);
         return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 }

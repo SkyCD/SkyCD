@@ -14,12 +14,9 @@ internal sealed class DetailsViewMenuAction(ILocalizationService localizer, Main
     : BuiltInMenuItem("skycd.details-view", TextKeys.Details, localizer)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
+    public override object? DisplayIcon => catalogViewModel.IsDetailsViewChecked ? '✓' : '\u00A0';
     public override string? Key => "view_details";
     public override object? Parameter => "Details";
-    public override object? DisplayIcon => catalogViewModel.IsDetailsViewChecked ? '✓' : '\u00A0';
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -28,4 +25,7 @@ internal sealed class DetailsViewMenuAction(ILocalizationService localizer, Main
         ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.Details, Localizer);
         return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 }

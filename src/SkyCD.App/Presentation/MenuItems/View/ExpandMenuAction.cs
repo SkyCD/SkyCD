@@ -16,9 +16,6 @@ internal sealed class ExpandMenuAction(ILocalizationService localizer, MainWindo
     public override string? Description => Localizer.Get("core.menu.commands.expand");
     public override object? Parameter => "tree";
 
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
-
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
@@ -28,6 +25,10 @@ internal sealed class ExpandMenuAction(ILocalizationService localizer, MainWindo
         ExpandFolder("tree");
         return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
+
     internal void ExpandFolder(string? pane)
     {
         if (catalogViewModel.TryResolveContextNode(pane, out var target))

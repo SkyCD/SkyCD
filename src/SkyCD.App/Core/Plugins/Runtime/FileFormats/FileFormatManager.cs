@@ -310,7 +310,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         return candidates[0];
     }
 
-    public string GetPreferredSaveExtension(string fallback = "scd")
+    public string? GetPreferredSaveExtension(string? fallback = null)
     {
         return GetCatalogSaveFormats()
                    .SelectMany(static format => format.Extensions)

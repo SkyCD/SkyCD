@@ -13,23 +13,19 @@ namespace SkyCD.Presentation.MenuItems.Edit;
 internal sealed class AddMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.add", TextKeys.Add, localizer)
 {
+    internal event EventHandler? Requested;
+
     public override string? Description => Localizer.Get("core.menu.commands.add_item");
     public override string? InputGesture => "F2";
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        RequestAddToList();
+        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
         return Task.CompletedTask;
     }
-    internal event EventHandler? Requested;
 
-    internal void RequestAddToList()
-    {
-        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
-    }
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 }

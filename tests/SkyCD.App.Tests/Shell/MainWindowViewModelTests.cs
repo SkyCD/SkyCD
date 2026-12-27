@@ -1168,9 +1168,11 @@ public class MainWindowViewModelTests
 
         var edit = Assert.Single(vm.EditMenuItems, item => item.BuiltInItem?.CommandId == "skycd.add");
         var browser = Assert.Single(vm.BrowserContextMenuItems, item => item.BuiltInItem?.CommandId == "skycd.add");
+        Assert.Same(vm.AddItemCommand, edit.Command);
+        Assert.Same(vm.AddItemCommand, browser.Command);
         await Assert.IsAssignableFrom<IAsyncRelayCommand>(edit.Command).ExecuteAsync(null);
         await Assert.IsAssignableFrom<IAsyncRelayCommand>(browser.Command).ExecuteAsync(null);
-        vm.AddItemCommand.Execute(null);
+        await vm.AddItemCommand.ExecuteAsync(null);
 
         Assert.Equal(3, requests);
         vm.AddToListRequested -= handleRequest;
@@ -1308,6 +1310,23 @@ public class MainWindowViewModelTests
 
         Assert.True(raised);
         Assert.Null(vm.CurrentCatalogPath);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("existing.json")]
+    public async Task SaveCatalogAsWithoutPickerKeepsTheCurrentPathAndDirtyState(string? existingPath)
+    {
+        using var vm = CreateViewModel();
+        vm.CurrentCatalogPath = existingPath;
+        vm.IsDirtyDocument = true;
+
+        var menuItem = FileMenuItem(vm, "skycd.save-catalog-as");
+        Assert.Same(vm.SaveCatalogAsCommand, menuItem.Command);
+        await vm.SaveCatalogAsCommand.ExecuteAsync(null);
+
+        Assert.Equal(existingPath, vm.CurrentCatalogPath);
+        Assert.True(vm.IsDirtyDocument);
     }
 
     [Fact]
@@ -2099,7 +2118,7 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void MenuActionsResolveTheCatalogViewModelFromTheirOwnScope()
+    public async Task MenuActionsResolveTheCatalogViewModelFromTheirOwnScope()
     {
         using var services = new Container();
         services.RegisterInstance<ILocalizationService>(new LocalizationService(languageDirectory: string.Empty));
@@ -2122,8 +2141,8 @@ public class MainWindowViewModelTests
             secondRequests++;
         };
 
-        first.ResolveMenuAction<AddMenuAction>().RequestAddToList();
-        second.ResolveMenuAction<AddMenuAction>().RequestAddToList();
+        await first.AddItemCommand.ExecuteAsync(null);
+        await second.AddItemCommand.ExecuteAsync(null);
 
         Assert.Equal(1, firstRequests);
         Assert.Equal(1, secondRequests);
@@ -2134,7 +2153,7 @@ public class MainWindowViewModelTests
         Assert.Equal("tree", treeRename.Parameter);
 
         first.Dispose();
-        second.ResolveMenuAction<AddMenuAction>().RequestAddToList();
+        await second.AddItemCommand.ExecuteAsync(null);
         Assert.Equal(2, secondRequests);
     }
 

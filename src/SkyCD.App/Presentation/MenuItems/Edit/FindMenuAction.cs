@@ -13,26 +13,22 @@ namespace SkyCD.Presentation.MenuItems.Edit;
 internal sealed class FindMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.find", TextKeys.Find, localizer)
 {
-    public override string? Description => Localizer.Get("core.menu.commands.find");
-    public override string? Key => "edit_find";
-    public override string? InputGesture => "Ctrl+F";
-    public override object? DisplayIcon => catalogViewModel.IsQuickFilterOpen ? '✓' : '\u00A0';
+    internal event EventHandler? Requested;
 
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
+    public override string? Description => Localizer.Get("core.menu.commands.find");
+    public override object? DisplayIcon => catalogViewModel.IsQuickFilterOpen ? '✓' : '\u00A0';
+    public override string? InputGesture => "Ctrl+F";
+    public override string? Key => "edit_find";
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        OpenQuickFind();
-        return Task.CompletedTask;
-    }
-    internal event EventHandler? Requested;
-
-    internal void OpenQuickFind()
-    {
         catalogViewModel.IsQuickFilterOpen = true;
         Requested?.Invoke(catalogViewModel, EventArgs.Empty);
+        return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 }

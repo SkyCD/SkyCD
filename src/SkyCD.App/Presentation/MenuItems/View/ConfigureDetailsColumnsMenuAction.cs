@@ -14,11 +14,7 @@ internal sealed class ConfigureDetailsColumnsMenuAction(ILocalizationService loc
     : BuiltInMenuItem("skycd.configure-details-columns", AppUiKeys.ConfigureColumns, localizer)
 {
     public override string? Description => Localizer.Get("core.menu.commands.column_options");
-
     public override string? Key => "details_columns_options";
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -27,4 +23,7 @@ internal sealed class ConfigureDetailsColumnsMenuAction(ILocalizationService loc
         catalogViewModel.ResolveMenuAction<OptionsMenuAction>().ShowOptions(OptionsDialogViewModel.DetailsColumnsCategoryId);
         return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 }

@@ -1,7 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
@@ -45,8 +44,7 @@ internal static class BuiltInMenuItemPresentation
         Description = item.Description,
         Icon = item.DisplayIcon,
         BuiltInItem = item,
-        Command = new AsyncRelayCommand(token => catalogViewModel.ExecuteBuiltInMenuItemAsync(item, token),
-            () => catalogViewModel.CanExecuteBuiltInMenuItem(item)),
+        Command = catalogViewModel.GetBuiltInMenuCommand(item),
         CommandParameter = item.Parameter,
         InputGesture = item.InputGesture,
         HotKey = item.HotKey,

@@ -613,8 +613,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (folderId is not null)
         {
-            ResolveMenuAction<KeepUpdatedMenuAction>().ForSource(folderId, false, KeepUpdatedMenuAction.SourceKind.Capture)
-                .ToggleCapture();
+            ResolveMenuAction<KeepUpdatedMenuAction>().ToggleCapture(folderId);
         }
     }
 
@@ -1352,8 +1351,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool IsCutEnabled => SelectedBrowserItem is not null;
 
-    [RelayCommand]
-    private void FindCatalog() => ResolveMenuAction<FindMenuAction>().OpenQuickFind();
+    public IAsyncRelayCommand FindCatalogCommand => GetBuiltInMenuCommand(ResolveMenuAction<FindMenuAction>());
 
     public CatalogFindDialogViewModel CreateCatalogFindDialogViewModel() =>
         new(GetAllCatalogEntries(), NavigateToFindResult);
@@ -1537,8 +1535,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IsDirtyDocument = false;
     }
 
-    [RelayCommand(CanExecute = nameof(IsSaveAsEnabled))]
-    private void SaveCatalogAs() => ResolveMenuAction<SaveCatalogAsMenuAction>().SaveCatalogAs();
+    public IAsyncRelayCommand SaveCatalogAsCommand => GetBuiltInMenuCommand(ResolveMenuAction<SaveCatalogAsMenuAction>());
 
     public void CompleteSaveCatalogAs(string filePath, string? formatId = null)
     {
@@ -1559,8 +1556,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IsDirtyDocument = false;
     }
 
-    [RelayCommand(CanExecute = nameof(IsExportEnabled))]
-    private void ExportCatalog() => ResolveMenuAction<ExportCatalogMenuAction>().RequestCatalogExport();
+    public IAsyncRelayCommand ExportCatalogCommand => GetBuiltInMenuCommand(ResolveMenuAction<ExportCatalogMenuAction>());
 
     [RelayCommand(CanExecute = nameof(IsPropertiesEnabled))]
     private void OpenProperties() => ShowProperties(null);
@@ -1585,8 +1581,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     internal void RequestPropertiesDialog(PropertiesDialogRequestedEventArgs request) =>
         PropertiesRequested?.Invoke(this, request);
 
-    [RelayCommand]
-    private void ExitApplication() => ResolveMenuAction<ExitMenuAction>().RequestExit();
+    public IAsyncRelayCommand ExitApplicationCommand => GetBuiltInMenuCommand(ResolveMenuAction<ExitMenuAction>());
 
     internal void MarkCatalogEdited(bool isUndoRecorded)
     {
@@ -1647,8 +1642,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         UpdateUndoRedoState();
     }
 
-    [RelayCommand]
-    private void AddItem() => ResolveMenuAction<AddMenuAction>().RequestAddToList();
+    public IAsyncRelayCommand AddItemCommand => GetBuiltInMenuCommand(ResolveMenuAction<AddMenuAction>());
 
     public CatalogDocument AddTitleOnlyMedia(string? mediaName, string? parentId)
     {
@@ -2987,9 +2981,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return false;
     }
 
-    public const string ProjectWebsiteUrl = ProjectWebsiteMenuAction.Url;
+    public const string ProjectWebsiteUrl = ProjectWebsiteMenuAction.ProjectWebsiteUrl;
 
-    public const string ProjectAreaUrl = GitHubMenuAction.Url;
+    public const string ProjectAreaUrl = GitHubMenuAction.GitHubProjectUrl;
 
     /// <summary>Launches an external link through the shared validated path; replaceable in tests.</summary>
     public Func<string?, Action<ProcessStartInfo>, bool> ExternalLinkOpener { get; set; } =
@@ -2998,11 +2992,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>Receives external-link failure details for the app log; wired by the host view.</summary>
     public Action<string>? ExternalLinkFailureLog { get; set; }
 
-    [RelayCommand]
-    private void OpenProjectWebsite() => ResolveMenuAction<ProjectWebsiteMenuAction>().OpenProjectWebsite();
+    public IAsyncRelayCommand OpenProjectWebsiteCommand => GetBuiltInMenuCommand(ResolveMenuAction<ProjectWebsiteMenuAction>());
 
-    [RelayCommand]
-    private void OpenGithubArea() => ResolveMenuAction<GitHubMenuAction>().OpenGitHubProject();
+    public IAsyncRelayCommand OpenGithubAreaCommand => GetBuiltInMenuCommand(ResolveMenuAction<GitHubMenuAction>());
 
     [RelayCommand]
     private void OpenAbout() => ResolveMenuAction<AboutMenuAction>().ShowAbout();
@@ -3034,8 +3026,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void SortByColumn(string? columnId) =>
         SortByColumnMenuAction.Apply(this, columnId, toggleDirection: true, LocalizationService.Current);
 
-    [RelayCommand]
-    private void ToggleStatusBar() => ResolveMenuAction<StatusBarMenuAction>().ToggleStatusBar();
+    public IAsyncRelayCommand ToggleStatusBarCommand => GetBuiltInMenuCommand(ResolveMenuAction<StatusBarMenuAction>());
 
     private CatalogServiceHost? catalogSourceHost;
     internal CatalogServiceHost? CatalogSourceHost => catalogSourceHost;
@@ -3055,8 +3046,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? GetSelectedTreeDocument()
             : SelectedBrowserItem;
 
-    [RelayCommand(CanExecute = nameof(IsPasteEnabled))]
-    private void Paste() => ResolveMenuAction<PasteMenuAction>().ReportPasteUnavailable();
+    public IAsyncRelayCommand PasteCommand => GetBuiltInMenuCommand(ResolveMenuAction<PasteMenuAction>());
 
     [RelayCommand(CanExecute = nameof(CanNavigateToFolder))]
     private void NavigateToFolder()

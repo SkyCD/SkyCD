@@ -15,14 +15,6 @@ namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel) : IContextualMenuItem, IPositionedMenuItem, IMenuPluginCapability
 {
-    private Placement placement;
-
-    internal DeleteMenuAction AtPlacement(Placement targetPlacement)
-    {
-        placement = targetPlacement;
-        return this;
-    }
-
     internal enum Placement
     {
         Edit,
@@ -30,45 +22,34 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
         Tree
     }
 
-    internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel catalogViewModel) =>
-    [
-        catalogViewModel.ResolveMenuAction<DeleteMenuAction>().AtPlacement(Placement.Edit),
-        catalogViewModel.ResolveMenuAction<DeleteMenuAction>().AtPlacement(Placement.Browser),
-        catalogViewModel.ResolveMenuAction<DeleteMenuAction>().AtPlacement(Placement.Tree)
-    ];
+    private Placement placement;
 
-    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => placement == Placement.Edit ? [this] : [];
-    public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => placement == Placement.Edit ? [] : [this];
-
+    public bool CanExecuteInMenu => catalogViewModel.CanDeleteItem(Parameter);
     public string CommandId => placement switch
     {
         Placement.Browser => "skycd.delete.browser",
         Placement.Tree => "skycd.delete.tree",
         _ => "skycd.delete.edit"
     };
+    public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => placement == Placement.Edit ? [] : [this];
+    public string? Description => localizer.Get("core.menu.commands.delete_item");
+    public byte[] Icon => [];
+    public string InputGesture => "Delete";
     public string Location => placement switch
     {
         Placement.Browser => IBuiltInMenuItem.Browser,
         Placement.Tree => IBuiltInMenuItem.Tree,
         _ => IBuiltInMenuItem.Edit
     };
-    public string Title => localizer.Get(TextKeys.Delete);
+    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => placement == Placement.Edit ? [this] : [];
     public int Order => 20;
-    public byte[] Icon => [];
-    public bool CanExecuteInMenu => catalogViewModel.CanDeleteItem(Parameter);
-    public string? Description => localizer.Get("core.menu.commands.delete_item");
     public object? Parameter => placement switch
     {
         Placement.Browser => "list",
         Placement.Tree => "tree",
         _ => null
     };
-    public string InputGesture => "Delete";
-
-    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(CanExecuteInMenu);
-
-    public Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        IsEnabledAsync(catalog);
+    public string Title => localizer.Get(TextKeys.Delete);
 
     public Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken) => ExecuteAsync(catalog, cancellationToken);
@@ -80,6 +61,25 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
             ? DeleteSelectionAsync(Parameter)
             : Task.CompletedTask;
     }
+
+    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(CanExecuteInMenu);
+
+    public Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        IsEnabledAsync(catalog);
+
+    internal DeleteMenuAction AtPlacement(Placement targetPlacement)
+    {
+        placement = targetPlacement;
+        return this;
+    }
+
+    internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel catalogViewModel) =>
+    [
+        catalogViewModel.ResolveMenuAction<DeleteMenuAction>().AtPlacement(Placement.Edit),
+        catalogViewModel.ResolveMenuAction<DeleteMenuAction>().AtPlacement(Placement.Browser),
+        catalogViewModel.ResolveMenuAction<DeleteMenuAction>().AtPlacement(Placement.Tree)
+    ];
+
     internal async Task DeleteSelectionAsync(object? parameter)
     {
         var targetPane = catalogViewModel.ResolveTargetPane(parameter);

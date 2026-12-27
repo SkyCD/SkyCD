@@ -14,12 +14,9 @@ internal sealed class LargeIconsMenuAction(ILocalizationService localizer, MainW
     : BuiltInMenuItem("skycd.large-icons", TextKeys.LargeIconsMenu, localizer)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
+    public override object? DisplayIcon => catalogViewModel.IsLargeIconsViewChecked ? '✓' : '\u00A0';
     public override string? Key => "view_large";
     public override object? Parameter => "LargeIcons";
-    public override object? DisplayIcon => catalogViewModel.IsLargeIconsViewChecked ? '✓' : '\u00A0';
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -28,4 +25,7 @@ internal sealed class LargeIconsMenuAction(ILocalizationService localizer, MainW
         ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.LargeIcons, Localizer);
         return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 }

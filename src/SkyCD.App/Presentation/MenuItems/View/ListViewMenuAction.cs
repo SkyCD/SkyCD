@@ -14,12 +14,9 @@ internal sealed class ListViewMenuAction(ILocalizationService localizer, MainWin
     : BuiltInMenuItem("skycd.list-view", TextKeys.List, localizer)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
+    public override object? DisplayIcon => catalogViewModel.IsListViewChecked ? '✓' : '\u00A0';
     public override string? Key => "view_list";
     public override object? Parameter => "List";
-    public override object? DisplayIcon => catalogViewModel.IsListViewChecked ? '✓' : '\u00A0';
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -28,4 +25,7 @@ internal sealed class ListViewMenuAction(ILocalizationService localizer, MainWin
         ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.List, Localizer);
         return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 }

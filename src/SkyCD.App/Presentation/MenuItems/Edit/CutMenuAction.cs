@@ -16,9 +16,6 @@ internal sealed class CutMenuAction(ILocalizationService localizer, MainWindowVi
     public override string? Description => Localizer.Get("core.menu.commands.cut");
     public override string? InputGesture => "Ctrl+X";
 
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
-
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
@@ -28,6 +25,10 @@ internal sealed class CutMenuAction(ILocalizationService localizer, MainWindowVi
         CutSelectionToClipboard();
         return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
+
     internal void CutSelectionToClipboard()
     {
         if (catalogViewModel.SelectedBrowserItem is { } selected)

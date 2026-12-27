@@ -2,6 +2,7 @@ using SkyCD.SDK.Database.Catalog.Properties;
 using SkyCD.Core.Catalog.Writing;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.Catalog.Scope;
+using SkyCD.Documents;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -18,47 +19,38 @@ namespace SkyCD.Presentation.MenuItems.Sources;
 internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.keep-updated", AppUiKeys.InternetSourceKeepUpdated, localizer), IContextualMenuItem
 {
+    private string? descriptionKey;
     private string folderId = string.Empty;
     private bool isChecked;
-    private SourceKind sourceKind;
+    private Func<Task>? toggle;
 
-    internal KeepUpdatedMenuAction ForSource(string id, bool enabled, SourceKind kind)
-    {
-        folderId = id;
-        isChecked = enabled;
-        sourceKind = kind;
-        return this;
-    }
-
-    internal enum SourceKind
-    {
-        Capture,
-        Internet
-    }
-
-    public override string? Description => Localizer.Get(sourceKind == SourceKind.Capture
-        ? "core.menu.commands.capture_pause"
-        : "core.menu.commands.internet_source_refresh");
+    public override bool CanExecuteInMenu => toggle is not null;
+    public override bool Checked => isChecked;
+    public override string? Description => descriptionKey is null ? null : Localizer.Get(descriptionKey);
     public override object? Parameter => folderId;
     public override MenuItemToggleType ToggleType => MenuItemToggleType.CheckBox;
-    public override bool Checked => isChecked;
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (sourceKind == SourceKind.Capture)
-        {
-            ToggleCapture();
-            return Task.CompletedTask;
-        }
-
-        return ToggleInternetAsync();
+        return toggle?.Invoke() ?? Task.CompletedTask;
     }
-    internal void ToggleCapture()
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
+
+    internal KeepUpdatedMenuAction ForCapture(string id, bool enabled) =>
+        Bind(id, enabled, "core.menu.commands.capture_pause", () =>
+        {
+            ToggleCapture(id);
+            return Task.CompletedTask;
+        });
+
+    internal KeepUpdatedMenuAction ForInternet(string id, bool enabled) =>
+        Bind(id, enabled, "core.menu.commands.internet_source_refresh", () => ToggleInternetAsync(id));
+
+    internal void ToggleCapture(string id)
     {
         if (catalogViewModel.CatalogStorage is not { } repository || !catalogViewModel.IsCaptureCatalogOpen)
         {
@@ -68,16 +60,12 @@ internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, Main
         var liveSourceChanged = false;
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
-            if (repository.Get(folderId) is not { } folder || !MainWindowViewModel.IsCaptureFolder(folder))
+            if (repository.Get(id) is not { } folder || !MainWindowViewModel.IsCaptureFolder(folder))
             {
                 return;
             }
 
-            var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
-            {
-                ["isEnabled"] = !MainWindowViewModel.IsLiveSourceEnabled(folder)
-            };
-            folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
+            SetLiveSourceEnabled(folder, !MainWindowViewModel.IsLiveSourceEnabled(folder));
             repository.Save(folder.Id, folder);
             liveSourceChanged = folder.Properties.ContainsKey(CatalogItemProjection.SourceTypeProperty);
             catalogViewModel.MarkCatalogEdited(isUndoRecorded: false);
@@ -90,7 +78,7 @@ internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, Main
         catalogViewModel.RefreshFeatureContextMenus();
     }
 
-    internal async Task ToggleInternetAsync()
+    internal async Task ToggleInternetAsync(string id)
     {
         var wasLocked = catalogViewModel.HasLockedCatalogProperties;
         if (wasLocked && (catalogViewModel.UnlockCatalogPropertiesAsync is null || !await catalogViewModel.UnlockCatalogPropertiesAsync()))
@@ -98,29 +86,42 @@ internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, Main
             return;
         }
 
-        if (catalogViewModel.GetLiveInternetSyncFolder(folderId) is { } liveFolder)
+        if (catalogViewModel.GetLiveInternetSyncFolder(id) is { } liveFolder)
         {
-            var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(liveFolder);
-            var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(liveFolder), StringComparer.Ordinal)
-            {
-                ["isEnabled"] = wasLocked || !enabled
-            };
-            liveFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
-            catalogViewModel.PersistCatalogDocument(liveFolder);
-            catalogViewModel.MarkCatalogEdited(isUndoRecorded: false);
-            catalogViewModel.RefreshFeatureContextMenus();
+            SetLiveSourceEnabled(liveFolder, wasLocked || !InternetSourceRefreshSettings.IsLiveSyncEnabled(liveFolder));
+            SaveInternetSourceSettings(liveFolder);
             catalogViewModel.NotifyLiveSourceFoldersChanged();
-            return;
         }
-
-        if (catalogViewModel.GetInternetSource(folderId) is not { } folder)
+        else if (catalogViewModel.GetInternetSource(id) is { } folder)
         {
-            return;
+            folder.Properties[InternetSourceRefreshSettings.EnabledKey] = wasLocked || !InternetSourceRefreshSettings.IsEnabled(folder);
+            SaveInternetSourceSettings(folder);
         }
+    }
 
-        folder.Properties[InternetSourceRefreshSettings.EnabledKey] = wasLocked || !InternetSourceRefreshSettings.IsEnabled(folder);
+    private KeepUpdatedMenuAction Bind(string id, bool enabled, string helpKey, Func<Task> toggleUpdate)
+    {
+        folderId = id;
+        isChecked = enabled;
+        descriptionKey = helpKey;
+        toggle = toggleUpdate;
+        return this;
+    }
+
+    private void SaveInternetSourceSettings(CatalogDocument folder)
+    {
         catalogViewModel.PersistCatalogDocument(folder);
         catalogViewModel.MarkCatalogEdited(isUndoRecorded: false);
         catalogViewModel.RefreshFeatureContextMenus();
+    }
+
+    private static void SetLiveSourceEnabled(CatalogDocument folder, bool enabled)
+    {
+        var configuration = new Dictionary<string, object?>(
+            CatalogItemProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
+        {
+            ["isEnabled"] = enabled
+        };
+        folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
     }
 }

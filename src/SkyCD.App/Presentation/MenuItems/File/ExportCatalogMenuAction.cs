@@ -13,13 +13,12 @@ namespace SkyCD.Presentation.MenuItems.File;
 internal sealed class ExportCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.export-catalog", TextKeys.ExportFileMenu, localizer)
 {
+    internal event EventHandler? Requested;
+
     public override bool CanExecuteInMenu => Enabled;
     public override string? Description => Localizer.Get("core.menu.commands.export_catalog");
-    public override string? Key => "file_export";
     public override bool Enabled => catalogViewModel.IsExportEnabled;
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
+    public override string? Key => "file_export";
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -27,13 +26,10 @@ internal sealed class ExportCatalogMenuAction(ILocalizationService localizer, Ma
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        RequestCatalogExport();
+        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
         return Task.CompletedTask;
     }
-    internal event EventHandler? Requested;
 
-    internal void RequestCatalogExport()
-    {
-        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
-    }
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 }

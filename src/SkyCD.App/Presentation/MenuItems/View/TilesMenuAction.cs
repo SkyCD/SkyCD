@@ -14,12 +14,9 @@ internal sealed class TilesMenuAction(ILocalizationService localizer, MainWindow
     : BuiltInMenuItem("skycd.tiles", TextKeys.Tiles, localizer)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
+    public override object? DisplayIcon => catalogViewModel.IsTilesViewChecked ? '✓' : '\u00A0';
     public override string? Key => "view_tiles";
     public override object? Parameter => "Tiles";
-    public override object? DisplayIcon => catalogViewModel.IsTilesViewChecked ? '✓' : '\u00A0';
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -28,4 +25,7 @@ internal sealed class TilesMenuAction(ILocalizationService localizer, MainWindow
         ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.Tiles, Localizer);
         return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 }

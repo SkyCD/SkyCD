@@ -13,9 +13,9 @@ namespace SkyCD.Presentation.MenuItems.Help;
 internal sealed class AboutMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.about", TextKeys.About, localizer)
 {
+    internal event EventHandler? Requested;
+
     public override string? Description => Localizer.Get("core.menu.commands.about");
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -24,7 +24,9 @@ internal sealed class AboutMenuAction(ILocalizationService localizer, MainWindow
         ShowAbout();
         return Task.CompletedTask;
     }
-    internal event EventHandler? Requested;
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 
     internal void ShowAbout()
     {

@@ -19,9 +19,6 @@ internal sealed class RedoMenuAction(ILocalizationService localizer, MainWindowV
     public override string? Description => Localizer.Get("core.menu.commands.redo");
     public override string? InputGesture => OperatingSystem.IsMacOS() ? "Meta+Shift+Z" : "Ctrl+Y";
 
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
-
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
@@ -30,6 +27,10 @@ internal sealed class RedoMenuAction(ILocalizationService localizer, MainWindowV
 
         return RedoLastEditAsync();
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
+
     internal async Task RedoLastEditAsync()
     {
         if (catalogViewModel.UndoManager is null)

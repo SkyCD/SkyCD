@@ -15,35 +15,17 @@ internal sealed class RenameMenuAction(ILocalizationService localizer, MainWindo
 {
     private ActivePane pane;
 
-    internal RenameMenuAction ForPane(ActivePane targetPane)
-    {
-        pane = targetPane;
-        return this;
-    }
-
-    internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel catalogViewModel) =>
-    [
-        catalogViewModel.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Browser),
-        catalogViewModel.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Tree)
-    ];
-
-    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
-    public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => [this];
-
-    public string CommandId => pane == ActivePane.Tree ? "skycd.rename.tree" : "skycd.rename.browser";
-    public string Location => pane == ActivePane.Tree ? IBuiltInMenuItem.Tree : IBuiltInMenuItem.Browser;
-    public string Title => localizer.Get(TextKeys.Rename);
-    public int Order => 10;
-    public byte[] Icon => [];
     public bool CanExecuteInMenu => CanRename(catalogViewModel, pane);
+    public string CommandId => pane == ActivePane.Tree ? "skycd.rename.tree" : "skycd.rename.browser";
+    public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => [this];
     public string? Description => localizer.Get("core.menu.commands.rename");
-    public object Parameter => pane == ActivePane.Tree ? "tree" : "list";
+    public byte[] Icon => [];
     public string? InputGesture => null;
-
-    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(CanExecuteInMenu);
-
-    public Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        IsEnabledAsync(catalog);
+    public string Location => pane == ActivePane.Tree ? IBuiltInMenuItem.Tree : IBuiltInMenuItem.Browser;
+    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
+    public int Order => 10;
+    public object Parameter => pane == ActivePane.Tree ? "tree" : "list";
+    public string Title => localizer.Get(TextKeys.Rename);
 
     public Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken) => ExecuteAsync(catalog, cancellationToken);
@@ -55,10 +37,10 @@ internal sealed class RenameMenuAction(ILocalizationService localizer, MainWindo
         return Task.CompletedTask;
     }
 
-    internal static bool CanRename(MainWindowViewModel catalogViewModel, ActivePane pane) =>
-        pane == ActivePane.Tree
-            ? catalogViewModel.CanRenameTreeNode(catalogViewModel.SelectedTreeNode)
-            : catalogViewModel.CanRenameBrowserItem(catalogViewModel.SelectedBrowserItem);
+    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(CanExecuteInMenu);
+
+    public Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        IsEnabledAsync(catalog);
 
     internal void BeginRename()
     {
@@ -74,5 +56,22 @@ internal sealed class RenameMenuAction(ILocalizationService localizer, MainWindo
             }
         }
 
+    }
+
+    internal static bool CanRename(MainWindowViewModel catalogViewModel, ActivePane pane) =>
+        pane == ActivePane.Tree
+            ? catalogViewModel.CanRenameTreeNode(catalogViewModel.SelectedTreeNode)
+            : catalogViewModel.CanRenameBrowserItem(catalogViewModel.SelectedBrowserItem);
+
+    internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel catalogViewModel) =>
+    [
+        catalogViewModel.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Browser),
+        catalogViewModel.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Tree)
+    ];
+
+    internal RenameMenuAction ForPane(ActivePane targetPane)
+    {
+        pane = targetPane;
+        return this;
     }
 }

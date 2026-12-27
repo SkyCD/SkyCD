@@ -13,22 +13,19 @@ namespace SkyCD.Presentation.MenuItems.File;
 internal sealed class ExitMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.exit", TextKeys.Exit, localizer)
 {
+    internal event EventHandler? Requested;
+
     public override string? Description => Localizer.Get("core.menu.commands.exit");
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        RequestExit();
-        return Task.CompletedTask;
-    }
-    internal event EventHandler? Requested;
-
-    internal void RequestExit()
-    {
         catalogViewModel.StatusText = Localizer.Get(TextKeys.ExitRequested);
         Requested?.Invoke(catalogViewModel, EventArgs.Empty);
+        return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 }

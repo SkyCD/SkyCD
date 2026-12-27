@@ -14,27 +14,15 @@ namespace SkyCD.Presentation.MenuItems.View;
 internal sealed class ToolbarVisibilityMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.toolbar-visibility", string.Empty, localizer), IContextualMenuItem
 {
-    private Toolbar? toolbar;
     private bool isChecked;
-
-    internal ToolbarVisibilityMenuAction ForToolbar(Toolbar target, bool visible)
-    {
-        toolbar = target;
-        isChecked = visible;
-        return this;
-    }
-
-    internal sealed record Toolbar(string Id, string Title);
+    private Toolbar? toolbar;
 
     public override bool CanExecuteInMenu => toolbar is not null;
-    public override string CommandId => toolbar is { } target ? $"skycd.toolbar-visibility.{target.Id}" : base.CommandId;
-    public override string Title => toolbar?.Title ?? string.Empty;
-    public override string? Description => Localizer.Format("core.menu.commands.toolbar_visibility", Title);
-    public override MenuItemToggleType ToggleType => MenuItemToggleType.CheckBox;
     public override bool Checked => isChecked;
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
+    public override string CommandId => toolbar is { } target ? $"skycd.toolbar-visibility.{target.Id}" : base.CommandId;
+    public override string? Description => Localizer.Format("core.menu.commands.toolbar_visibility", Title);
+    public override string Title => toolbar?.Title ?? string.Empty;
+    public override MenuItemToggleType ToggleType => MenuItemToggleType.CheckBox;
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -60,4 +48,16 @@ internal sealed class ToolbarVisibilityMenuAction(ILocalizationService localizer
         catalogViewModel.NotifyToolbarVisibilityChanged();
         return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
+
+    internal ToolbarVisibilityMenuAction ForToolbar(Toolbar target, bool visible)
+    {
+        toolbar = target;
+        isChecked = visible;
+        return this;
+    }
+
+    internal sealed record Toolbar(string Id, string Title);
 }

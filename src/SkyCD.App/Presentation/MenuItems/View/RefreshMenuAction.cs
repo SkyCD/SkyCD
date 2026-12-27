@@ -13,21 +13,11 @@ namespace SkyCD.Presentation.MenuItems.View;
 internal sealed class RefreshMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.refresh", TextKeys.Refresh, localizer), IContextualMenuItem
 {
-    private bool mainMenu;
-
-    internal RefreshMenuAction InMainMenu()
-    {
-        mainMenu = true;
-        return this;
-    }
-
     private object? activeRefreshProgress;
+    private bool mainMenu;
 
     public override string? Description => Localizer.Get("core.menu.commands.refresh");
     public override string? InputGesture => mainMenu ? "F5" : null;
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -35,6 +25,16 @@ internal sealed class RefreshMenuAction(ILocalizationService localizer, MainWind
         cancellationToken.ThrowIfCancellationRequested();
         return RefreshCatalogAsync(cancellationToken);
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
+
+    internal RefreshMenuAction InMainMenu()
+    {
+        mainMenu = true;
+        return this;
+    }
+
     internal async Task RefreshCatalogAsync(CancellationToken cancellationToken)
     {
         if (catalogViewModel.IsDisposed || !catalogViewModel.IsCatalogInteractionEnabled || catalogViewModel.IsProgressVisible)
@@ -47,44 +47,10 @@ internal sealed class RefreshMenuAction(ILocalizationService localizer, MainWind
         try
         {
             catalogViewModel.StartOperation(Localizer.Get(TextKeys.UpdatingView));
-            string? sourceError = null;
-            if (catalogViewModel.CatalogSourceHost is { } host && !string.IsNullOrEmpty(folderId))
+            var sourceError = await RefreshViewedSourceAsync(folderId, cancellationToken);
+            if (!catalogViewModel.IsDisposed)
             {
-                var execution = activeRefreshProgress = new object();
-                var progress = new Progress<int>(value =>
-                {
-                    if (catalogViewModel.IsCatalogRefreshing && ReferenceEquals(activeRefreshProgress, execution))
-                    {
-                        catalogViewModel.SetProgress(Math.Max(catalogViewModel.ProgressValue, Math.Clamp(value, 0, 85)));
-                    }
-                });
-                try
-                {
-                    await host.RefreshViewedSourceAsync(folderId, progress, cancellationToken);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                }
-                catch (Exception exception)
-                {
-                    sourceError = PresentationExceptionText.Describe(exception);
-                }
-            }
-
-            if (catalogViewModel.IsDisposed)
-            {
-                return;
-            }
-
-            catalogViewModel.SetProgress(Math.Max(catalogViewModel.ProgressValue, 60), Localizer.Get(TextKeys.ParsingCatalog));
-            catalogViewModel.RefreshTreeNodes();
-            catalogViewModel.RefreshBrowserItemsForSelection();
-            catalogViewModel.InvalidatePreviewImageCache();
-
-            catalogViewModel.CompleteOperation();
-            if (sourceError is not null)
-            {
-                catalogViewModel.SetStatus(sourceError);
+                ReloadCatalogViews(sourceError);
             }
         }
         finally
@@ -93,6 +59,50 @@ internal sealed class RefreshMenuAction(ILocalizationService localizer, MainWind
             catalogViewModel.IsProgressVisible = false;
             catalogViewModel.ProgressValue = 0;
             catalogViewModel.IsCatalogRefreshing = false;
+        }
+    }
+
+    private async Task<string?> RefreshViewedSourceAsync(string? folderId, CancellationToken cancellationToken)
+    {
+        if (catalogViewModel.CatalogSourceHost is not { } host || string.IsNullOrEmpty(folderId))
+        {
+            return null;
+        }
+
+        var execution = activeRefreshProgress = new object();
+        var progress = new Progress<int>(value =>
+        {
+            if (catalogViewModel.IsCatalogRefreshing && ReferenceEquals(activeRefreshProgress, execution))
+            {
+                catalogViewModel.SetProgress(Math.Max(catalogViewModel.ProgressValue, Math.Clamp(value, 0, 85)));
+            }
+        });
+        try
+        {
+            await host.RefreshViewedSourceAsync(folderId, progress, cancellationToken);
+            return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception exception)
+        {
+            return PresentationExceptionText.Describe(exception);
+        }
+    }
+
+    private void ReloadCatalogViews(string? sourceError)
+    {
+        catalogViewModel.SetProgress(Math.Max(catalogViewModel.ProgressValue, 60), Localizer.Get(TextKeys.ParsingCatalog));
+        catalogViewModel.RefreshTreeNodes();
+        catalogViewModel.RefreshBrowserItemsForSelection();
+        catalogViewModel.InvalidatePreviewImageCache();
+        catalogViewModel.CompleteOperation();
+
+        if (sourceError is not null)
+        {
+            catalogViewModel.SetStatus(sourceError);
         }
     }
 }

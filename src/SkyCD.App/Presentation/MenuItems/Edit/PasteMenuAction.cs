@@ -14,11 +14,8 @@ internal sealed class PasteMenuAction(ILocalizationService localizer, MainWindow
 {
     public override bool CanExecuteInMenu => catalogViewModel.IsPasteEnabled;
     public override string? Description => Localizer.Get("core.menu.commands.paste");
-    public override string? InputGesture => "Ctrl+V";
     public override string? HotKey => null;
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
+    public override string? InputGesture => "Ctrl+V";
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -26,14 +23,10 @@ internal sealed class PasteMenuAction(ILocalizationService localizer, MainWindow
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        ReportPasteUnavailable();
+        catalogViewModel.StatusText = Localizer.Get(TextKeys.PasteUnavailable);
         return Task.CompletedTask;
     }
-    internal void ReportPasteUnavailable()
-    {
-        if (catalogViewModel.ClipboardItem is not null)
-        {
-            catalogViewModel.StatusText = Localizer.Get(TextKeys.PasteUnavailable);
-        }
-    }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 }

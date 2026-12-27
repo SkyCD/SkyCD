@@ -3,6 +3,7 @@ using DryIoc;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -49,6 +50,12 @@ public partial class MainWindowViewModel
             ..DeleteMenuAction.Create(this)
         ]);
 
+    private readonly ConditionalWeakTable<IBuiltInMenuItem, IAsyncRelayCommand> builtInMenuCommands = new();
+
+    internal IAsyncRelayCommand GetBuiltInMenuCommand(IBuiltInMenuItem item) =>
+        builtInMenuCommands.GetValue(item, action => new AsyncRelayCommand(
+            token => ExecuteBuiltInMenuItemAsync(action, token), () => CanExecuteBuiltInMenuItem(action)));
+
     private readonly HashSet<Type> runningBuiltInMenuActions = [];
     private readonly CancellationTokenSource builtInMenuLifetime = new();
 
@@ -90,12 +97,16 @@ public partial class MainWindowViewModel
     private void NotifyBuiltInMenuCommands()
     {
         var menus = topMenuItems.Concat(browserContextMenuItems).Concat(treeContextMenuItems).Concat(detailsHeaderMenuItems);
-        foreach (var item in FlattenMenuItems(menus).ToArray())
+        var commands = FlattenMenuItems(menus)
+            .Where(item => item.BuiltInItem is not null)
+            .Select(item => item.Command)
+            .OfType<IAsyncRelayCommand>()
+            .Distinct()
+            .ToArray();
+
+        foreach (var command in commands)
         {
-            if (item.BuiltInItem is not null && item.Command is IAsyncRelayCommand command)
-            {
-                command.NotifyCanExecuteChanged();
-            }
+            command.NotifyCanExecuteChanged();
         }
     }
 
@@ -167,7 +178,7 @@ public partial class MainWindowViewModel
         if (FindCatalogDocument(folderId) is { } folder && IsCaptureFolder(folder))
         {
             yield return Separator();
-            yield return ResolveMenuAction<KeepUpdatedMenuAction>().ForSource(folder.Id, IsLiveSourceEnabled(folder), KeepUpdatedMenuAction.SourceKind.Capture).ToMenuItem(this);
+            yield return ResolveMenuAction<KeepUpdatedMenuAction>().ForCapture(folder.Id, IsLiveSourceEnabled(folder)).ToMenuItem(this);
             if (HasLiveSourceDestination(folder))
             {
                 yield return ResolveMenuAction<LiveSourceDestinationMenuAction>().ForFolder(folder.Id).ToMenuItem(this);
@@ -176,9 +187,8 @@ public partial class MainWindowViewModel
         else if (GetLiveInternetSyncFolder(folderId) is { } internetFolder)
         {
             yield return Separator();
-            yield return ResolveMenuAction<KeepUpdatedMenuAction>().ForSource(folderId,
-                !HasLockedCatalogProperties && InternetSourceRefreshSettings.IsLiveSyncEnabled(internetFolder),
-                KeepUpdatedMenuAction.SourceKind.Internet).ToMenuItem(this);
+            yield return ResolveMenuAction<KeepUpdatedMenuAction>().ForInternet(folderId,
+                !HasLockedCatalogProperties && InternetSourceRefreshSettings.IsLiveSyncEnabled(internetFolder)).ToMenuItem(this);
         }
     }
 

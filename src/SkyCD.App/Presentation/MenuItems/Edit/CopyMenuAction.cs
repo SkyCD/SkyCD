@@ -14,12 +14,9 @@ internal sealed class CopyMenuAction(ILocalizationService localizer, MainWindowV
 {
     public override bool CanExecuteInMenu => catalogViewModel.CanCopy("tree");
     public override string? Description => Localizer.Get("core.menu.commands.copy");
+    public override string? HotKey => null;
     public override string? InputGesture => "Ctrl+C";
     public override object? Parameter => "tree";
-    public override string? HotKey => null;
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -30,6 +27,10 @@ internal sealed class CopyMenuAction(ILocalizationService localizer, MainWindowV
         CopySelectionToClipboard("tree");
         return Task.CompletedTask;
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
+
     internal void CopySelectionToClipboard(object? targetPane)
     {
         if (catalogViewModel.GetCopyTarget(targetPane) is { } target)

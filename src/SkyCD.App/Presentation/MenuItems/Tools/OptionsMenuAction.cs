@@ -13,11 +13,10 @@ namespace SkyCD.Presentation.MenuItems.Tools;
 internal sealed class OptionsMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.options", TextKeys.Options, localizer)
 {
+    internal event EventHandler<OptionsDialogRequestedEventArgs>? Requested;
+
     public override string? Description => Localizer.Get("core.menu.commands.options");
     public override string? InputGesture => "Ctrl+Alt+O";
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -26,18 +25,9 @@ internal sealed class OptionsMenuAction(ILocalizationService localizer, MainWind
         ShowOptions();
         return Task.CompletedTask;
     }
-    internal event EventHandler<OptionsDialogRequestedEventArgs>? Requested;
 
-    internal void ShowOptions(string? preselectCategoryId = null)
-    {
-        if (Requested is not { } request)
-        {
-            catalogViewModel.StatusText = Localizer.Get(TextKeys.OptionsDialogIsNotImplementedYet);
-            return;
-        }
-
-        request(catalogViewModel, CreateRequest(preselectCategoryId));
-    }
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 
     internal OptionsDialogRequestedEventArgs CreateRequest(string? preselectCategoryId) => new()
     {
@@ -51,4 +41,15 @@ internal sealed class OptionsMenuAction(ILocalizationService localizer, MainWind
             }
         }
     };
+
+    internal void ShowOptions(string? preselectCategoryId = null)
+    {
+        if (Requested is not { } request)
+        {
+            catalogViewModel.StatusText = Localizer.Get(TextKeys.OptionsDialogIsNotImplementedYet);
+            return;
+        }
+
+        request(catalogViewModel, CreateRequest(preselectCategoryId));
+    }
 }

@@ -14,23 +14,22 @@ internal sealed class LiveSourceDestinationMenuAction(ILocalizationService local
 {
     private string folderId = string.Empty;
 
-    internal LiveSourceDestinationMenuAction ForFolder(string id)
-    {
-        folderId = id;
-        return this;
-    }
-
     public override object? Parameter => folderId;
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        RequestDestinationDialog();
+        catalogViewModel.RequestLiveSourceDestinationDialog(folderId);
         return Task.CompletedTask;
     }
-    internal void RequestDestinationDialog() => catalogViewModel.RequestLiveSourceDestinationDialog(folderId);
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
+
+    internal LiveSourceDestinationMenuAction ForFolder(string id)
+    {
+        folderId = id;
+        return this;
+    }
 }

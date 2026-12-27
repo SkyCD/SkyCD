@@ -13,14 +13,13 @@ namespace SkyCD.Presentation.MenuItems.File;
 internal sealed class OpenCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.open-catalog", TextKeys.Open, localizer)
 {
+    internal event EventHandler? Requested;
+
     public override bool CanExecuteInMenu => Enabled;
     public override string? Description => Localizer.Get("core.menu.commands.open_catalog");
-    public override string? Key => "file_open";
-    public override string? InputGesture => "Ctrl+O";
     public override bool Enabled => catalogViewModel.IsOpenEnabled;
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
+    public override string? InputGesture => "Ctrl+O";
+    public override string? Key => "file_open";
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -31,7 +30,9 @@ internal sealed class OpenCatalogMenuAction(ILocalizationService localizer, Main
         OpenCatalog();
         return Task.CompletedTask;
     }
-    internal event EventHandler? Requested;
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 
     internal void OpenCatalog()
     {

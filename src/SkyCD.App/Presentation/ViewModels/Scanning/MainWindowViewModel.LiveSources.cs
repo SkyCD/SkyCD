@@ -40,8 +40,8 @@ public partial class MainWindowViewModel
     public event Action<string>? LiveSourceDestinationRequested;
 
     [RelayCommand]
-    private void ChangeLiveSourceDestination(string id) =>
-        ResolveMenuAction<LiveSourceDestinationMenuAction>().ForFolder(id).RequestDestinationDialog();
+    private Task ChangeLiveSourceDestinationAsync(string id, CancellationToken cancellationToken) =>
+        ExecuteBuiltInMenuItemAsync(ResolveMenuAction<LiveSourceDestinationMenuAction>().ForFolder(id), cancellationToken);
 
     internal void RequestLiveSourceDestinationDialog(string id) => LiveSourceDestinationRequested?.Invoke(id);
 

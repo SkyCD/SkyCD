@@ -13,11 +13,10 @@ namespace SkyCD.Presentation.MenuItems.File;
 internal sealed class NewCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.new-catalog", TextKeys.New, localizer)
 {
+    internal event EventHandler? Requested;
+
     public override string? Description => Localizer.Get("core.menu.commands.new_catalog");
     public override string? InputGesture => "Ctrl+N";
-
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -26,7 +25,9 @@ internal sealed class NewCatalogMenuAction(ILocalizationService localizer, MainW
         StartNewCatalog();
         return Task.CompletedTask;
     }
-    internal event EventHandler? Requested;
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
 
     internal void StartNewCatalog()
     {

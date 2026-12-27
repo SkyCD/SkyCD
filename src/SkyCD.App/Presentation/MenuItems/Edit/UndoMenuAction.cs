@@ -19,9 +19,6 @@ internal sealed class UndoMenuAction(ILocalizationService localizer, MainWindowV
     public override string? Description => Localizer.Get("core.menu.commands.undo");
     public override string? InputGesture => OperatingSystem.IsMacOS() ? "Meta+Z" : "Ctrl+Z";
 
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecuteInMenu);
-
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
@@ -30,6 +27,10 @@ internal sealed class UndoMenuAction(ILocalizationService localizer, MainWindowV
 
         return UndoLastEditAsync();
     }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
+
     internal async Task UndoLastEditAsync()
     {
         if (catalogViewModel.UndoManager?.CanUndo != true)

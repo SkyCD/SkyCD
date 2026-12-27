@@ -10,22 +10,23 @@ namespace SkyCD.Presentation.MenuItems;
 
 internal abstract class BuiltInMenuItem(string commandId, string titleKey, ILocalizationService localizer) : IBuiltInMenuItem
 {
-    public virtual string CommandId => commandId;
-    protected ILocalizationService Localizer => localizer;
-    public virtual string Title => Localizer.Get(titleKey);
-    public byte[] Icon => [];
     public virtual bool CanExecuteInMenu => true;
-    public virtual object? Parameter => null;
-    public virtual string? InputGesture => null;
-    public virtual string? HotKey => InputGesture;
-    public virtual string? Key => null;
+    public virtual bool Checked => false;
+    public virtual string CommandId => commandId;
     public virtual string? Description => null;
     public virtual object? DisplayIcon => null;
     public virtual bool Enabled => true;
-    public virtual bool Checked => false;
+    public virtual string? HotKey => InputGesture;
+    public byte[] Icon => [];
+    public virtual string? InputGesture => null;
+    public virtual string? Key => null;
+    public virtual object? Parameter => null;
+    public virtual string Title => Localizer.Get(titleKey);
     public virtual MenuItemToggleType ToggleType => MenuItemToggleType.None;
+    protected ILocalizationService Localizer => localizer;
 
-    public abstract Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection);
     public abstract Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken);
+
+    public abstract Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection);
 }
