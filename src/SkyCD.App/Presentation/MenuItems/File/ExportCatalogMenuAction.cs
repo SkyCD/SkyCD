@@ -1,33 +1,32 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Input;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
 internal sealed class ExportCatalogMenuAction(MainWindowViewModel window)
     : BuiltInMenuItem("skycd.export-catalog", TextKeys.ExportFileMenu)
 {
-    public override ICommand Command => window.ExportCatalogCommand;
+    public override bool CanExecuteInMenu => Enabled;
+    public override string? Description => LocalizationService.Current.Get("core.menu.commands.export_catalog");
     public override string? Key => "file_export";
     public override bool Enabled => window.IsExportEnabled;
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(Enabled && window.ExportCatalogCommand.CanExecute(null));
+        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Enabled && window.ExportCatalogCommand.CanExecute(null))
-        {
-            window.ExportCatalogCommand.Execute(null);
-        }
+        if (!CanExecuteInMenu) return Task.CompletedTask;
 
+        window.ExportCatalog();
         return Task.CompletedTask;
     }
 }

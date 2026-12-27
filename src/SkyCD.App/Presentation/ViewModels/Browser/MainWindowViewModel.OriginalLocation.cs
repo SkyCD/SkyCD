@@ -20,7 +20,7 @@ public partial class MainWindowViewModel
     public OriginalLocationService OriginalLocations { get; set; } = new();
 
     [RelayCommand(CanExecute = nameof(CanOpenFromOriginalLocation))]
-    private void OpenFromOriginalLocation(object? parameter)
+    internal void OpenFromOriginalLocation(object? parameter)
     {
         if (GetOriginalLocationEntry(parameter) is not { } entry)
         {
@@ -39,7 +39,7 @@ public partial class MainWindowViewModel
 
     // Menu construction evaluates this command, so it must not read the catalog: resolution is deferred
     // to execution, where a missing or remote source is handled by the source-path dialog.
-    private bool CanOpenFromOriginalLocation(object? parameter) => GetOriginalLocationEntry(parameter) is not null;
+    internal bool CanOpenFromOriginalLocation(object? parameter) => GetOriginalLocationEntry(parameter) is not null;
 
     private CatalogDocument? GetOriginalLocationEntry(object? parameter)
     {

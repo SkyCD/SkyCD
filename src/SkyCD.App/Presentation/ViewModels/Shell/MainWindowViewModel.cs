@@ -546,7 +546,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CatalogItemProjection.IsSourceEnabled(document);
 
     [RelayCommand]
-    private void ToggleCapturePaused(string? folderId)
+    internal void ToggleCapturePaused(string? folderId)
     {
         if (catalogRepository is not { } repository || folderId is null || !IsCaptureCatalogOpen)
         {
@@ -829,6 +829,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         StopTransientStatusTimer();
         pluginCommandCancellation?.Cancel();
         RefreshCommand.Cancel();
+        builtInMenuLifetime.Cancel();
+        builtInMenuLifetime.Dispose();
         metadataLifetime.Cancel();
         captureMetadataDrain.Stop();
         sizeMaintenanceLifetime.Cancel();
@@ -1293,7 +1295,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsCutEnabled => SelectedBrowserItem is not null;
 
     [RelayCommand]
-    private void FindCatalog()
+    internal void FindCatalog()
     {
         IsQuickFilterOpen = true;
         FindCatalogRequested?.Invoke(this, EventArgs.Empty);
@@ -1376,7 +1378,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void NewCatalog()
+    internal void NewCatalog()
     {
         if (NewCatalogRequested is not null)
         {
@@ -1425,7 +1427,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsOpenEnabled))]
-    private void OpenCatalog()
+    internal void OpenCatalog()
     {
         if (OpenCatalogRequested is not null)
         {
@@ -1476,7 +1478,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsSaveEnabled))]
-    private void SaveCatalog()
+    internal void SaveCatalog()
     {
         if (SaveCatalogRequested is not null)
         {
@@ -1513,7 +1515,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsSaveAsEnabled))]
-    private void SaveCatalogAs()
+    internal void SaveCatalogAs()
     {
         if (SaveCatalogAsRequested is not null)
         {
@@ -1544,10 +1546,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsExportEnabled))]
-    private void ExportCatalog() => ExportCatalogRequested?.Invoke(this, EventArgs.Empty);
+    internal void ExportCatalog() => ExportCatalogRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand(CanExecute = nameof(IsPropertiesEnabled))]
-    private void OpenProperties() => ShowProperties(null);
+    internal void OpenProperties() => ShowProperties(null);
 
     private void ShowProperties(string? initialDetailsTabKey)
     {
@@ -1602,7 +1604,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void ExitApplication()
+    internal void ExitApplication()
     {
         StatusText = LocalizationService.Current.Get(TextKeys.ExitRequested);
         ExitRequested?.Invoke(this, EventArgs.Empty);
@@ -1624,6 +1626,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CanRedo = UndoManager?.CanRedo ?? false;
     }
 
+    partial void OnCanUndoChanged(bool value) => NotifyBuiltInMenuCommands();
+
+    partial void OnCanRedoChanged(bool value) => NotifyBuiltInMenuCommands();
+
     private void RunCatalogEdit(string displayName, Action apply)
     {
         if (editSession is { } edit)
@@ -1633,7 +1639,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanUndo))]
-    private async Task Undo()
+    internal async Task Undo()
     {
         if (UndoManager?.CanUndo != true)
         {
@@ -1671,7 +1677,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanRedo))]
-    private async Task Redo()
+    internal async Task Redo()
     {
         if (UndoManager is null)
         {
@@ -1728,7 +1734,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void AddItem()
+    internal void AddItem()
     {
         AddToListRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -2212,7 +2218,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         deleteConfirmation = confirm;
 
     [RelayCommand(CanExecute = nameof(CanDeleteItem))]
-    private async Task DeleteItemAsync(object? parameter = null)
+    internal async Task DeleteItemAsync(object? parameter = null)
     {
         var targetPane = ResolveTargetPane(parameter);
         var browserItems = targetPane == ActivePane.Browser ? GetSelectedBrowserItems() : [];
@@ -2649,7 +2655,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanRenameItem))]
-    private void RenameItem(object? parameter = null)
+    internal void RenameItem(object? parameter = null)
     {
         if (!CanRenameItem(parameter))
         {
@@ -3033,13 +3039,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void OpenOptions()
+    internal void OpenOptions()
     {
         ShowOptions(preselectCategoryId: null);
     }
 
     [RelayCommand]
-    private void OpenDetailsColumnsOptions()
+    internal void OpenDetailsColumnsOptions()
     {
         ShowOptions(OptionsDialogViewModel.DetailsColumnsCategoryId);
     }
@@ -3075,7 +3081,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void ToggleDetailsColumn(string? columnId)
+    internal void ToggleDetailsColumn(string? columnId)
     {
         var definition = DetailsColumnsCatalog.Find(columnId);
         if (definition is null || definition.IsRequired)
@@ -3188,7 +3194,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public Action<string>? ExternalLinkFailureLog { get; set; }
 
     [RelayCommand]
-    private void OpenProjectWebsite()
+    internal void OpenProjectWebsite()
     {
         OpenExternalLink(
             ProjectWebsiteUrl,
@@ -3197,7 +3203,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void OpenGithubArea()
+    internal void OpenGithubArea()
     {
         OpenExternalLink(
             ProjectAreaUrl,
@@ -3232,7 +3238,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void OpenAbout()
+    internal void OpenAbout()
     {
         if (AboutRequested is null)
         {
@@ -3245,7 +3251,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanExpandSelection))]
-    private void ExpandSelection(string? context)
+    internal void ExpandSelection(string? context)
     {
         if (!TryResolveContextNode(context, out var targetNode))
         {
@@ -3258,7 +3264,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanCollapseSelection))]
-    private void CollapseSelection(string? context)
+    internal void CollapseSelection(string? context)
     {
         if (!TryResolveContextNode(context, out var targetNode))
         {
@@ -3271,7 +3277,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void SetViewMode(string modeKey)
+    internal void SetViewMode(string modeKey)
     {
         if (Enum.TryParse<BrowserViewMode>(modeKey, true, out var mode))
         {
@@ -3281,7 +3287,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void SetSortMode(string sortKey)
+    internal void SetSortMode(string sortKey)
     {
         var selected = GetSelectedBrowserItems();
         var mode = NormalizeSortMode(sortKey);
@@ -3320,7 +3326,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void ToggleStatusBar()
+    internal void ToggleStatusBar()
     {
         IsStatusBarVisible = !IsStatusBarVisible;
     }
@@ -3329,7 +3335,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private object? activeRefreshProgress;
 
     [RelayCommand]
-    private async Task RefreshAsync(CancellationToken cancellationToken)
+    internal async Task RefreshAsync(CancellationToken cancellationToken)
     {
         if (isDisposed || !IsCatalogInteractionEnabled || IsProgressVisible)
         {
@@ -3391,7 +3397,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanCopy))]
-    private void Copy(object? parameter)
+    internal void Copy(object? parameter)
     {
         if (GetCopyTarget(parameter) is not { } target)
         {
@@ -3402,7 +3408,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Copied, target.Name));
     }
 
-    private bool CanCopy(object? parameter) => GetCopyTarget(parameter) is not null;
+    internal bool CanCopy(object? parameter) => GetCopyTarget(parameter) is not null;
 
     private CatalogDocument? GetCopyTarget(object? parameter) =>
         parameter is not null && ResolveTargetPane(parameter) == ActivePane.Tree
@@ -3410,7 +3416,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             : SelectedBrowserItem;
 
     [RelayCommand(CanExecute = nameof(IsPasteEnabled))]
-    private void Paste()
+    internal void Paste()
     {
         if (ClipboardItem is null)
         {
@@ -3464,7 +3470,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsCutEnabled))]
-    private void Cut()
+    internal void Cut()
     {
         if (SelectedBrowserItem is null)
         {
@@ -3476,7 +3482,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsDeleteEnabled))]
-    private void ApplyBrowserItemStatus(string? statusName)
+    internal void ApplyBrowserItemStatus(string? statusName)
     {
         var targets = GetSelectedBrowserItems();
         if (targets.Count == 0)
@@ -3623,12 +3629,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private bool CanExpandSelection(string? context)
+    internal bool CanExpandSelection(string? context)
     {
         return TryResolveContextNode(context, out _);
     }
 
-    private bool CanCollapseSelection(string? context)
+    internal bool CanCollapseSelection(string? context)
     {
         return TryResolveContextNode(context, out _);
     }
@@ -4098,6 +4104,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(IsDeleteEnabled));
         DeleteItemCommand.NotifyCanExecuteChanged();
+        NotifyBuiltInMenuCommands();
     }
 
     private sealed class DeletionProgressReporter(MainWindowViewModel viewModel) : IProgress<int>

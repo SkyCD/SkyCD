@@ -358,10 +358,10 @@ public class OpenFromOriginalLocationViewModelTests
 
         Assert.Contains(vm.BrowserContextMenuItems,
             item => item.Key == "open_from_original_location" &&
-                    ReferenceEquals(item.Command, vm.OpenFromOriginalLocationCommand));
+                    item.BuiltInItem?.CommandId == "skycd.open-from-original-location");
         Assert.Contains(vm.TreeContextMenuItems,
             item => item.Key == "open_from_original_location" &&
-                    ReferenceEquals(item.Command, vm.OpenFromOriginalLocationCommand));
+                    item.BuiltInItem?.CommandId == "skycd.open-from-original-location");
     }
 
     [Theory]
@@ -377,7 +377,7 @@ public class OpenFromOriginalLocationViewModelTests
         SelectEntry(vm);
         vm.ActivePane = ActivePane.Tree;
         var action = Assert.Single(vm.BrowserContextMenuItems,
-            item => ReferenceEquals(item.Command, vm.OpenFromOriginalLocationCommand));
+            item => item.BuiltInItem?.CommandId == "skycd.open-from-original-location");
         Assert.True(action.Command!.CanExecute(action.CommandParameter));
         action.Command.Execute(action.CommandParameter);
 

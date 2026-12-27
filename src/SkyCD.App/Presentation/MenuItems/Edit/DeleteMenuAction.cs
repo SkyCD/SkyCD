@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Input;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
@@ -38,11 +37,12 @@ internal sealed class DeleteMenuAction : IBuiltInMenuItem, IPositionedMenuItem, 
     public string Title => LocalizationService.Current.Get(TextKeys.Delete);
     public int Order => 20;
     public byte[] Icon => [];
-    public ICommand Command => window.DeleteItemCommand;
+    public bool CanExecuteInMenu => window.CanDeleteItem(Parameter);
+    public string? Description => LocalizationService.Current.Get("core.menu.commands.delete_item");
     public object? Parameter { get; }
     public string InputGesture => "Delete";
 
-    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(window.DeleteItemCommand.CanExecute(Parameter));
+    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(CanExecuteInMenu);
 
     public Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         IsEnabledAsync(catalog);
@@ -53,8 +53,8 @@ internal sealed class DeleteMenuAction : IBuiltInMenuItem, IPositionedMenuItem, 
     public Task ExecuteAsync(ICatalog catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return window.DeleteItemCommand.CanExecute(Parameter)
-            ? window.DeleteItemCommand.ExecuteAsync(Parameter)
+        return CanExecuteInMenu
+            ? window.DeleteItemAsync(Parameter)
             : Task.CompletedTask;
     }
 }

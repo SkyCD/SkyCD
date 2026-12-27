@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Input;
 using Avalonia.Controls;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
@@ -14,7 +13,7 @@ internal abstract class BuiltInMenuItem(string commandId, string titleKey) : IBu
     public string CommandId => commandId;
     public virtual string Title => LocalizationService.Current.Get(titleKey);
     public byte[] Icon => [];
-    public abstract ICommand Command { get; }
+    public virtual bool CanExecuteInMenu => true;
     public virtual object? Parameter => null;
     public virtual string? InputGesture => null;
     public virtual string? HotKey => InputGesture;

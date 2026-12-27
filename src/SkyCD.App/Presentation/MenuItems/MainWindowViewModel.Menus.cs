@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.Localization;
+using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.MenuItems.Edit;
 using SkyCD.Presentation.MenuItems.File;
@@ -33,6 +34,56 @@ public partial class MainWindowViewModel
             ..RenameMenuAction.Create(this),
             ..DeleteMenuAction.Create(this)
         ]);
+
+    private readonly HashSet<Type> runningBuiltInMenuActions = [];
+    private readonly CancellationTokenSource builtInMenuLifetime = new();
+
+    internal bool CanExecuteBuiltInMenuItem(IBuiltInMenuItem item) =>
+        !isDisposed && !runningBuiltInMenuActions.Contains(item.GetType()) && item.CanExecuteInMenu;
+
+    internal async Task ExecuteBuiltInMenuItemAsync(IBuiltInMenuItem item, CancellationToken cancellationToken)
+    {
+        if (!CanExecuteBuiltInMenuItem(item))
+        {
+            return;
+        }
+
+        var actionType = item.GetType();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, builtInMenuLifetime.Token);
+        using var catalog = new MenuCatalogSnapshot(() =>
+            (catalogRepository is not null ? catalogRepository.GetAll() : inMemoryCatalogEntries ?? [])
+            .Select(entry => ToCatalogItem(entry)).ToArray(), CurrentCatalogFormatId);
+        runningBuiltInMenuActions.Add(actionType);
+        try
+        {
+            NotifyBuiltInMenuCommands();
+            var selection = GetFeatureSelection();
+            if (await item.IsEnabledAsync(catalog, selection))
+            {
+                await item.ExecuteAsync(catalog, selection, cancellation.Token);
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            runningBuiltInMenuActions.Remove(actionType);
+            NotifyBuiltInMenuCommands();
+        }
+    }
+
+    private void NotifyBuiltInMenuCommands()
+    {
+        var menus = topMenuItems.Concat(browserContextMenuItems).Concat(treeContextMenuItems).Concat(detailsHeaderMenuItems);
+        foreach (var item in FlattenMenuItems(menus).ToArray())
+        {
+            if (item.BuiltInItem is not null && item.Command is IAsyncRelayCommand command)
+            {
+                command.NotifyCanExecuteChanged();
+            }
+        }
+    }
 
     private void RebuildMenuItems()
     {
@@ -60,11 +111,11 @@ public partial class MainWindowViewModel
             var items = new List<MainMenuItemViewModel>(DetailsColumnsCatalog.All.Count + 2);
             foreach (var definition in DetailsColumnsCatalog.All)
             {
-                items.Add(new DetailsColumnVisibilityMenuAction(this, definition).ToMenuItem());
+                items.Add(new DetailsColumnVisibilityMenuAction(this, definition).ToMenuItem(this));
             }
 
             items.Add(Separator());
-            items.Add(new ConfigureDetailsColumnsMenuAction(this).ToMenuItem());
+            items.Add(new ConfigureDetailsColumnsMenuAction(this).ToMenuItem(this));
             detailsHeaderMenuItems = items;
         }
 
@@ -102,10 +153,10 @@ public partial class MainWindowViewModel
         if (FindCatalogDocument(folderId) is { } folder && IsCaptureFolder(folder))
         {
             yield return Separator();
-            yield return new KeepUpdatedMenuAction(this, folder.Id, IsLiveSourceEnabled(folder), isCaptureFolder: true).ToMenuItem();
+            yield return new KeepUpdatedMenuAction(this, folder.Id, IsLiveSourceEnabled(folder), isCaptureFolder: true).ToMenuItem(this);
             if (HasLiveSourceDestination(folder))
             {
-                yield return new LiveSourceDestinationMenuAction(this, folder.Id).ToMenuItem();
+                yield return new LiveSourceDestinationMenuAction(this, folder.Id).ToMenuItem(this);
             }
         }
         else if (GetLiveInternetSyncFolder(folderId) is { } internetFolder)
@@ -113,7 +164,7 @@ public partial class MainWindowViewModel
             yield return Separator();
             yield return new KeepUpdatedMenuAction(this, folderId,
                 !HasLockedCatalogProperties && InternetSourceRefreshSettings.IsLiveSyncEnabled(internetFolder),
-                isCaptureFolder: false).ToMenuItem();
+                isCaptureFolder: false).ToMenuItem(this);
         }
     }
 
@@ -128,16 +179,16 @@ public partial class MainWindowViewModel
                 Description = LocalizationService.Current.Get("core.menu.commands.file_menu"),
                 Items =
                 [
-                    new NewCatalogMenuAction(this).ToMenuItem(),
+                    new NewCatalogMenuAction(this).ToMenuItem(this),
                     Separator(),
-                    new OpenCatalogMenuAction(this).ToMenuItem(),
-                    new SaveCatalogMenuAction(this).ToMenuItem(),
-                    new SaveCatalogAsMenuAction(this).ToMenuItem(),
+                    new OpenCatalogMenuAction(this).ToMenuItem(this),
+                    new SaveCatalogMenuAction(this).ToMenuItem(this),
+                    new SaveCatalogAsMenuAction(this).ToMenuItem(this),
                     Separator(),
-                    new ExportCatalogMenuAction(this).ToMenuItem(),
+                    new ExportCatalogMenuAction(this).ToMenuItem(this),
                     ..GetFilePluginMenuItems(),
                     Separator(),
-                    new ExitMenuAction(this).ToMenuItem()
+                    new ExitMenuAction(this).ToMenuItem(this)
                 ]
             },
             new MainMenuItemViewModel
@@ -147,10 +198,10 @@ public partial class MainWindowViewModel
                 Description = LocalizationService.Current.Get("core.menu.commands.edit_menu"),
                 Items =
                 [
-                    new UndoMenuAction(this).ToMenuItem(),
-                    new RedoMenuAction(this).ToMenuItem(),
+                    new UndoMenuAction(this).ToMenuItem(this),
+                    new RedoMenuAction(this).ToMenuItem(this),
                     Separator(),
-                    new AddMenuAction(this).ToMenuItem(),
+                    new AddMenuAction(this).ToMenuItem(this),
                     ..BuildBuiltInMenuItems(IBuiltInMenuItem.Edit, false),
                     new MainMenuItemViewModel
                     {
@@ -161,10 +212,10 @@ public partial class MainWindowViewModel
                         Items = BuildStatusMenuItems()
                     },
                     Separator(),
-                    new FindMenuAction(this).ToMenuItem(),
+                    new FindMenuAction(this).ToMenuItem(this),
                     ..BuildContributedMenuItems(menuExtensionManager.GetMenuContributions(EditSearchMenuLocation), false),
                     Separator(),
-                    new PropertiesMenuAction(this, true).ToMenuItem()
+                    new PropertiesMenuAction(this, true).ToMenuItem(this)
                 ]
             },
             new MainMenuItemViewModel
@@ -181,13 +232,13 @@ public partial class MainWindowViewModel
                         Description = LocalizationService.Current.Get("core.menu.commands.toolbars_menu"),
                         Items = BuildToolbarMenuItems()
                     },
-                    new StatusBarMenuAction(this).ToMenuItem(),
+                    new StatusBarMenuAction(this).ToMenuItem(this),
                     Separator(),
-                    new TilesMenuAction(this).ToMenuItem(),
-                    new SmallIconsMenuAction(this).ToMenuItem(),
-                    new LargeIconsMenuAction(this).ToMenuItem(),
-                    new ListViewMenuAction(this).ToMenuItem(),
-                    new DetailsViewMenuAction(this).ToMenuItem(),
+                    new TilesMenuAction(this).ToMenuItem(this),
+                    new SmallIconsMenuAction(this).ToMenuItem(this),
+                    new LargeIconsMenuAction(this).ToMenuItem(this),
+                    new ListViewMenuAction(this).ToMenuItem(this),
+                    new DetailsViewMenuAction(this).ToMenuItem(this),
                     Separator(),
                     new MainMenuItemViewModel
                     {
@@ -195,7 +246,7 @@ public partial class MainWindowViewModel
                         Description = LocalizationService.Current.Get("core.menu.commands.arrange_menu"),
                         Items = BuildArrangeByMenuItems()
                     },
-                    new RefreshMenuAction(this, true).ToMenuItem()
+                    new RefreshMenuAction(this, true).ToMenuItem(this)
                 ]
             },
             new MainMenuItemViewModel
@@ -212,10 +263,10 @@ public partial class MainWindowViewModel
                 Description = LocalizationService.Current.Get("core.menu.commands.help_menu"),
                 Items =
                 [
-                    new ProjectWebsiteMenuAction(this).ToMenuItem(),
-                    new GitHubMenuAction(this).ToMenuItem(),
+                    new ProjectWebsiteMenuAction(this).ToMenuItem(this),
+                    new GitHubMenuAction(this).ToMenuItem(this),
                     Separator(),
-                    new AboutMenuAction(this).ToMenuItem()
+                    new AboutMenuAction(this).ToMenuItem(this)
                 ]
             }
         };
@@ -265,7 +316,7 @@ public partial class MainWindowViewModel
             if (contribution.SeparatorBefore) items.Add(Separator());
             if (contribution is IBuiltInMenuItem builtIn)
             {
-                items.Add(builtIn.ToMenuItem());
+                items.Add(builtIn.ToMenuItem(this));
                 if (contribution.SeparatorAfter) items.Add(Separator());
                 continue;
             }
@@ -296,8 +347,8 @@ public partial class MainWindowViewModel
     {
         var toolsMenuItems = new List<MainMenuItemViewModel>
         {
-            new OptionsMenuAction(this).ToMenuItem(),
-            new FillMissingDataMenuAction(this).ToMenuItem()
+            new OptionsMenuAction(this).ToMenuItem(this),
+            new FillMissingDataMenuAction(this).ToMenuItem(this)
         };
 
         // Add plugin menu contributions to Tools menu
@@ -349,6 +400,7 @@ public partial class MainWindowViewModel
             ApplyMenuState(browserContextMenuItems);
             ApplyMenuState(treeContextMenuItems);
         }
+        NotifyBuiltInMenuCommands();
         _ = RefreshPluginMenuStateAsync();
     }
 
@@ -497,7 +549,7 @@ public partial class MainWindowViewModel
     {
         return DetailsColumnsCatalog.All
             .Select(definition => new SortByColumnMenuAction(this, definition.Id,
-                definition.MenuHeader, IsSortMode(definition.Id)).ToMenuItem())
+                definition.MenuHeader, IsSortMode(definition.Id)).ToMenuItem(this))
             .ToList();
     }
 
@@ -520,11 +572,11 @@ public partial class MainWindowViewModel
                 Description = LocalizationService.Current.Get("core.menu.commands.view_menu"),
                 Items =
                 [
-                    new SmallIconsMenuAction(this).ToMenuItem(),
-                    new LargeIconsMenuAction(this).ToMenuItem(),
-                    new ListViewMenuAction(this).ToMenuItem(),
-                    new DetailsViewMenuAction(this).ToMenuItem(),
-                    new TilesMenuAction(this).ToMenuItem()
+                    new SmallIconsMenuAction(this).ToMenuItem(this),
+                    new LargeIconsMenuAction(this).ToMenuItem(this),
+                    new ListViewMenuAction(this).ToMenuItem(this),
+                    new DetailsViewMenuAction(this).ToMenuItem(this),
+                    new TilesMenuAction(this).ToMenuItem(this)
                 ]
             },
             Separator(),
@@ -535,17 +587,17 @@ public partial class MainWindowViewModel
                 Description = LocalizationService.Current.Get("core.menu.commands.arrange_menu"),
                 Items = BuildArrangeByMenuItems()
             },
-            new RefreshMenuAction(this, false).ToMenuItem(),
+            new RefreshMenuAction(this, false).ToMenuItem(this),
             ..BuildSourceMenu(SelectedBrowserItem?.Id),
             Separator(),
-            new OpenFromOriginalLocationMenuAction(this, ActivePane.Browser).ToMenuItem(),
+            new OpenFromOriginalLocationMenuAction(this, ActivePane.Browser).ToMenuItem(this),
             Separator(),
-            new AddMenuAction(this).ToMenuItem(),
+            new AddMenuAction(this).ToMenuItem(this),
             ..BuildBuiltInMenuItems(IBuiltInMenuItem.Browser, true),
             Separator(),
             ..BuildFeatureMenuGroups(),
             Separator(),
-            new PropertiesMenuAction(this, false).ToMenuItem()
+            new PropertiesMenuAction(this, false).ToMenuItem(this)
         ]));
     }
 
@@ -609,8 +661,8 @@ public partial class MainWindowViewModel
         SelectedTreeNode is { Children.Count: > 0 }
             ?
             [
-                new ExpandMenuAction(this).ToMenuItem(),
-                new CollapseMenuAction(this).ToMenuItem(),
+                new ExpandMenuAction(this).ToMenuItem(this),
+                new CollapseMenuAction(this).ToMenuItem(this),
                 Separator()
             ]
             : [];
@@ -627,11 +679,11 @@ public partial class MainWindowViewModel
                 Description = LocalizationService.Current.Get("core.menu.commands.view_menu"),
                 Items =
                 [
-                    new SmallIconsMenuAction(this).ToMenuItem(),
-                    new LargeIconsMenuAction(this).ToMenuItem(),
-                    new ListViewMenuAction(this).ToMenuItem(),
-                    new DetailsViewMenuAction(this).ToMenuItem(),
-                    new TilesMenuAction(this).ToMenuItem()
+                    new SmallIconsMenuAction(this).ToMenuItem(this),
+                    new LargeIconsMenuAction(this).ToMenuItem(this),
+                    new ListViewMenuAction(this).ToMenuItem(this),
+                    new DetailsViewMenuAction(this).ToMenuItem(this),
+                    new TilesMenuAction(this).ToMenuItem(this)
                 ]
             },
             Separator(),
@@ -642,21 +694,21 @@ public partial class MainWindowViewModel
                 Description = LocalizationService.Current.Get("core.menu.commands.arrange_menu"),
                 Items = BuildArrangeByMenuItems()
             },
-            new RefreshMenuAction(this, false).ToMenuItem(),
+            new RefreshMenuAction(this, false).ToMenuItem(this),
             ..BuildSourceMenu(SelectedTreeNode?.Key),
             Separator(),
-            new OpenFromOriginalLocationMenuAction(this, ActivePane.Tree).ToMenuItem(),
+            new OpenFromOriginalLocationMenuAction(this, ActivePane.Tree).ToMenuItem(this),
             Separator(),
-            new AddMenuAction(this).ToMenuItem(),
+            new AddMenuAction(this).ToMenuItem(this),
             ..BuildBuiltInMenuItems(IBuiltInMenuItem.Tree, true),
             Separator(),
-            new CopyMenuAction(this).ToMenuItem(),
-            new PasteMenuAction(this).ToMenuItem(),
-            new CutMenuAction(this).ToMenuItem(),
+            new CopyMenuAction(this).ToMenuItem(this),
+            new PasteMenuAction(this).ToMenuItem(this),
+            new CutMenuAction(this).ToMenuItem(this),
             Separator(),
             ..BuildFeatureMenuGroups(),
             Separator(),
-            new PropertiesMenuAction(this, false).ToMenuItem()
+            new PropertiesMenuAction(this, false).ToMenuItem(this)
         ]));
     }
 
@@ -666,13 +718,13 @@ public partial class MainWindowViewModel
 
         var statusItems = new List<MainMenuItemViewModel>
         {
-            new ApplyStatusMenuAction(this, null, '○', anyStatusAssigned).ToMenuItem()
+            new ApplyStatusMenuAction(this, null, '○', anyStatusAssigned).ToMenuItem(this)
         };
 
         statusItems.AddRange(statusVariants.Select(variant =>
             new ApplyStatusMenuAction(this, variant.Name,
                 new StatusMenuIcon(variant.IconGlyph, variant.IconColor),
-                !IsAssignedStatus(SelectedBrowserItem, variant.Name)).ToMenuItem()));
+                !IsAssignedStatus(SelectedBrowserItem, variant.Name)).ToMenuItem(this)));
 
         return statusItems;
     }

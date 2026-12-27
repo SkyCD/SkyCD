@@ -62,7 +62,7 @@ public partial class MainWindowViewModel
         };
     }
 
-    private static string DescribeSortCriterion(object? criterion, string label)
+    internal static string DescribeSortCriterion(object? criterion, string label)
     {
         var localization = LocalizationService.Current;
         return criterion switch

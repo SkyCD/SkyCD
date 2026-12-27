@@ -11,11 +11,11 @@ public partial class MainWindowViewModel
 {
     public event Action<CatalogDocument[], MissingDataEditor, CatalogMetadataWorkflow?>? FillMissingDataRequested;
 
-    private bool CanFillMissingData() =>
+    internal bool CanFillMissingData() =>
         catalogRepository is not null && GetSelectedBrowserItems().Any(item => item.Type == CatalogDocumentType.File);
 
     [RelayCommand(CanExecute = nameof(CanFillMissingData))]
-    private void FillMissingData()
+    internal void FillMissingData()
     {
         if (catalogRepository is null)
         {

@@ -99,7 +99,7 @@ public partial class MainWindowViewModel
     {
         MainMenuItemViewModel Item(string id, string title) =>
             new ToolbarVisibilityMenuAction(this, id, title,
-                IsToolbarVisible(id)).ToMenuItem();
+                IsToolbarVisible(id)).ToMenuItem(this);
 
         return
         [

@@ -26,7 +26,7 @@ public class BrowserItemRenameTests
 
         Assert.Contains(
             vm.BrowserContextMenuItems,
-            item => ReferenceEquals(item.Command, vm.RenameItemCommand) &&
+            item => item.BuiltInItem?.CommandId == "skycd.rename.browser" &&
                     Equals(item.CommandParameter, "list"));
     }
 

@@ -440,7 +440,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         viewModel.SelectedTreeNode = BrowserItemRenameTests.FindNode(viewModel, folder.Id);
         var keepUpdated = Assert.Single(viewModel.TreeContextMenuItems,
-            item => ReferenceEquals(item.Command, viewModel.ToggleCapturePausedCommand));
+            item => item.BuiltInItem?.CommandId == "skycd.keep-updated");
         Assert.True(keepUpdated.IsChecked);
         keepUpdated.Command!.Execute(keepUpdated.CommandParameter);
         Assert.False(CatalogItemProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
@@ -448,7 +448,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(first.Id, Assert.Single(source.Revoked));
 
         keepUpdated = Assert.Single(viewModel.TreeContextMenuItems,
-            item => ReferenceEquals(item.Command, viewModel.ToggleCapturePausedCommand));
+            item => item.BuiltInItem?.CommandId == "skycd.keep-updated");
         Assert.False(keepUpdated.IsChecked);
         keepUpdated.Command!.Execute(keepUpdated.CommandParameter);
         Assert.True(CatalogItemProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));

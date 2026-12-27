@@ -1,32 +1,31 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Input;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class PropertiesMenuAction(MainWindowViewModel window, bool mainMenu)
     : BuiltInMenuItem("skycd.properties", TextKeys.Properties)
 {
-    public override ICommand Command => window.OpenPropertiesCommand;
+    public override bool CanExecuteInMenu => window.IsPropertiesEnabled;
+    public override string? Description => LocalizationService.Current.Get("core.menu.commands.properties");
     public override string? InputGesture => mainMenu ? "Alt+Enter" : null;
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(window.OpenPropertiesCommand.CanExecute(null));
+        Task.FromResult(CanExecuteInMenu);
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (window.OpenPropertiesCommand.CanExecute(null))
-        {
-            window.OpenPropertiesCommand.Execute(null);
-        }
+        if (!CanExecuteInMenu) return Task.CompletedTask;
 
+        window.OpenProperties();
         return Task.CompletedTask;
     }
 }

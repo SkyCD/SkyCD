@@ -1,7 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Input;
 using Avalonia.Controls;
+using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
@@ -15,7 +15,7 @@ internal interface IBuiltInMenuItem : IMenuItem
     internal const string Browser = "skycd.browser";
     internal const string Tree = "skycd.tree";
 
-    ICommand Command { get; }
+    bool CanExecuteInMenu { get; }
     object? Parameter { get; }
     string? InputGesture { get; }
     string? HotKey => null;
@@ -33,13 +33,15 @@ internal interface IBuiltInMenuItem : IMenuItem
 
 internal static class BuiltInMenuItemPresentation
 {
-    internal static MainMenuItemViewModel ToMenuItem(this IBuiltInMenuItem item) => new()
+    internal static MainMenuItemViewModel ToMenuItem(this IBuiltInMenuItem item, MainWindowViewModel window) => new()
     {
         Key = item.Key,
         Header = item.Title,
         Description = item.Description,
         Icon = item.DisplayIcon,
-        Command = item.Command,
+        BuiltInItem = item,
+        Command = new AsyncRelayCommand(token => window.ExecuteBuiltInMenuItemAsync(item, token),
+            () => window.CanExecuteBuiltInMenuItem(item)),
         CommandParameter = item.Parameter,
         InputGesture = item.InputGesture,
         HotKey = item.HotKey,

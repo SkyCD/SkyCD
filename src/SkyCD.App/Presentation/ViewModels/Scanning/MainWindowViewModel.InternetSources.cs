@@ -58,7 +58,7 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
-    private async Task ToggleInternetSourceRefresh(string id)
+    internal async Task ToggleInternetSourceRefresh(string id)
     {
         var wasLocked = HasLockedCatalogProperties;
         if (wasLocked && (UnlockCatalogPropertiesAsync is null || !await UnlockCatalogPropertiesAsync()))

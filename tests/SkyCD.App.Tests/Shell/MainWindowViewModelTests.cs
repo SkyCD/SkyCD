@@ -6,8 +6,8 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Input;
 using Avalonia.Input;
+using CommunityToolkit.Mvvm.Input;
 using SkyCD.App.Converters;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -618,7 +618,7 @@ public class MainWindowViewModelTests
         var movies = vm.TreeNodes[0].Children.Single(node => node.Key == "movies");
         vm.SelectedTreeNode = movies;
         vm.SelectedBrowserItem = hasBrowserSelection ? vm.BrowserItems.First() : null;
-        var copy = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.CopyCommand));
+        var copy = Assert.Single(vm.TreeContextMenuItems, item => item.BuiltInItem?.CommandId == "skycd.copy");
 
         Assert.True(copy.Command!.CanExecute(copy.CommandParameter));
         copy.Command.Execute(copy.CommandParameter);
@@ -662,7 +662,7 @@ public class MainWindowViewModelTests
 
         vm.IsDirtyDocument = alreadyDirty;
         vm.SelectedTreeNode = music;
-        var paste = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.PasteCommand));
+        var paste = Assert.Single(vm.TreeContextMenuItems, item => item.BuiltInItem?.CommandId == "skycd.paste");
         Assert.True(paste.Command!.CanExecute(paste.CommandParameter));
 
         paste.Command.Execute(paste.CommandParameter);
@@ -697,15 +697,15 @@ public class MainWindowViewModelTests
         var root = Assert.Single(vm.TreeNodes);
         vm.SelectedTreeNode = root;
 
-        Assert.Contains(vm.TreeContextMenuItems, item => item.Command == vm.ExpandSelectionCommand);
-        Assert.Contains(vm.TreeContextMenuItems, item => item.Command == vm.CollapseSelectionCommand);
+        Assert.Contains(vm.TreeContextMenuItems, item => item.BuiltInItem?.CommandId == "skycd.expand");
+        Assert.Contains(vm.TreeContextMenuItems, item => item.BuiltInItem?.CommandId == "skycd.collapse");
         Assert.DoesNotContain(vm.BrowserContextMenuItems, item =>
-            item.Command == vm.ExpandSelectionCommand || item.Command == vm.CollapseSelectionCommand);
+            item.BuiltInItem?.CommandId is "skycd.expand" or "skycd.collapse");
 
         root.Children.Clear();
 
         Assert.DoesNotContain(vm.TreeContextMenuItems, item =>
-            item.Command == vm.ExpandSelectionCommand || item.Command == vm.CollapseSelectionCommand);
+            item.BuiltInItem?.CommandId is "skycd.expand" or "skycd.collapse");
     }
 
     [Fact]
@@ -1765,8 +1765,8 @@ public class MainWindowViewModelTests
             .ToList();
 
         Assert.NotEmpty(shortcutItems);
-        var treeCopy = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.CopyCommand));
-        var treePaste = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.PasteCommand));
+        var treeCopy = Assert.Single(vm.TreeContextMenuItems, item => item.BuiltInItem?.CommandId == "skycd.copy");
+        var treePaste = Assert.Single(vm.TreeContextMenuItems, item => item.BuiltInItem?.CommandId == "skycd.paste");
         Assert.Equal("Ctrl+C", treeCopy.InputGesture);
         Assert.Equal("Ctrl+V", treePaste.InputGesture);
         Assert.Null(treeCopy.HotKey);
@@ -1776,7 +1776,7 @@ public class MainWindowViewModelTests
         Assert.All(shortcutItems, item =>
         {
             if (ReferenceEquals(item, treeCopy) || ReferenceEquals(item, treePaste) ||
-                ReferenceEquals(item.Command, vm.DeleteItemCommand))
+                item.BuiltInItem?.CommandId.StartsWith("skycd.delete.", StringComparison.Ordinal) == true)
             {
                 Assert.Null(item.HotKey);
             }
@@ -1795,20 +1795,20 @@ public class MainWindowViewModelTests
         var vm = CreateViewModel();
         var localization = LocalizationService.Current;
 
-        ICommand?[] expectedCommands =
+        string[] expectedActions =
         [
-            vm.NewCatalogCommand,
-            vm.OpenCatalogCommand,
-            vm.SaveCatalogCommand,
-            vm.SaveCatalogAsCommand,
-            vm.ExportCatalogCommand,
-            vm.ExitApplicationCommand
+            "skycd.new-catalog",
+            "skycd.open-catalog",
+            "skycd.save-catalog",
+            "skycd.save-catalog-as",
+            "skycd.export-catalog",
+            "skycd.exit"
         ];
-        var commands = vm.FileMenuItems
+        var actions = vm.FileMenuItems
             .Where(item => item.Command is not null)
-            .Select(item => item.Command)
+            .Select(item => item.BuiltInItem?.CommandId)
             .ToArray();
-        Assert.Equal(expectedCommands, commands);
+        Assert.Equal(expectedActions, actions);
 
         string[] expectedHeaders =
         [
@@ -1857,8 +1857,8 @@ public class MainWindowViewModelTests
         Assert.True(vm.IsSaveAsEnabled);
         Assert.True(vm.OpenCatalogCommand.CanExecute(null));
         Assert.True(vm.SaveCatalogAsCommand.CanExecute(null));
-        Assert.True(FileMenuItem(vm, vm.OpenCatalogCommand).IsEnabled);
-        Assert.True(FileMenuItem(vm, vm.SaveCatalogAsCommand).IsEnabled);
+        Assert.True(FileMenuItem(vm, "skycd.open-catalog").IsEnabled);
+        Assert.True(FileMenuItem(vm, "skycd.save-catalog-as").IsEnabled);
     }
 
     [Fact]
@@ -1870,8 +1870,8 @@ public class MainWindowViewModelTests
 
         Assert.False(vm.OpenCatalogCommand.CanExecute(null));
         Assert.False(vm.SaveCatalogAsCommand.CanExecute(null));
-        Assert.False(FileMenuItem(vm, vm.OpenCatalogCommand).IsEnabled);
-        Assert.False(FileMenuItem(vm, vm.SaveCatalogAsCommand).IsEnabled);
+        Assert.False(FileMenuItem(vm, "skycd.open-catalog").IsEnabled);
+        Assert.False(FileMenuItem(vm, "skycd.save-catalog-as").IsEnabled);
     }
 
     [Fact]
@@ -1883,8 +1883,8 @@ public class MainWindowViewModelTests
 
         Assert.True(vm.OpenCatalogCommand.CanExecute(null));
         Assert.False(vm.SaveCatalogAsCommand.CanExecute(null));
-        Assert.True(FileMenuItem(vm, vm.OpenCatalogCommand).IsEnabled);
-        Assert.False(FileMenuItem(vm, vm.SaveCatalogAsCommand).IsEnabled);
+        Assert.True(FileMenuItem(vm, "skycd.open-catalog").IsEnabled);
+        Assert.False(FileMenuItem(vm, "skycd.save-catalog-as").IsEnabled);
     }
 
     [Fact]
@@ -1897,8 +1897,8 @@ public class MainWindowViewModelTests
 
         Assert.True(vm.OpenCatalogCommand.CanExecute(null));
         Assert.True(vm.SaveCatalogAsCommand.CanExecute(null));
-        Assert.True(FileMenuItem(vm, vm.OpenCatalogCommand).IsEnabled);
-        Assert.True(FileMenuItem(vm, vm.SaveCatalogAsCommand).IsEnabled);
+        Assert.True(FileMenuItem(vm, "skycd.open-catalog").IsEnabled);
+        Assert.True(FileMenuItem(vm, "skycd.save-catalog-as").IsEnabled);
     }
 
     [Fact]
@@ -2010,8 +2010,8 @@ public class MainWindowViewModelTests
 
         vm.RefreshPluginMenuServices(new MenuExtensionManager([]));
 
-        Assert.False(FileMenuItem(vm, vm.OpenCatalogCommand).IsEnabled);
-        Assert.False(FileMenuItem(vm, vm.SaveCatalogAsCommand).IsEnabled);
+        Assert.False(FileMenuItem(vm, "skycd.open-catalog").IsEnabled);
+        Assert.False(FileMenuItem(vm, "skycd.save-catalog-as").IsEnabled);
         Assert.False(vm.OpenCatalogCommand.CanExecute(null));
         Assert.False(vm.SaveCatalogAsCommand.CanExecute(null));
     }
@@ -2032,11 +2032,11 @@ public class MainWindowViewModelTests
     {
         var vm = CreateViewModel();
 
-        var exportItem = FileMenuItem(vm, vm.ExportCatalogCommand);
+        var exportItem = FileMenuItem(vm, "skycd.export-catalog");
         var fileItems = vm.FileMenuItems.ToList();
         Assert.Equal("file_export", exportItem.Key);
         Assert.Equal(LocalizationService.Current.Get(TextKeys.ExportFileMenu), exportItem.Header);
-        var saveAsIndex = fileItems.IndexOf(FileMenuItem(vm, vm.SaveCatalogAsCommand));
+        var saveAsIndex = fileItems.IndexOf(FileMenuItem(vm, "skycd.save-catalog-as"));
         Assert.Equal("-", fileItems[saveAsIndex + 1].Header);
         Assert.Equal(saveAsIndex + 2, fileItems.IndexOf(exportItem));
         Assert.True(vm.ExportCatalogCommand.CanExecute(null));
@@ -2050,17 +2050,42 @@ public class MainWindowViewModelTests
         vm.SetFileFormatAvailability(hasReadable: false, hasWritable: false);
 
         Assert.True(vm.ExportCatalogCommand.CanExecute(null));
-        Assert.True(FileMenuItem(vm, vm.ExportCatalogCommand).IsEnabled);
+        Assert.True(FileMenuItem(vm, "skycd.export-catalog").IsEnabled);
 
         vm.SetExportAvailability(hasExportable: false);
 
         Assert.False(vm.ExportCatalogCommand.CanExecute(null));
-        Assert.False(FileMenuItem(vm, vm.ExportCatalogCommand).IsEnabled);
+        Assert.False(FileMenuItem(vm, "skycd.export-catalog").IsEnabled);
 
         vm.SetExportAvailability(hasExportable: true);
 
         Assert.True(vm.ExportCatalogCommand.CanExecute(null));
-        Assert.True(FileMenuItem(vm, vm.ExportCatalogCommand).IsEnabled);
+        Assert.True(FileMenuItem(vm, "skycd.export-catalog").IsEnabled);
+    }
+
+    [Fact]
+    public async Task MenuCommandUsesTheMenuItemsEligibilityAndExecution()
+    {
+        using var vm = CreateViewModel();
+        var menuItem = FileMenuItem(vm, "skycd.open-catalog");
+        var command = Assert.IsAssignableFrom<IAsyncRelayCommand>(menuItem.Command);
+        var changes = new List<bool>();
+        command.CanExecuteChanged += (_, _) => changes.Add(command.CanExecute(null));
+        var requestCount = 0;
+        vm.OpenCatalogRequested += (_, _) => requestCount++;
+
+        vm.SetFileFormatAvailability(hasReadable: false, hasWritable: true);
+        Assert.False(command.CanExecute(null));
+        await command.ExecuteAsync(null);
+        Assert.Equal(0, requestCount);
+
+        vm.SetFileFormatAvailability(hasReadable: true, hasWritable: true);
+        Assert.True(command.CanExecute(null));
+        await command.ExecuteAsync(null);
+
+        Assert.Contains(false, changes);
+        Assert.Contains(true, changes);
+        Assert.Equal(1, requestCount);
     }
 
     [Fact]
@@ -2076,9 +2101,9 @@ public class MainWindowViewModelTests
         Assert.Null(vm.CurrentCatalogPath);
     }
 
-    private static MainMenuItemViewModel FileMenuItem(MainWindowViewModel vm, ICommand command)
+    private static MainMenuItemViewModel FileMenuItem(MainWindowViewModel vm, string actionId)
     {
-        return Assert.Single(vm.FileMenuItems, item => ReferenceEquals(item.Command, command));
+        return Assert.Single(vm.FileMenuItems, item => item.BuiltInItem?.CommandId == actionId);
     }
 
     [Fact]
@@ -2088,7 +2113,7 @@ public class MainWindowViewModelTests
 
         var propertiesItems = FlattenMenuItems(vm.FileMenuItems)
             .Concat(FlattenMenuItems(vm.EditMenuItems))
-            .Where(item => ReferenceEquals(item.Command, vm.OpenPropertiesCommand))
+            .Where(item => item.BuiltInItem?.CommandId == "skycd.properties")
             .ToList();
 
         var properties = Assert.Single(propertiesItems);
@@ -2108,10 +2133,10 @@ public class MainWindowViewModelTests
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
         var items = vm.EditMenuItems;
-        Assert.Same(vm.OpenPropertiesCommand, items[^1].Command);
+        Assert.Equal("skycd.properties", items[^1].BuiltInItem?.CommandId);
         Assert.Equal("-", items[^2].Header);
         Assert.Equal(contribution.CommandId, items[^3].Key);
-        Assert.Same(vm.FindCatalogCommand, items[^4].Command);
+        Assert.Equal("skycd.find", items[^4].BuiltInItem?.CommandId);
         Assert.Single(items, item => item.Key == contribution.CommandId);
     }
 
@@ -2178,28 +2203,28 @@ public class MainWindowViewModelTests
 
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
         Assert.Contains(vm.EditMenuItems, item => item.Key == contribution.CommandId);
-        Assert.Single(vm.EditMenuItems, item => ReferenceEquals(item.Command, vm.DeleteItemCommand));
+        Assert.Single(vm.EditMenuItems, item => item.BuiltInItem?.CommandId.StartsWith("skycd.delete.", StringComparison.Ordinal) == true);
 
         vm.RefreshPluginMenuServices(new MenuExtensionManager([]));
 
         Assert.DoesNotContain(vm.EditMenuItems, item => item.Key == contribution.CommandId);
-        Assert.Single(vm.EditMenuItems, item => ReferenceEquals(item.Command, vm.DeleteItemCommand));
+        Assert.Single(vm.EditMenuItems, item => item.BuiltInItem?.CommandId.StartsWith("skycd.delete.", StringComparison.Ordinal) == true);
         AssertContextActions(vm.BrowserContextMenuItems, "list");
         AssertContextActions(vm.TreeContextMenuItems, "tree");
 
         void AssertContextActions(IReadOnlyList<MainMenuItemViewModel> items, string pane)
         {
-            var commands = items.Where(item => ReferenceEquals(item.Command, vm.RenameItemCommand)
-                || ReferenceEquals(item.Command, vm.DeleteItemCommand));
+            var commands = items.Where(item => item.BuiltInItem?.CommandId.StartsWith("skycd.rename.", StringComparison.Ordinal) == true
+                || item.BuiltInItem?.CommandId.StartsWith("skycd.delete.", StringComparison.Ordinal) == true);
             Assert.Collection(commands,
                 rename =>
                 {
-                    Assert.Same(vm.RenameItemCommand, rename.Command);
+                    Assert.StartsWith("skycd.rename.", rename.BuiltInItem?.CommandId);
                     Assert.Equal(pane, rename.CommandParameter);
                 },
                 delete =>
                 {
-                    Assert.Same(vm.DeleteItemCommand, delete.Command);
+                    Assert.StartsWith("skycd.delete.", delete.BuiltInItem?.CommandId);
                     Assert.Equal(pane, delete.CommandParameter);
                     Assert.Equal("Delete", delete.InputGesture);
                 });
@@ -2211,8 +2236,8 @@ public class MainWindowViewModelTests
     {
         var vm = CreateViewModel();
 
-        var add = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.AddItemCommand));
-        var delete = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.DeleteItemCommand));
+        var add = Assert.Single(vm.TreeContextMenuItems, item => item.BuiltInItem?.CommandId == "skycd.add");
+        var delete = Assert.Single(vm.TreeContextMenuItems, item => item.BuiltInItem?.CommandId.StartsWith("skycd.delete.", StringComparison.Ordinal) == true);
 
         Assert.Equal("F2", add.HotKey);
         Assert.Equal("Delete", delete.InputGesture);
@@ -2234,14 +2259,13 @@ public class MainWindowViewModelTests
         vm.ActivePane = tree ? ActivePane.Browser : ActivePane.Tree;
 
         var menu = tree ? vm.TreeContextMenuItems : vm.BrowserContextMenuItems;
-        var delete = Assert.Single(menu, item => ReferenceEquals(item.Command, vm.DeleteItemCommand));
+        var delete = Assert.Single(menu, item => item.BuiltInItem?.CommandId.StartsWith("skycd.delete.", StringComparison.Ordinal) == true);
         Assert.Null(delete.HotKey);
         Assert.Equal("Delete", delete.InputGesture);
-        Assert.Null(Assert.Single(vm.EditMenuItems, item => ReferenceEquals(item.Command, vm.DeleteItemCommand)).HotKey);
+        Assert.Null(Assert.Single(vm.EditMenuItems, item => item.BuiltInItem?.CommandId.StartsWith("skycd.delete.", StringComparison.Ordinal) == true).HotKey);
         Assert.True(delete.Command!.CanExecute(delete.CommandParameter));
 
-        delete.Command.Execute(delete.CommandParameter);
-        await vm.DeleteItemCommand.ExecutionTask!;
+        await Assert.IsAssignableFrom<IAsyncRelayCommand>(delete.Command).ExecuteAsync(delete.CommandParameter);
 
         if (tree)
         {

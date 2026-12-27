@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Input;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
@@ -37,11 +36,12 @@ internal sealed class RenameMenuAction : IBuiltInMenuItem, IPositionedMenuItem, 
     public string Title => LocalizationService.Current.Get(TextKeys.Rename);
     public int Order => 10;
     public byte[] Icon => [];
-    public ICommand Command => window.RenameItemCommand;
+    public bool CanExecuteInMenu => window.CanRenameItem(Parameter);
+    public string? Description => LocalizationService.Current.Get("core.menu.commands.rename");
     public object Parameter { get; }
     public string? InputGesture => null;
 
-    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(window.RenameItemCommand.CanExecute(Parameter));
+    public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(CanExecuteInMenu);
 
     public Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         IsEnabledAsync(catalog);
@@ -52,9 +52,9 @@ internal sealed class RenameMenuAction : IBuiltInMenuItem, IPositionedMenuItem, 
     public Task ExecuteAsync(ICatalog catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (window.RenameItemCommand.CanExecute(Parameter))
+        if (CanExecuteInMenu)
         {
-            window.RenameItemCommand.Execute(Parameter);
+            window.RenameItem(Parameter);
         }
 
         return Task.CompletedTask;
