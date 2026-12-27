@@ -31,7 +31,7 @@ public sealed class CatalogDeleteShortcutTests
     public async Task DeleteKey_UsesFocusedPane(bool treeFocused, bool rootSelected)
     {
         using var sandbox = new AppDataSandbox();
-        using var services = AppContainer.CreateContainer(desktop: true);
+        using var services = AppContainer.CreateContainer(AppContainerKind.Desktop);
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
         [
             new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },

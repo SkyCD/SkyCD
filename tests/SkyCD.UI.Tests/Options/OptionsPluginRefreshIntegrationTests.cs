@@ -38,7 +38,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
     public async Task OpenOptions_UsesRuntimeSnapshot_AndExplicitRefreshStillDiscoversPlugins()
     {
         using var sandbox = new AppDataSandbox();
-        using var services = AppContainer.CreateContainer(desktop: true);
+        using var services = AppContainer.CreateContainer(AppContainerKind.Desktop);
         services.RegisterInstance(new NuGetVersion(3, 0, 0), ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         var pluginFolder = Directory.CreateDirectory(Path.Combine(sandbox.Root, "plugins")).FullName;
@@ -54,7 +54,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
         var pluginManager = services.Resolve<PluginManager>();
         pluginManager.SavePluginEnabledStates([(FixtureConfigurationCapability.Id, true)]);
         pluginManager.Discover(pluginFolder, services.Resolve<NuGetVersion>());
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
         var runtimeChanges = 0;
         void OnRuntimeChanged(object? sender, EventArgs args) => runtimeChanges++;
         pluginManager.PluginsChanged += OnRuntimeChanged;
@@ -109,7 +109,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
     public async Task Uninstall_RemovesOnlyTheRowAndRefreshesTheRuntimeWithoutRescanningTheList()
     {
         using var sandbox = new AppDataSandbox();
-        using var services = AppContainer.CreateContainer(desktop: true);
+        using var services = AppContainer.CreateContainer(AppContainerKind.Desktop);
 
         var pluginFolder = Directory.CreateDirectory(Path.Combine(sandbox.Root, "plugins")).FullName;
         var pluginDirectory = Directory.CreateDirectory(
@@ -139,7 +139,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
             IsAvailable = true,
             LastDiscoveredAt = DateTimeOffset.UtcNow
         });
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
         var runtimeChanges = 0;
         void OnRuntimeChanged(object? sender, EventArgs args) => runtimeChanges++;
         pluginManager.PluginsChanged += OnRuntimeChanged;
@@ -206,7 +206,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
     {
         var empty = Directory.CreateDirectory(Path.Combine(sandbox.Root, "reset-empty")).FullName;
         services.Resolve<PluginManager>().Discover(empty, services.Resolve<NuGetVersion>());
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
         // Discovery loaded the plug-in into a collectible context. Force that context to unload here rather
         // than on a deferred finalizer: the headless session shares one render loop across every test, and a
         // later background unload destabilizes it, faulting an unrelated test's isolated-app setup.

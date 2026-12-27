@@ -17,7 +17,7 @@ Define a repeatable dependency license compliance process for SkyCD v3.
   `Directory.Build.props`).
 - Release artifact: the CycloneDX SBOM produced by the `sbom` job (weekly `schedule` and
   `workflow_dispatch`) and used to maintain
-  `src/SkyCD.App/THIRD-PARTY-NOTICES.txt`.
+  `src/SkyCD.App/third-party-licenses/`.
 
 There is no allow list or exception list. The gate is Trivy's license classification as
 remapped by the category lists in `trivy.yaml`.
@@ -72,7 +72,7 @@ When a dependency changes, run `dotnet restore SkyCD.slnx` and commit the update
 ## Release Notices
 
 The CycloneDX SBOM is not the license gate. It is produced by the `sbom` job on a weekly schedule
-and on demand (`workflow_dispatch`) and remains the input for maintaining `src/SkyCD.App/THIRD-PARTY-NOTICES.txt`. Whenever a package
+and on demand (`workflow_dispatch`) and remains the input for maintaining `src/SkyCD.App/third-party-licenses/`. Whenever a package
 that requires attribution or a license text is added, update the notices in the same change.
 
 ## Changing the Gate

@@ -1,7 +1,5 @@
 using System;
-using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using SkyCD.Core.Catalog.Scope;
 using DryIoc;
 using SkyCD.Core.Storage;
@@ -16,15 +14,17 @@ public sealed class CouchbaseServiceRegistrator
 {
     private const string AppDirectoryName = "SkyCD";
     private const string DefaultDatabaseName = "default";
-    private const string DatabaseDirectoryEnvironmentVariable = "SKYCD_DATABASE_DIRECTORY";
+    internal const string DatabaseDirectoryKey = "config.database.directory";
     public static string RecoveryLocationFile => Path.Combine(AppContext.BaseDirectory, "skycd-database-location.txt");
 
     public void RegisterServices(IRegistrator registrator)
     {
         registrator.RegisterDelegate<IActionLogCollection>(static resolver =>
             new ActionLogCollection(resolver.Resolve<DatabaseManager>().GetDatabase()), Reuse.Singleton);
-        registrator.RegisterDelegate<CatalogCollectionLease>(static _ =>
-            CatalogCollectionLease.Acquire(ResolveDatabaseDirectory()), Reuse.Singleton);
+        registrator.RegisterDelegate<string>(ResolveDatabaseDirectory, Reuse.Singleton,
+            serviceKey: DatabaseDirectoryKey, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+        registrator.RegisterDelegate<CatalogCollectionLease>(static resolver =>
+            CatalogCollectionLease.Acquire(resolver.Resolve<string>(serviceKey: DatabaseDirectoryKey)), Reuse.Singleton);
         registrator.RegisterDelegate<DatabaseManager>(static resolver =>
         {
             var manager = new DatabaseManager();
@@ -57,24 +57,8 @@ public sealed class CouchbaseServiceRegistrator
         FsDirectory.TryDeleteEmpty(bundlePath);
     }
 
-    public static string ResolveDatabaseDirectory()
+    private static string ResolveDatabaseDirectory()
     {
-        var configuredPath = Environment.GetEnvironmentVariable(DatabaseDirectoryEnvironmentVariable);
-        if (!string.IsNullOrWhiteSpace(configuredPath))
-        {
-            return configuredPath.Trim();
-        }
-
-        if (IsTestHostProcess())
-        {
-            return Path.Combine(
-                Path.GetTempPath(),
-                AppDirectoryName,
-                "tests",
-                Process.GetCurrentProcess().Id.ToString(),
-                Guid.NewGuid().ToString("N"));
-        }
-
         if (File.Exists(RecoveryLocationFile))
         {
             var path = File.ReadAllText(RecoveryLocationFile).Trim();
@@ -85,12 +69,4 @@ public sealed class CouchbaseServiceRegistrator
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             AppDirectoryName);
     }
-
-    private static bool IsTestHostProcess()
-    {
-        return Process.GetCurrentProcess().ProcessName.Contains("testhost", StringComparison.OrdinalIgnoreCase) ||
-               AppDomain.CurrentDomain.GetAssemblies().Any(static assembly =>
-                   string.Equals(assembly.GetName().Name, "testhost", StringComparison.OrdinalIgnoreCase));
-    }
 }
-

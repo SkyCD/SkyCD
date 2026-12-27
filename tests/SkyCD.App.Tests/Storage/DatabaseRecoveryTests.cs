@@ -32,7 +32,7 @@ public sealed class DatabaseRecoveryTests
         }
 
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repositories = container.Resolve<RepositoryManager>();
         var repository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
 

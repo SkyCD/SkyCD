@@ -1,0 +1,4 @@
+Microsoft.Security.Utilities.Core
+Copyright (c) Microsoft Corporation
+https://github.com/microsoft/security-utilities
+License: MIT

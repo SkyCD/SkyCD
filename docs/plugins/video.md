@@ -136,8 +136,8 @@ a RIFF header with no `hdrl` list are all failures, not empty results.
 ## Dependencies
 
 `OpenCvSharp4` and `OpenCvSharp4.runtime.win` `4.13.0.20261107`, both Apache-2.0, provide the in-process
-decoder. The runtime package bundles a dynamically loaded LGPL-2.1 FFmpeg videoio build; it is recorded in
-`src/SkyCD.App/THIRD-PARTY-NOTICES.txt`. Trivy reads nuspec metadata, sees only the Apache-2.0 expression, and
+decoder. The runtime package bundles a dynamically loaded LGPL-2.1 FFmpeg videoio build; its license and notice
+ship in the [video plugin package](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Video/tree/main/third-party-licenses/OpenCvSharp4.runtime.win). Trivy reads nuspec metadata, sees only the Apache-2.0 expression, and
 the bundled DLL is visible only in the notices. The two native DLLs are linked next to `OpenCvSharp.dll` in the
 plugin output, because plugin assemblies load with `Assembly.LoadFrom` and the host's `deps.json` never lists
 them. All three container families remain parsed by the plugin itself, so no additional package is involved in

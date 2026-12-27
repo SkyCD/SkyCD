@@ -1,0 +1,5 @@
+The bundled db.json is mime-db 1.54.0.
+Copyright (c) 2014 Jonathan Ong
+Copyright (c) 2015-2022 Douglas Christopher Wilson
+https://github.com/jshttp/mime-db
+License: MIT

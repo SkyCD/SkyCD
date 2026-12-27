@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
-using SkyCD.App.DependencyInjection;
+using NuGet.Versioning;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 
 using FsPath = SkyCD.IO.FileSystem.Path;
 
@@ -13,9 +15,33 @@ namespace SkyCD.Core.Plugins.Installation;
 /// </summary>
 public static class PluginRootResolver
 {
+    /// <summary>Overrides local application data for the catalog plugin root, staging area and receipts.</summary>
+    public const string PluginStateDirectoryEnvironmentVariable = "SKYCD_PLUGIN_STATE_DIRECTORY";
+
+    /// <summary>
+    /// Catalog plugin root and hidden staging root defaults. Staging lives in the local application data state
+    /// folder and never below the plugin root, so assembly discovery cannot see downloaded packages.
+    /// </summary>
+    public static PluginInstallLayout CreatePluginInstallLayout(NuGetVersion? hostVersion = null)
+    {
+        var stateRoot = Environment.GetEnvironmentVariable(PluginStateDirectoryEnvironmentVariable);
+        if (string.IsNullOrWhiteSpace(stateRoot))
+        {
+            stateRoot = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "SkyCD",
+                "plugin-state");
+        }
+
+        var stagingVersion = hostVersion?.Version.ToString(3) ?? "0.0.0";
+        return new PluginInstallLayout(
+            Path.Combine(stateRoot, "plugins"),
+            Path.Combine(stateRoot, "staging", stagingVersion));
+    }
+
     /// <summary>The legacy Marketplace plugin root derived from the shared plugin install layout.</summary>
     public static string LegacyMarketplaceRoot =>
-        PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot;
+        CreatePluginInstallLayout().PluginRoot;
 
     /// <summary>
     /// Splits a configured path list into normalized absolute roots, preserving order and removing duplicates.

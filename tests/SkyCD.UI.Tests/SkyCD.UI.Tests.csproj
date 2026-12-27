@@ -8,6 +8,9 @@
         <AssemblyVersion>3.0.3.0</AssemblyVersion>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../HostDatabaseSetup.cs" Link="HostDatabaseSetup.cs" />
+    </ItemGroup>
+    <ItemGroup>
         <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.6"/>
         <PackageReference Include="coverlet.collector" Version="10.1.0"/>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0"/>

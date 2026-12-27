@@ -5,9 +5,8 @@ using System.Security;
 namespace SkyCD.TestSupport;
 
 /// <summary>
-/// Redirects the process-wide application-data locations (<c>APPDATA</c>, <c>XDG_CONFIG_HOME</c> and
-/// <c>SKYCD_DATABASE_DIRECTORY</c>) into a throwaway <see cref="TestWorkspace"/> directory and restores
-/// the previous values on <see cref="Dispose"/>.
+/// Redirects the process-wide application-data locations into a throwaway workspace and
+/// exposes a database directory for the host test registrations.
 /// </summary>
 /// <remarks>
 /// The redirection is process-global: two live sandboxes overwrite each other, and any test that reads
@@ -19,7 +18,7 @@ public sealed class AppDataSandbox : IDisposable
 {
     private const string AppDataVariable = "APPDATA";
     private const string XdgConfigVariable = "XDG_CONFIG_HOME";
-    private const string DatabaseVariable = "SKYCD_DATABASE_DIRECTORY";
+    public static string? CurrentDatabaseDirectory { get; private set; }
 
     private readonly TestWorkspace workspace;
     private readonly string? previousAppData;
@@ -36,7 +35,7 @@ public sealed class AppDataSandbox : IDisposable
     {
         previousAppData = Environment.GetEnvironmentVariable(AppDataVariable);
         previousXdgConfig = Environment.GetEnvironmentVariable(XdgConfigVariable);
-        previousDatabaseDirectory = Environment.GetEnvironmentVariable(DatabaseVariable);
+        previousDatabaseDirectory = CurrentDatabaseDirectory;
 
         workspace = new TestWorkspace();
         string root;
@@ -47,7 +46,7 @@ public sealed class AppDataSandbox : IDisposable
             databaseDirectory = Path.Combine(root, "SkyCD");
             Environment.SetEnvironmentVariable(AppDataVariable, root);
             Environment.SetEnvironmentVariable(XdgConfigVariable, root);
-            Environment.SetEnvironmentVariable(DatabaseVariable, databaseDirectory);
+            CurrentDatabaseDirectory = databaseDirectory;
         }
         catch
         {
@@ -66,7 +65,7 @@ public sealed class AppDataSandbox : IDisposable
     /// <summary>Absolute path of the catalog database directory used by the sandbox.</summary>
     public string DatabaseDirectory { get; }
 
-    /// <summary>Restores the three environment variables and deletes the sandbox tree; safe to call more than once.</summary>
+    /// <summary>Restores the previous sandbox and deletes its workspace; safe to call more than once.</summary>
     public void Dispose()
     {
         if (disposed)
@@ -83,7 +82,7 @@ public sealed class AppDataSandbox : IDisposable
     {
         TryRestore(AppDataVariable, previousAppData);
         TryRestore(XdgConfigVariable, previousXdgConfig);
-        TryRestore(DatabaseVariable, previousDatabaseDirectory);
+        CurrentDatabaseDirectory = previousDatabaseDirectory;
     }
 
     private static void TryRestore(string name, string? value)

@@ -8,6 +8,9 @@
         <Description>Fixture assembly used by the runtime plugin discovery tests.</Description>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="../HostDatabaseSetup.cs" Link="HostDatabaseSetup.cs" />
+    </ItemGroup>
+    <ItemGroup>
         <PackageReference Include="coverlet.collector" Version="10.1.0"/>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0"/>
         <PackageReference Include="xunit" Version="2.9.3"/>

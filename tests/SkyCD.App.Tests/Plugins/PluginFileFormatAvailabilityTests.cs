@@ -53,7 +53,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         // The synchronizer refreshes the global plugin services, so register this test's managers there.
         ServiceProvider.RegisterInstance(pluginManager);
         ServiceProvider.RegisterInstance(new PluginConfiguration.PluginConfigurationManager(pluginManager));
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
     }
 
     public void Dispose()
@@ -63,7 +63,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         pluginManager.Discover(empty, ServiceProvider.Resolve<NuGetVersion>());
         ServiceProvider.RegisterInstance(originalManager);
         ServiceProvider.RegisterInstance(originalConfigurationManager);
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
         databaseManager.Dispose();
         DeleteDirectory(pluginFolder);
         workspace.Dispose();
@@ -73,11 +73,11 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
     public void StartupDiscovery_FindsPluginInstalledInLegacyMarketplaceRoot()
     {
         var previousStateDirectory =
-            Environment.GetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable);
+            Environment.GetEnvironmentVariable(PluginRootResolver.PluginStateDirectoryEnvironmentVariable);
         try
         {
             var stateRoot = workspace.CreateDirectory("legacy-state");
-            Environment.SetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable,
+            Environment.SetEnvironmentVariable(PluginRootResolver.PluginStateDirectoryEnvironmentVariable,
                 stateRoot);
             var legacyPlugin = workspace.CreateDirectory(
                 Path.Combine(stateRoot, "plugins", "SkyCD.Plugin.Sample.CatalogFixture"));
@@ -90,7 +90,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         }
         finally
         {
-            Environment.SetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable,
+            Environment.SetEnvironmentVariable(PluginRootResolver.PluginStateDirectoryEnvironmentVariable,
                 previousStateDirectory);
         }
     }

@@ -21,23 +21,25 @@ namespace SkyCD.App.Tests;
 public sealed class LocalizationHostIntegrationTests
 {
     [Fact]
-    public void SharedHostRegistration_IsAvailableToSiblingContainersAndPluginRefresh()
+    public void SharedHostLocalization_IsAvailableInDesktopAndCliScopesAfterPluginRefresh()
     {
         var localizer = ServiceProvider.ResolveHost<ILocalizationService>();
         Assert.Same(LocalizationService.Current, localizer);
         Assert.Equal("Catalog password", localizer.Get(AppUiKeys.CatalogPasswordTitle, CultureInfo.GetCultureInfo("en")));
-        using var application = ServiceProvider.RegisterChildContainer(static registrator =>
-            registrator.Register<LocalizationConsumer>());
-        using var sibling = ServiceProvider.RegisterChildContainer(static registrator =>
-            registrator.Register<LocalizationConsumer>());
+        using var desktop = AppContainer.CreateContainer(AppContainerKind.Desktop);
+        desktop.Register<LocalizationConsumer>();
+        using var cli = AppContainer.CreateContainer(AppContainerKind.Cli);
+        cli.Register<LocalizationConsumer>();
 
-        Assert.Same(LocalizationService.Current, application.Resolve<LocalizationConsumer>().Service);
-        Assert.Same(LocalizationService.Current, sibling.Resolve<LocalizationConsumer>().Service);
+        Assert.Same(LocalizationService.Current, desktop.Resolve<LocalizationConsumer>().Service);
+        Assert.Same(LocalizationService.Current, cli.Resolve<LocalizationConsumer>().Service);
         Assert.Same(LocalizationService.Current, ServiceProvider.Resolve<ILocalizationService>());
 
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
 
-        Assert.Same(LocalizationService.Current, ServiceProvider.Resolve<ILocalizationService>());
+        Assert.Same(localizer, desktop.Resolve<LocalizationConsumer>().Service);
+        Assert.Same(localizer, cli.Resolve<LocalizationConsumer>().Service);
+        Assert.Same(localizer, ServiceProvider.Resolve<ILocalizationService>());
     }
 
     [Fact]

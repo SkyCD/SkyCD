@@ -29,7 +29,7 @@ public sealed class ConfiguredPluginInstaller(
         new(FsPath.Comparer);
 
     private readonly PluginInstallService legacy = new(
-        PluginServiceRegistrator.CreatePluginInstallLayout(hostVersion), hostVersion, logger,
+        PluginRootResolver.CreatePluginInstallLayout(hostVersion), hostVersion, logger,
         runtimeOptions: PluginRuntimeProfile.Options, lifecycle: new PluginInstallLifecycle(runtimes));
 
     public Task<PluginInstallResult> StageInstallAsync(PluginPackageRequest request,

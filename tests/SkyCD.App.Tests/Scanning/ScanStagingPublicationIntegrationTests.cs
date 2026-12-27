@@ -51,7 +51,7 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
     private TestDatabaseContext OpenRepositories()
     {
         var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var manager = container.Resolve<RepositoryManager>();
         return new TestDatabaseContext(container, manager, (CatalogDocumentRepository)manager.For<CatalogDocument>());
     }
@@ -59,7 +59,7 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
     private TestDatabaseContext InitializeRepositories()
     {
         var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repositoryManager = container.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
 

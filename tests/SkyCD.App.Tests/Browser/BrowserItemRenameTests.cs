@@ -235,7 +235,7 @@ public sealed class BrowserItemRenamePersistenceTests : IDisposable
     public void ConfirmUnchangedInlineRename_PreservesStoredName(bool renameInTree, string originalName)
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         var entryId = renameInTree ? "movies" : "interstellar";
@@ -275,7 +275,7 @@ public sealed class BrowserItemRenamePersistenceTests : IDisposable
     public async Task CommitBrowserItemRename_PersistsStoredEntryAndIsUndoable()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         foreach (var entry in TestCatalogEntries.Default())
@@ -315,7 +315,7 @@ public sealed class BrowserItemRenamePersistenceTests : IDisposable
     public void CommitBrowserItemRename_StagesProjectedEntryWithoutPersisting()
     {
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         foreach (var entry in TestCatalogEntries.Default())

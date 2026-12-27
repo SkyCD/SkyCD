@@ -15,9 +15,6 @@ namespace SkyCD.App.DependencyInjection;
 
 public sealed class CliRuntimeServiceRegistrator
 {
-    internal static IContainer CreateContainer() =>
-        ServiceProvider.RegisterChildContainer(new CliRuntimeServiceRegistrator().RegisterServices);
-
     public void RegisterServices(IRegistrator registrator)
     {
         ArgumentNullException.ThrowIfNull(registrator);

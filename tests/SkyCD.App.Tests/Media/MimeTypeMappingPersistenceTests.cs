@@ -15,7 +15,7 @@ public sealed class MimeTypeMappingPersistenceTests
     {
         using var sandbox = new AppDataSandbox();
         using var provider = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        HostDatabaseSetup.RegisterServices(provider);
         var repository = (AppOptionsDocumentRepository)provider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
         var options = repository.GetOrCreateAppOptions();
         Assert.Empty(options.MimeTypeMappings);

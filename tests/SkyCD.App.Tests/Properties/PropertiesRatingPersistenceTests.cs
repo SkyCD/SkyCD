@@ -21,7 +21,7 @@ public sealed class PropertiesRatingPersistenceTests
     {
         using var sandbox = new AppDataSandbox();
         using var container = new Container();
-        new CouchbaseServiceRegistrator().RegisterServices(container);
+        HostDatabaseSetup.RegisterServices(container);
         var repositories = container.Resolve<RepositoryManager>();
         var repository = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
         repository.Save("root", new CatalogDocument

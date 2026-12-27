@@ -1,0 +1,4 @@
+NuGet.Common, NuGet.Configuration, NuGet.Frameworks, NuGet.Packaging, and NuGet.Versioning
+Copyright (c) .NET Foundation and Contributors
+https://github.com/NuGet/NuGet.Client
+License: Apache License 2.0
