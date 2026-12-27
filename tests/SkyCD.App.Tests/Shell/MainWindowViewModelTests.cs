@@ -16,6 +16,8 @@ using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MenuItems;
+using SkyCD.Presentation.MenuItems.Edit;
+using SkyCD.Presentation.MenuItems.View;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;

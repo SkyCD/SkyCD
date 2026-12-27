@@ -1,4 +1,5 @@
 using SkyCD.Presentation.MenuItems;
+using SkyCD.Presentation.MenuItems.Sources;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Catalog.Writing;
 using Avalonia.Controls;

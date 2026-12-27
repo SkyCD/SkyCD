@@ -10,6 +10,12 @@ using CommunityToolkit.Mvvm.Input;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.MenuItems;
+using SkyCD.Presentation.MenuItems.Edit;
+using SkyCD.Presentation.MenuItems.File;
+using SkyCD.Presentation.MenuItems.Help;
+using SkyCD.Presentation.MenuItems.Sources;
+using SkyCD.Presentation.MenuItems.Tools;
+using SkyCD.Presentation.MenuItems.View;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
 

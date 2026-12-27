@@ -1,4 +1,5 @@
 using SkyCD.Presentation.MenuItems;
+using SkyCD.Presentation.MenuItems.View;
 using SkyCD.Presentation.Icons;
 using SkyCD.Presentation.Localization;
 using System;
