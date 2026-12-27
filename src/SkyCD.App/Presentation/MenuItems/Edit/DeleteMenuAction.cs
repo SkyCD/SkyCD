@@ -10,36 +10,49 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class DeleteMenuAction : IBuiltInMenuItem, IPositionedMenuItem, IMenuPluginCapability
+internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindowViewModel window,
+    DeleteMenuAction.Placement placement) : IBuiltInMenuItem, IPositionedMenuItem, IMenuPluginCapability
 {
-    private readonly MainWindowViewModel window;
-
-    private DeleteMenuAction(MainWindowViewModel window, string commandId, string location, string? parameter)
+    internal enum Placement
     {
-        this.window = window;
-        CommandId = commandId;
-        Location = location;
-        Parameter = parameter;
+        Edit,
+        Browser,
+        Tree
     }
 
     internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel window) =>
     [
-        new DeleteMenuAction(window, "skycd.delete.edit", IBuiltInMenuItem.Edit, null),
-        new DeleteMenuAction(window, "skycd.delete.browser", IBuiltInMenuItem.Browser, "list"),
-        new DeleteMenuAction(window, "skycd.delete.tree", IBuiltInMenuItem.Tree, "tree")
+        window.CreateMenuAction<DeleteMenuAction>(Placement.Edit),
+        window.CreateMenuAction<DeleteMenuAction>(Placement.Browser),
+        window.CreateMenuAction<DeleteMenuAction>(Placement.Tree)
     ];
 
-    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => Location == IBuiltInMenuItem.Edit ? [this] : [];
-    public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => Location == IBuiltInMenuItem.Edit ? [] : [this];
+    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => placement == Placement.Edit ? [this] : [];
+    public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => placement == Placement.Edit ? [] : [this];
 
-    public string CommandId { get; }
-    public string Location { get; }
-    public string Title => LocalizationService.Current.Get(TextKeys.Delete);
+    public string CommandId => placement switch
+    {
+        Placement.Browser => "skycd.delete.browser",
+        Placement.Tree => "skycd.delete.tree",
+        _ => "skycd.delete.edit"
+    };
+    public string Location => placement switch
+    {
+        Placement.Browser => IBuiltInMenuItem.Browser,
+        Placement.Tree => IBuiltInMenuItem.Tree,
+        _ => IBuiltInMenuItem.Edit
+    };
+    public string Title => localizer.Get(TextKeys.Delete);
     public int Order => 20;
     public byte[] Icon => [];
     public bool CanExecuteInMenu => window.CanDeleteItem(Parameter);
-    public string? Description => LocalizationService.Current.Get("core.menu.commands.delete_item");
-    public object? Parameter { get; }
+    public string? Description => localizer.Get("core.menu.commands.delete_item");
+    public object? Parameter => placement switch
+    {
+        Placement.Browser => "list",
+        Placement.Tree => "tree",
+        _ => null
+    };
     public string InputGesture => "Delete";
 
     public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(CanExecuteInMenu);

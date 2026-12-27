@@ -9,11 +9,11 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class CopyMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.copy", TextKeys.Copy)
+internal sealed class CopyMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.copy", TextKeys.Copy, localizer)
 {
     public override bool CanExecuteInMenu => window.CanCopy("tree");
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.copy");
+    public override string? Description => Localizer.Get("core.menu.commands.copy");
     public override string? InputGesture => "Ctrl+C";
     public override object? Parameter => "tree";
     public override string? HotKey => null;

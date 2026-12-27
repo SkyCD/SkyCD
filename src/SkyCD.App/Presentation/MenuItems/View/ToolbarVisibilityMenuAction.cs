@@ -9,11 +9,13 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class ToolbarVisibilityMenuAction(MainWindowViewModel window, string toolbarId, string title, bool isChecked)
-    : BuiltInMenuItem($"skycd.toolbar-visibility.{toolbarId}", string.Empty)
+internal sealed class ToolbarVisibilityMenuAction(ILocalizationService localizer, MainWindowViewModel window, ToolbarVisibilityMenuAction.Toolbar toolbar, bool isChecked)
+    : BuiltInMenuItem($"skycd.toolbar-visibility.{toolbar.Id}", string.Empty, localizer)
 {
-    public override string Title => title;
-    public override string? Description => LocalizationService.Current.Format("core.menu.commands.toolbar_visibility", title);
+    internal sealed record Toolbar(string Id, string Title);
+
+    public override string Title => toolbar.Title;
+    public override string? Description => Localizer.Format("core.menu.commands.toolbar_visibility", toolbar.Title);
     public override MenuItemToggleType ToggleType => MenuItemToggleType.CheckBox;
     public override bool Checked => isChecked;
 
@@ -24,7 +26,7 @@ internal sealed class ToolbarVisibilityMenuAction(MainWindowViewModel window, st
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        window.ToggleToolbarVisibility(toolbarId);
+        window.ToggleToolbarVisibility(toolbar.Id);
         return Task.CompletedTask;
     }
 }

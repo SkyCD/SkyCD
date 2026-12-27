@@ -10,35 +10,26 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class RenameMenuAction : IBuiltInMenuItem, IPositionedMenuItem, IMenuPluginCapability
+internal sealed class RenameMenuAction(ILocalizationService localizer, MainWindowViewModel window, ActivePane pane)
+    : IBuiltInMenuItem, IPositionedMenuItem, IMenuPluginCapability
 {
-    private readonly MainWindowViewModel window;
-
-    private RenameMenuAction(MainWindowViewModel window, string commandId, string location, string parameter)
-    {
-        this.window = window;
-        CommandId = commandId;
-        Location = location;
-        Parameter = parameter;
-    }
-
     internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel window) =>
     [
-        new RenameMenuAction(window, "skycd.rename.browser", IBuiltInMenuItem.Browser, "list"),
-        new RenameMenuAction(window, "skycd.rename.tree", IBuiltInMenuItem.Tree, "tree")
+        window.CreateMenuAction<RenameMenuAction>(ActivePane.Browser),
+        window.CreateMenuAction<RenameMenuAction>(ActivePane.Tree)
     ];
 
     public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
     public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => [this];
 
-    public string CommandId { get; }
-    public string Location { get; }
-    public string Title => LocalizationService.Current.Get(TextKeys.Rename);
+    public string CommandId => pane == ActivePane.Tree ? "skycd.rename.tree" : "skycd.rename.browser";
+    public string Location => pane == ActivePane.Tree ? IBuiltInMenuItem.Tree : IBuiltInMenuItem.Browser;
+    public string Title => localizer.Get(TextKeys.Rename);
     public int Order => 10;
     public byte[] Icon => [];
     public bool CanExecuteInMenu => window.CanRenameItem(Parameter);
-    public string? Description => LocalizationService.Current.Get("core.menu.commands.rename");
-    public object Parameter { get; }
+    public string? Description => localizer.Get("core.menu.commands.rename");
+    public object Parameter => pane == ActivePane.Tree ? "tree" : "list";
     public string? InputGesture => null;
 
     public Task<bool> IsEnabledAsync(ICatalog catalog) => Task.FromResult(CanExecuteInMenu);

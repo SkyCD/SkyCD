@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Catalog.Writing;
@@ -308,6 +309,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         MenuExtensionManager menuExtensionManager,
         bool shouldSeedDefaultCatalog,
         CatalogUndoManager? undoManager = null)
+        : this(catalogRepository, propertyValueLocalizer, menuExtensionManager, shouldSeedDefaultCatalog, undoManager,
+            ServiceProvider.ResolveHost<BuiltInMenuActionFactory>())
+    {
+    }
+
+    private MainWindowViewModel(
+        IRepository<CatalogDocument> catalogRepository,
+        IStringLocalizer propertyValueLocalizer,
+        MenuExtensionManager menuExtensionManager,
+        bool shouldSeedDefaultCatalog,
+        CatalogUndoManager? undoManager,
+        BuiltInMenuActionFactory menuActionFactory)
     {
         this.catalogRepository = catalogRepository as CatalogDocumentRepository
                                  ?? throw new InvalidOperationException(
@@ -318,6 +331,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.scanTraversalFactory = CreateScanTraversalFactory(this.catalogRepository);
         this.propertyValueLocalizer =
             propertyValueLocalizer ?? throw new ArgumentNullException(nameof(propertyValueLocalizer));
+        MenuActionFactory = menuActionFactory;
         this.menuExtensionManager = RegisterBuiltInMenuActions(menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager)));
         this.shouldSeedDefaultCatalog = shouldSeedDefaultCatalog;
 
@@ -697,14 +711,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return entries;
     }
 
-    public MainWindowViewModel(
-        RepositoryManager repositoryManager)
+    public MainWindowViewModel(RepositoryManager repositoryManager)
+        : this(repositoryManager, ServiceProvider.ResolveHost<BuiltInMenuActionFactory>())
+    {
+    }
+
+    internal MainWindowViewModel(RepositoryManager repositoryManager, BuiltInMenuActionFactory menuActionFactory)
         : this(
             repositoryManager.For<CatalogDocument>(),
             new PropertyValueLocalizer(),
             CreateEmptyMenuExtensionManager(),
             RegisterAppStart(repositoryManager),
-            new CatalogUndoManager((CatalogDocumentRepository)repositoryManager.For<CatalogDocument>()))
+            new CatalogUndoManager((CatalogDocumentRepository)repositoryManager.For<CatalogDocument>()),
+            menuActionFactory)
     {
     }
 
@@ -769,8 +788,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private MainWindowViewModel(
         IReadOnlyList<CatalogDocument> catalogEntries,
         IStringLocalizer? propertyValueLocalizer = null,
-        MenuExtensionManager? menuExtensionManager = null)
+        MenuExtensionManager? menuExtensionManager = null,
+        BuiltInMenuActionFactory? menuActionFactory = null)
     {
+        MenuActionFactory = menuActionFactory ?? ServiceProvider.ResolveHost<BuiltInMenuActionFactory>();
         inMemoryCatalogEntries = catalogEntries?.ToList() ?? throw new ArgumentNullException(nameof(catalogEntries));
         this.propertyValueLocalizer = propertyValueLocalizer ?? new PropertyValueLocalizer();
         this.menuExtensionManager = RegisterBuiltInMenuActions(menuExtensionManager ?? CreateEmptyMenuExtensionManager());
@@ -868,7 +889,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// its own: the working database is already open, and its content is replaced the same way opening a catalog
     /// replaces it, so File -> New does not depend on creating a new database file.
     /// </summary>
-    public static MainWindowViewModel CreateNewCatalog(RepositoryManager repositoryManager)
+    public static MainWindowViewModel CreateNewCatalog(RepositoryManager repositoryManager) =>
+        CreateNewCatalog(repositoryManager, ServiceProvider.ResolveHost<BuiltInMenuActionFactory>());
+
+    internal static MainWindowViewModel CreateNewCatalog(
+        RepositoryManager repositoryManager, BuiltInMenuActionFactory menuActionFactory)
     {
         ArgumentNullException.ThrowIfNull(repositoryManager);
         if (repositoryManager.For<CatalogDocument>() is not CatalogDocumentRepository repository)
@@ -889,7 +914,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             repository.InvalidateSnapshot();
         });
         var catalog = new MainWindowViewModel(repository, new PropertyValueLocalizer(),
-            CreateEmptyMenuExtensionManager(), shouldSeedDefaultCatalog: false, new CatalogUndoManager(repository));
+            CreateEmptyMenuExtensionManager(), shouldSeedDefaultCatalog: false, new CatalogUndoManager(repository),
+            menuActionFactory);
         catalog.CompleteNewCatalog();
         return catalog;
     }
@@ -913,6 +939,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         return new MainWindowViewModel(catalogEntries, propertyValueLocalizer, menuExtensionManager);
     }
+
+    internal static MainWindowViewModel CreateForInMemoryCatalog(
+        IReadOnlyList<CatalogDocument> catalogEntries, BuiltInMenuActionFactory menuActionFactory) =>
+        new(catalogEntries, menuActionFactory: menuActionFactory);
 
     /// <summary>
     /// Test seam: builds the view model over an initialized catalog repository without the app-start side

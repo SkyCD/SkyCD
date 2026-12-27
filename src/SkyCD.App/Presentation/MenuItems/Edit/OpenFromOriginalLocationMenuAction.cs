@@ -5,11 +5,12 @@ using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class OpenFromOriginalLocationMenuAction(MainWindowViewModel window, ActivePane pane)
-    : BuiltInMenuItem("skycd.open-from-original-location", AppUiKeys.OpenFromOriginalLocation)
+internal sealed class OpenFromOriginalLocationMenuAction(ILocalizationService localizer, MainWindowViewModel window, ActivePane pane)
+    : BuiltInMenuItem("skycd.open-from-original-location", AppUiKeys.OpenFromOriginalLocation, localizer)
 {
     public override bool CanExecuteInMenu => window.CanOpenFromOriginalLocation(pane);
     public override string? Key => "open_from_original_location";

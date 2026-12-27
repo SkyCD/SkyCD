@@ -5,11 +5,12 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Sources;
 
-internal sealed class LiveSourceDestinationMenuAction(MainWindowViewModel window, string folderId)
-    : BuiltInMenuItem("skycd.live-source-destination", AppUiKeys.LiveSourceDestination)
+internal sealed class LiveSourceDestinationMenuAction(ILocalizationService localizer, MainWindowViewModel window, string folderId)
+    : BuiltInMenuItem("skycd.live-source-destination", AppUiKeys.LiveSourceDestination, localizer)
 {
     public override object? Parameter => folderId;
 

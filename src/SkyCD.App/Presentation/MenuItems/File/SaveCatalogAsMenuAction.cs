@@ -9,11 +9,11 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
-internal sealed class SaveCatalogAsMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.save-catalog-as", TextKeys.SaveAs)
+internal sealed class SaveCatalogAsMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.save-catalog-as", TextKeys.SaveAs, localizer)
 {
     public override bool CanExecuteInMenu => Enabled;
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.save_catalog_as");
+    public override string? Description => Localizer.Get("core.menu.commands.save_catalog_as");
     public override string? Key => "file_save_as";
     public override string? InputGesture => "F12";
     public override bool Enabled => window.IsSaveAsEnabled;

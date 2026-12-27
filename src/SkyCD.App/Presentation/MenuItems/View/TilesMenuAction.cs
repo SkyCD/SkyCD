@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class TilesMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.tiles", TextKeys.Tiles)
+internal sealed class TilesMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.tiles", TextKeys.Tiles, localizer)
 {
-    public override string? Description => LocalizationService.Current.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
+    public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override string? Key => "view_tiles";
     public override object? Parameter => "Tiles";
     public override object? DisplayIcon => window.IsTilesViewChecked ? '✓' : '\u00A0';

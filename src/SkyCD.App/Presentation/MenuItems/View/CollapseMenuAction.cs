@@ -9,11 +9,11 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class CollapseMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.collapse", TextKeys.Collapse)
+internal sealed class CollapseMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.collapse", TextKeys.Collapse, localizer)
 {
     public override bool CanExecuteInMenu => window.CanCollapseSelection("tree");
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.collapse");
+    public override string? Description => Localizer.Get("core.menu.commands.collapse");
     public override object? Parameter => "tree";
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>

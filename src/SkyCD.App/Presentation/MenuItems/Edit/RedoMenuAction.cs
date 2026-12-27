@@ -10,11 +10,11 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class RedoMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.redo", TextKeys.Redo)
+internal sealed class RedoMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.redo", TextKeys.Redo, localizer)
 {
     public override bool CanExecuteInMenu => window.CanRedo;
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.redo");
+    public override string? Description => Localizer.Get("core.menu.commands.redo");
     public override string? InputGesture => OperatingSystem.IsMacOS() ? "Meta+Shift+Z" : "Ctrl+Y";
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>

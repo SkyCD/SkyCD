@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class AddMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.add", TextKeys.Add)
+internal sealed class AddMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.add", TextKeys.Add, localizer)
 {
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.add_item");
+    public override string? Description => Localizer.Get("core.menu.commands.add_item");
     public override string? InputGesture => "F2";
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>

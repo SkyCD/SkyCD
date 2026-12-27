@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
-internal sealed class NewCatalogMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.new-catalog", TextKeys.New)
+internal sealed class NewCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.new-catalog", TextKeys.New, localizer)
 {
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.new_catalog");
+    public override string? Description => Localizer.Get("core.menu.commands.new_catalog");
     public override string? InputGesture => "Ctrl+N";
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>

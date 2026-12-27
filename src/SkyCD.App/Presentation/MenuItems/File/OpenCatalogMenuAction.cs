@@ -9,11 +9,11 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
-internal sealed class OpenCatalogMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.open-catalog", TextKeys.Open)
+internal sealed class OpenCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.open-catalog", TextKeys.Open, localizer)
 {
     public override bool CanExecuteInMenu => Enabled;
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.open_catalog");
+    public override string? Description => Localizer.Get("core.menu.commands.open_catalog");
     public override string? Key => "file_open";
     public override string? InputGesture => "Ctrl+O";
     public override bool Enabled => window.IsOpenEnabled;

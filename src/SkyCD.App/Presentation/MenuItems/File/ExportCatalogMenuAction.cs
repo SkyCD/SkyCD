@@ -9,11 +9,11 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
-internal sealed class ExportCatalogMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.export-catalog", TextKeys.ExportFileMenu)
+internal sealed class ExportCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.export-catalog", TextKeys.ExportFileMenu, localizer)
 {
     public override bool CanExecuteInMenu => Enabled;
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.export_catalog");
+    public override string? Description => Localizer.Get("core.menu.commands.export_catalog");
     public override string? Key => "file_export";
     public override bool Enabled => window.IsExportEnabled;
 

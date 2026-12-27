@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class DetailsViewMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.details-view", TextKeys.Details)
+internal sealed class DetailsViewMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.details-view", TextKeys.Details, localizer)
 {
-    public override string? Description => LocalizationService.Current.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
+    public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override string? Key => "view_details";
     public override object? Parameter => "Details";
     public override object? DisplayIcon => window.IsDetailsViewChecked ? '✓' : '\u00A0';

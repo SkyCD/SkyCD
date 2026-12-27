@@ -10,10 +10,16 @@ using Avalonia.Controls;
 
 namespace SkyCD.Presentation.MenuItems.Sources;
 
-internal sealed class KeepUpdatedMenuAction(MainWindowViewModel window, string folderId, bool isChecked, bool isCaptureFolder)
-    : BuiltInMenuItem("skycd.keep-updated", AppUiKeys.InternetSourceKeepUpdated)
+internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, MainWindowViewModel window, string folderId, bool isChecked, KeepUpdatedMenuAction.SourceKind sourceKind)
+    : BuiltInMenuItem("skycd.keep-updated", AppUiKeys.InternetSourceKeepUpdated, localizer)
 {
-    public override string? Description => LocalizationService.Current.Get(isCaptureFolder
+    internal enum SourceKind
+    {
+        Capture,
+        Internet
+    }
+
+    public override string? Description => Localizer.Get(sourceKind == SourceKind.Capture
         ? "core.menu.commands.capture_pause"
         : "core.menu.commands.internet_source_refresh");
     public override object? Parameter => folderId;
@@ -27,7 +33,7 @@ internal sealed class KeepUpdatedMenuAction(MainWindowViewModel window, string f
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (isCaptureFolder)
+        if (sourceKind == SourceKind.Capture)
         {
             window.ToggleCapturePaused(folderId);
             return Task.CompletedTask;

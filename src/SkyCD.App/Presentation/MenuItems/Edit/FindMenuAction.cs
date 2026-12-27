@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class FindMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.find", TextKeys.Find)
+internal sealed class FindMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.find", TextKeys.Find, localizer)
 {
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.find");
+    public override string? Description => Localizer.Get("core.menu.commands.find");
     public override string? Key => "edit_find";
     public override string? InputGesture => "Ctrl+F";
     public override object? DisplayIcon => window.IsQuickFilterOpen ? '✓' : '\u00A0';

@@ -9,11 +9,11 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class PropertiesMenuAction(MainWindowViewModel window, bool mainMenu)
-    : BuiltInMenuItem("skycd.properties", TextKeys.Properties)
+internal sealed class PropertiesMenuAction(ILocalizationService localizer, MainWindowViewModel window, bool mainMenu)
+    : BuiltInMenuItem("skycd.properties", TextKeys.Properties, localizer)
 {
     public override bool CanExecuteInMenu => window.IsPropertiesEnabled;
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.properties");
+    public override string? Description => Localizer.Get("core.menu.commands.properties");
     public override string? InputGesture => mainMenu ? "Alt+Enter" : null;
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>

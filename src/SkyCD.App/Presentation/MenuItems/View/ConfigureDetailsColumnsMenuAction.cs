@@ -9,11 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class ConfigureDetailsColumnsMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.configure-details-columns", AppUiKeys.ConfigureColumns)
+internal sealed class ConfigureDetailsColumnsMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.configure-details-columns", AppUiKeys.ConfigureColumns, localizer)
 {
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.column_options");
-    internal static string LocalizedTitle => LocalizationService.Current.Get(AppUiKeys.ConfigureColumns);
+    public override string? Description => Localizer.Get("core.menu.commands.column_options");
 
     public override string? Key => "details_columns_options";
 

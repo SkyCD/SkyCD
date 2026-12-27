@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Help;
 
-internal sealed class GitHubMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.git-hub", TextKeys.ProjectAreaInGitHub)
+internal sealed class GitHubMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.git-hub", TextKeys.ProjectAreaInGitHub, localizer)
 {
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.git_hub");
+    public override string? Description => Localizer.Get("core.menu.commands.git_hub");
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
 

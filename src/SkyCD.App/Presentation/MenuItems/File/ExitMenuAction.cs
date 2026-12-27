@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.File;
 
-internal sealed class ExitMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.exit", TextKeys.Exit)
+internal sealed class ExitMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.exit", TextKeys.Exit, localizer)
 {
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.exit");
+    public override string? Description => Localizer.Get("core.menu.commands.exit");
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
 

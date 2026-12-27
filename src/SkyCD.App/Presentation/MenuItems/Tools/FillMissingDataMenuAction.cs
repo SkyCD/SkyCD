@@ -9,11 +9,11 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Tools;
 
-internal sealed class FillMissingDataMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.fill-missing-data", AppUiKeys.FillMissingData)
+internal sealed class FillMissingDataMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.fill-missing-data", AppUiKeys.FillMissingData, localizer)
 {
     public override bool CanExecuteInMenu => window.CanFillMissingData();
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.fill_missing_data");
+    public override string? Description => Localizer.Get("core.menu.commands.fill_missing_data");
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
 

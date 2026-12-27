@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class StatusBarMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.status-bar", TextKeys.StatusBar)
+internal sealed class StatusBarMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.status-bar", TextKeys.StatusBar, localizer)
 {
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.status_bar");
+    public override string? Description => Localizer.Get("core.menu.commands.status_bar");
     public override string? Key => "statusbar";
     public override object? DisplayIcon => window.IsStatusBarVisible ? '✓' : '\u00A0';
 

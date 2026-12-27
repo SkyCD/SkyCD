@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Help;
 
-internal sealed class ProjectWebsiteMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.project-website", TextKeys.ProjectWebsiteInSourceForgeNET)
+internal sealed class ProjectWebsiteMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.project-website", TextKeys.ProjectWebsiteInSourceForgeNET, localizer)
 {
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.source_forge");
+    public override string? Description => Localizer.Get("core.menu.commands.source_forge");
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
 

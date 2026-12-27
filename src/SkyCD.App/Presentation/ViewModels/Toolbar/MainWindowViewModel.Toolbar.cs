@@ -98,7 +98,7 @@ public partial class MainWindowViewModel
     private IReadOnlyList<MainMenuItemViewModel> BuildToolbarMenuItems()
     {
         MainMenuItemViewModel Item(string id, string title) =>
-            new ToolbarVisibilityMenuAction(this, id, title,
+            CreateMenuAction<ToolbarVisibilityMenuAction>(new ToolbarVisibilityMenuAction.Toolbar(id, title),
                 IsToolbarVisible(id)).ToMenuItem(this);
 
         return

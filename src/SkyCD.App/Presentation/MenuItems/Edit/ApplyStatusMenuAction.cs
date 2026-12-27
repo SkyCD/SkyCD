@@ -9,17 +9,19 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class ApplyStatusMenuAction(MainWindowViewModel window, string? statusName, object icon, bool enabled)
-    : BuiltInMenuItem(statusName is null ? "skycd.clear-status" : $"skycd.apply-status.{statusName}", TextKeys.Default)
+internal sealed class ApplyStatusMenuAction(ILocalizationService localizer, MainWindowViewModel window, ApplyStatusMenuAction.Status status)
+    : BuiltInMenuItem(status.Name is null ? "skycd.clear-status" : $"skycd.apply-status.{status.Name}", TextKeys.Default, localizer)
 {
+    internal sealed record Status(string? Name, object Icon, bool Enabled);
+
     public override bool CanExecuteInMenu => Enabled && window.IsDeleteEnabled;
-    public override string? Description => statusName is null
-        ? LocalizationService.Current.Get("core.menu.commands.clear_status")
-        : LocalizationService.Current.Format("core.menu.commands.apply_status", statusName);
-    public override string Title => statusName ?? base.Title;
-    public override object? Parameter => statusName;
-    public override object? DisplayIcon => icon;
-    public override bool Enabled => enabled;
+    public override string? Description => status.Name is null
+        ? Localizer.Get("core.menu.commands.clear_status")
+        : Localizer.Format("core.menu.commands.apply_status", status.Name);
+    public override string Title => status.Name ?? base.Title;
+    public override object? Parameter => status.Name;
+    public override object? DisplayIcon => status.Icon;
+    public override bool Enabled => status.Enabled;
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
@@ -30,7 +32,7 @@ internal sealed class ApplyStatusMenuAction(MainWindowViewModel window, string? 
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        window.ApplyBrowserItemStatus(statusName);
+        window.ApplyBrowserItemStatus(status.Name);
         return Task.CompletedTask;
     }
 }

@@ -9,11 +9,11 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class PasteMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.paste", TextKeys.Paste)
+internal sealed class PasteMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.paste", TextKeys.Paste, localizer)
 {
     public override bool CanExecuteInMenu => window.IsPasteEnabled;
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.paste");
+    public override string? Description => Localizer.Get("core.menu.commands.paste");
     public override string? InputGesture => "Ctrl+V";
     public override string? HotKey => null;
 

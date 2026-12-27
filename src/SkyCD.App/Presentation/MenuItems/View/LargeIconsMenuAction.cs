@@ -9,10 +9,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.View;
 
-internal sealed class LargeIconsMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.large-icons", TextKeys.LargeIconsMenu)
+internal sealed class LargeIconsMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.large-icons", TextKeys.LargeIconsMenu, localizer)
 {
-    public override string? Description => LocalizationService.Current.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
+    public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override string? Key => "view_large";
     public override object? Parameter => "LargeIcons";
     public override object? DisplayIcon => window.IsLargeIconsViewChecked ? '✓' : '\u00A0';

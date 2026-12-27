@@ -10,11 +10,11 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class UndoMenuAction(MainWindowViewModel window)
-    : BuiltInMenuItem("skycd.undo", TextKeys.Undo)
+internal sealed class UndoMenuAction(ILocalizationService localizer, MainWindowViewModel window)
+    : BuiltInMenuItem("skycd.undo", TextKeys.Undo, localizer)
 {
     public override bool CanExecuteInMenu => window.CanUndo;
-    public override string? Description => LocalizationService.Current.Get("core.menu.commands.undo");
+    public override string? Description => Localizer.Get("core.menu.commands.undo");
     public override string? InputGesture => OperatingSystem.IsMacOS() ? "Meta+Z" : "Ctrl+Z";
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>

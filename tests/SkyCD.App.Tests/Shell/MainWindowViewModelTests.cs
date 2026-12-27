@@ -8,6 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Input;
 using CommunityToolkit.Mvvm.Input;
+using DryIoc;
+using SkyCD.App.DependencyInjection;
+using SkyCD.App.DependencyInjection.Registrators;
 using SkyCD.App.Converters;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -2064,6 +2067,26 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void BuiltInMenuActionsUseLocalizationFromTheirContainer()
+    {
+        using var host = new Container();
+        BuiltInMenuActionRegistrator.RegisterServices(host);
+        using var container = host.CreateChild();
+        var localizer = new LocalizationService(languageDirectory: string.Empty);
+        localizer.Register("core.common", _ => "new: Create a catalog from the test container");
+        localizer.Register("core.window.status", _ => "status_bar: Test status bar");
+        container.RegisterInstance<ILocalizationService>(localizer);
+
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+            TestCatalogEntries.Default(), container.Resolve<BuiltInMenuActionFactory>());
+
+        Assert.Equal("Create a catalog from the test container", FileMenuItem(vm, "skycd.new-catalog").Header);
+        var statusBar = Assert.Single(vm.ViewMenuItems, item => item.Key == "statusbar");
+        vm.IsStatusBarVisible = !vm.IsStatusBarVisible;
+        Assert.Equal("Test status bar", statusBar.Header);
+    }
+
+    [Fact]
     public async Task MenuCommandUsesTheMenuItemsEligibilityAndExecution()
     {
         using var vm = CreateViewModel();
@@ -2183,8 +2206,8 @@ public class MainWindowViewModelTests
         var catalog = new CatalogItemCollection([]);
         var name = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.NameId)!;
         var size = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.SizeId)!;
-        IMenuItem visibility = new DetailsColumnVisibilityMenuAction(vm, name);
-        IMenuItem sort = new SortByColumnMenuAction(vm, size.Id, size.MenuHeader, vm.IsSortBySizeChecked);
+        IMenuItem visibility = vm.CreateMenuAction<DetailsColumnVisibilityMenuAction>(name);
+        IMenuItem sort = vm.CreateMenuAction<SortByColumnMenuAction>(size, vm.IsSortBySizeChecked);
 
         Assert.False(await visibility.IsEnabledAsync(catalog));
         await visibility.ExecuteAsync(catalog, CancellationToken.None);

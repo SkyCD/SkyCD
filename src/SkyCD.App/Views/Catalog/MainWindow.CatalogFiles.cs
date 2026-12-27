@@ -201,7 +201,7 @@ public partial class MainWindow
             MainWindowViewModel? newCatalog = null;
             try
             {
-                newCatalog = MainWindowViewModel.CreateNewCatalog(window.repositoryManager);
+                newCatalog = MainWindowViewModel.CreateNewCatalog(window.repositoryManager, vm.MenuActionFactory);
                 newCatalog.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
                 newCatalog.RefreshPluginModalServices(ServiceProvider.Resolve<ModalExtensionManager>());
                 App.RefreshMediaServices(newCatalog);
@@ -642,7 +642,7 @@ public partial class MainWindow
                             reportMalformedTypedProperty: key => malformedTypedProperties.Add(key));
 
                         importProgress.Report(90);
-                        return new MainWindowViewModel(window.repositoryManager);
+                        return new MainWindowViewModel(window.repositoryManager, vm.MenuActionFactory);
                     }, progress);
                 reloadedViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
                 reloadedViewModel.RefreshPluginModalServices(ServiceProvider.Resolve<ModalExtensionManager>());
