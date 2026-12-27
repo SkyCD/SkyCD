@@ -1,4 +1,5 @@
-using MarketplaceRuntime = SkyCD.Runtime.PluginMarketplace.PluginRuntime;
+using Microsoft.Extensions.Logging;
+using SkyCD.Runtime.PluginMarketplace;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -6,12 +7,9 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
 using SkyCD.App.DependencyInjection;
-using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Documents.Repository;
 using SkyCD.Runtime.PluginMarketplace.Installation;
-using SkyCD.Plugin.Runtime.ExternalRuntimes;
 
 using FsPath = SkyCD.IO.FileSystem.Path;
 
@@ -19,16 +17,14 @@ namespace SkyCD.Core.Plugins.Installation;
 
 public sealed class ConfiguredPluginInstaller(
     AppOptionsDocumentRepository options,
-    MarketplaceRuntime runtime,
-    ILogger<PluginInstallService> logger,
-    ExternalRuntimeService? runtimes = null)
+    PluginMarketplaceInstance marketplace,
+    ILogger<PluginInstallService> logger)
     : IPluginPackageInstaller, IPluginInstallStateSource, IPluginPackageUninstaller
 {
     private readonly ConcurrentDictionary<string, PluginInstallService> installers =
         new(FsPath.Comparer);
 
-    private readonly PluginInstallService legacy =
-        runtime.CreateInstaller(logger, new PluginInstallLifecycle(runtimes));
+    private readonly PluginInstallService legacy = marketplace.Installer;
 
     public Task<PluginInstallResult> StageInstallAsync(PluginPackageRequest request,
         CancellationToken cancellationToken = default)
@@ -180,8 +176,8 @@ public sealed class ConfiguredPluginInstaller(
             return legacy;
         }
 
-        return installers.GetOrAdd(root, destination => runtime.CreateInstaller(logger, new PluginInstallLifecycle(runtimes),
+        return installers.GetOrAdd(root, destination => marketplace.CreateInstaller(
             new PluginInstallLayout(destination, Path.Combine(destination + ".skycd-staging",
-                runtime.HostVersion.Version.ToString(3)))));
+                marketplace.HostVersion.Version.ToString(3)))));
     }
 }

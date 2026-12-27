@@ -67,9 +67,8 @@ internal static class DesktopServiceRegistrator
         registrator.Register<PluginTranslationRegistry>(Reuse.Singleton);
         registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
             (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),
-            resolver.Resolve<SkyCD.Runtime.PluginMarketplace.PluginRuntime>(),
-            resolver.Resolve<ILogger<PluginInstallService>>(),
-            resolver.Resolve<SkyCD.Plugin.Runtime.ExternalRuntimes.ExternalRuntimeService>()), Reuse.Singleton);
+            resolver.Resolve<SkyCD.Runtime.PluginMarketplace.PluginMarketplaceInstance>(),
+            resolver.Resolve<ILogger<PluginInstallService>>()), Reuse.Singleton);
         registrator.RegisterDelegate<IPluginPackageInstaller>(
             static resolver => resolver.Resolve<ConfiguredPluginInstaller>(), Reuse.Singleton,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);

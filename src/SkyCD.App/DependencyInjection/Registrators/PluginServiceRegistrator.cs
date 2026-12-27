@@ -1,4 +1,4 @@
-using MarketplaceRuntime = SkyCD.Runtime.PluginMarketplace.PluginRuntime;
+using SkyCD.Runtime.PluginMarketplace;
 using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using NuGet.Versioning;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
@@ -64,11 +64,14 @@ public sealed class PluginServiceRegistrator
 
     public void RegisterServices(IRegistrator registrator)
     {
-        registrator.RegisterDelegate<MarketplaceRuntime>(static resolver =>
-                PluginRuntimeProfile.CreateRuntime(resolver.Resolve<NuGetVersion>()),
+        registrator.RegisterDelegate<PluginMarketplaceInstance>(static resolver =>
+                PluginRuntimeProfile.CreateMarketplaceFactory(resolver.Resolve<NuGetVersion>()).Create(
+                    resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
+                    () => resolver.Resolve<CouchbasePluginCatalogCache>(),
+                    () => new PluginInstallLifecycle(resolver.Resolve<ExternalRuntimeService>())),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<AssembliesListFactory>(static resolver =>
-                resolver.Resolve<MarketplaceRuntime>().CreateAssemblyScanner(resolver.Resolve<ILogger<AssembliesListFactory>>()),
+                resolver.Resolve<PluginMarketplaceInstance>().AssemblyScanner,
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.Register<AppPluginStorageApiFactory>(Reuse.Singleton);
         registrator.RegisterDelegate<ExternalRuntimeService>(static resolver => new ExternalRuntimeService(
@@ -102,7 +105,7 @@ public sealed class PluginServiceRegistrator
                 resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
                 resolveCliCommandService: () => resolver.Resolve<IConsoleCommandService>(IfUnresolved.ReturnDefault),
                 resolveMimeTypeCollection: () => resolver.Resolve<MimeTypeRegistry>(),
-                discovery: resolver.Resolve<MarketplaceRuntime>().Discovery,
+                discovery: resolver.Resolve<PluginMarketplaceInstance>().Discovery,
                 resolveActionLogCollection: () => resolver.Resolve<IActionLogCollection>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
@@ -121,9 +124,7 @@ public sealed class PluginServiceRegistrator
         // Catalog plugin installs stage outside the discovery root and activate on the next startup, before
         // PluginManager.Discover enumerates the plugin root.
         registrator.RegisterDelegate<IPluginPackageInstaller>(static resolver =>
-            resolver.Resolve<MarketplaceRuntime>().CreateInstaller(
-                resolver.Resolve<ILogger<PluginInstallService>>(),
-                new PluginInstallLifecycle(resolver.Resolve<ExternalRuntimeService>())),
+                resolver.Resolve<PluginMarketplaceInstance>().Installer,
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IPluginInstallStateSource>(
             resolver => (IPluginInstallStateSource)resolver.Resolve<IPluginPackageInstaller>(),
@@ -132,12 +133,6 @@ public sealed class PluginServiceRegistrator
             resolver => (IPluginPackageUninstaller)resolver.Resolve<IPluginPackageInstaller>(),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        registrator.RegisterDelegate<PluginCatalogOptions>(static resolver =>
-                resolver.Resolve<MarketplaceRuntime>().CatalogOptions,
-            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-        registrator.RegisterDelegate<PluginRepositorySourceStore>(static resolver =>
-                new PluginRepositorySourceStore(resolver.Resolve<PluginCatalogOptions>()),
-            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<CouchbasePluginCatalogCache>(static resolver =>
         {
             var repositories = resolver.Resolve<RepositoryManager>();
@@ -145,10 +140,10 @@ public sealed class PluginServiceRegistrator
                 repositories.For<MarketplaceManifestDocument>(),
                 (MarketplacePackageSearchRepository)repositories.For<MarketplacePackageSearchDocument>());
         }, Reuse.Singleton);
-        registrator.RegisterDelegate<PluginCatalog>(static resolver => new PluginCatalog(
-                resolver.Resolve<PluginCatalogOptions>(),
-                resolver.Resolve<CouchbasePluginCatalogCache>(), resolver.Resolve<PluginRepositorySourceStore>()),
-            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<PluginCatalog>(static resolver =>
+                resolver.Resolve<PluginMarketplaceInstance>().Catalog,
+            Reuse.Singleton, setup: Setup.With(preventDisposal: true),
+            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.Register<PluginManager>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
     }

@@ -80,7 +80,7 @@ public static class PluginRuntimeProfile
         EntryTypePredicate = IsEntryType
     };
 
-    public static SkyCD.Runtime.PluginMarketplace.PluginRuntime CreateRuntime(NuGetVersion hostVersion) =>
+    public static PluginMarketplaceFactory CreateMarketplaceFactory(NuGetVersion hostVersion) =>
         new(hostVersion, Options, PluginRootResolver.CreatePluginInstallLayout(hostVersion),
             PluginCatalogDefaults.CreateOptions(hostVersion));
 

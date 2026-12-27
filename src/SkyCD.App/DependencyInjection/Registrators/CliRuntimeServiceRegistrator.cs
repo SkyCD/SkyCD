@@ -20,7 +20,7 @@ public sealed class CliRuntimeServiceRegistrator
 
         registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
             (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),
-            resolver.Resolve<SkyCD.Runtime.PluginMarketplace.PluginRuntime>(),
+            resolver.Resolve<SkyCD.Runtime.PluginMarketplace.PluginMarketplaceInstance>(),
             resolver.Resolve<ILogger<PluginInstallService>>()), Reuse.Singleton);
         registrator.Register<CliContributionRegistry>(Reuse.Singleton,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
