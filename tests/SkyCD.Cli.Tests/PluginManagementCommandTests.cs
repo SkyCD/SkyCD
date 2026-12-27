@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
@@ -41,7 +43,7 @@ public sealed class PluginManagementCommandTests : IDisposable
         database.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(database);
         manager = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(), repositories.For<PluginDocument>());
         catalog = Catalog(Release("2.0.0", Feed));
         host = new CliHost(stdout, stderr, manager)

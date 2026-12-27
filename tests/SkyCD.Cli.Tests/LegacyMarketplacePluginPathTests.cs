@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using System;
 using System.IO;
 using System.Linq;
@@ -30,7 +32,7 @@ public sealed class LegacyMarketplacePluginPathTests
         var discoveryPath = PluginRootResolver.AppendLegacyMarketplaceRoot(installedPath, legacyRoot);
 
         Assert.Equal(string.Join(Path.PathSeparator, installedPath, legacyRoot), discoveryPath);
-        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var factory = new AssembliesListFactory(PluginRuntimeProfile.Default);
         var discoveredAssembly = Assert.Single(factory.BuildFromPaths(
             discoveryPath.Split(Path.PathSeparator, System.StringSplitOptions.RemoveEmptyEntries)));
         try

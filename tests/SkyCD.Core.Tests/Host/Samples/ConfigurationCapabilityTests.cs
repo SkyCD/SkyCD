@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
@@ -45,7 +47,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
         configurationStore = new PluginConfigurationStore(configRepo);
 
         var pluginRepo = (IRepository<PluginDocument>)repositoryManager.For<PluginDocument>();
-        var assembliesFactory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var assembliesFactory = new AssembliesListFactory(PluginRuntimeProfile.Default);
         var pluginFactory = new DiscoveredPluginFactory(resolveDataStorage: new SkyCD.Core.Storage.AppPluginStorageApiFactory(databaseManager).ForPlugin);
 
         pluginManager = new PluginManager(

@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
@@ -29,7 +31,7 @@ public sealed class DesktopPluginActivationTests
         database.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(database);
         var manager = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            new AssembliesListFactory(PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var store = new PluginConfigurationStore(repositories.For<PluginConfigurationDocument>());
         var stops = new List<string>();

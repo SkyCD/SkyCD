@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
@@ -120,7 +122,7 @@ public sealed class CatalogPropertyCollisionLossTests
             var state = new OpenCatalogState();
             state.Attach(source);
             var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-                new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+                new AssembliesListFactory(PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
                 repositories.For<PluginDocument>());
             var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
             using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
@@ -180,7 +182,7 @@ public sealed class CatalogPropertyCollisionLossTests
             var state = new OpenCatalogState();
             state.Attach(source);
             var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-                new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+                new AssembliesListFactory(PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
                 repositories.For<PluginDocument>());
             var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
             using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),

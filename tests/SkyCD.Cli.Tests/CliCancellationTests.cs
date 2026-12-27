@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using NuGet.Versioning;
 using System;
 using System.IO;
@@ -45,7 +47,7 @@ public sealed class CliCancellationTests
         var repositories = new RepositoryManager(database);
         var manager = new PluginManager(
             NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var waitingCommand = new WaitingCommand();

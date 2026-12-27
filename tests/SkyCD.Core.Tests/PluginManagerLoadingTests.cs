@@ -1,3 +1,6 @@
+using SkyCD.Runtime.PluginMarketplace;
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
@@ -35,8 +38,10 @@ public sealed class PluginManagerLoadingTests : IDisposable
         File.Copy(Assembly.GetExecutingAssembly().Location, Path.Combine(pluginDir, assemblyName), overwrite: true);
 
         var logger = new TestLogger<PluginManager>();
-        var assembliesLogger = new TestLogger<AssembliesListFactory>();
-        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger),
+        var events = new PluginMarketplaceEvents();
+        var skipped = new List<PluginAssemblySkippedEvent>();
+        events.PluginAssemblySkipped += (_, data) => skipped.Add(data);
+        var pluginManager = new PluginManager(logger, new AssembliesListFactory(PluginRuntimeProfile.Default, events: events),
             new DiscoveredPluginFactory(), CreatePluginRepository());
         pluginManager.Discover(_root, new NuGetVersion(3, 0, 0));
 
@@ -48,7 +53,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
         Assert.Contains(metadataCapabilities, capability => capability is ProbeAcceptingMetadataCapability);
         Assert.Contains(metadataCapabilities, capability => capability is ProbeRejectingMetadataCapability);
         Assert.Single(metadataCapabilities.OfType<FakePreviewCapability>());
-        Assert.DoesNotContain(assembliesLogger.Entries, entry => entry.LogLevel >= LogLevel.Error);
+        Assert.Empty(skipped);
 
         pluginManager.SavePluginEnabledStates([("tests.runtime.assembly-plugin", false)]);
         pluginManager.Discover(_root, new NuGetVersion(3, 0, 0));
@@ -125,16 +130,16 @@ public sealed class PluginManagerLoadingTests : IDisposable
         File.WriteAllText(Path.Combine(pluginDir, "broken.dll"), "this is not a valid .NET assembly");
 
         var logger = new TestLogger<PluginManager>();
-        var assembliesLogger = new TestLogger<AssembliesListFactory>();
-        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger),
+        var events = new PluginMarketplaceEvents();
+        var skipped = new List<PluginAssemblySkippedEvent>();
+        events.PluginAssemblySkipped += (_, data) => skipped.Add(data);
+        var pluginManager = new PluginManager(logger, new AssembliesListFactory(PluginRuntimeProfile.Default, events: events),
             new DiscoveredPluginFactory(), CreatePluginRepository());
         pluginManager.Discover(_root, new NuGetVersion(3, 0, 0));
 
         Assert.Empty(pluginManager.Plugins);
-        Assert.Contains(assembliesLogger.Entries, entry =>
-            entry.LogLevel == LogLevel.Warning &&
-            entry.Message.Contains("Skipped", StringComparison.OrdinalIgnoreCase) &&
-            entry.Message.Contains("broken.dll", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(skipped, entry => Path.GetFileName(entry.AssemblyPath) == "broken.dll" &&
+            entry.Reason == PluginAssemblySkipReason.UnreadableMetadata);
     }
 
     [Fact]
@@ -146,7 +151,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
         File.Copy(Assembly.GetExecutingAssembly().Location, Path.Combine(pluginDir, assemblyName), overwrite: true);
 
         var logger = new TestLogger<PluginManager>();
-        var pluginManager = new PluginManager(logger, new AssembliesListFactory(new TestLogger<AssembliesListFactory>()),
+        var pluginManager = new PluginManager(logger, new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(), CreatePluginRepository());
         pluginManager.Discover(_root, new NuGetVersion(3, 0, 0));
         var discoveredBefore = pluginManager.AvailablePlugins.ToArray();
@@ -165,17 +170,16 @@ public sealed class PluginManagerLoadingTests : IDisposable
     {
         var missingDirectory = Path.Combine(_root, "missing");
         var logger = new TestLogger<PluginManager>();
-        var assembliesLogger = new TestLogger<AssembliesListFactory>();
-        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger),
+        var events = new PluginMarketplaceEvents();
+        var missing = new List<DiscoveryRootEvent>();
+        events.DiscoveryRootMissing += (_, data) => missing.Add(data);
+        var pluginManager = new PluginManager(logger, new AssembliesListFactory(PluginRuntimeProfile.Default, events: events),
             new DiscoveredPluginFactory(), CreatePluginRepository());
 
         pluginManager.Discover(missingDirectory, new NuGetVersion(3, 0, 0));
 
         Assert.Empty(pluginManager.Plugins);
-        Assert.Contains(assembliesLogger.Entries, entry =>
-            entry.LogLevel == LogLevel.Warning &&
-            entry.Message.Contains("Plugin directory not found", StringComparison.OrdinalIgnoreCase) &&
-            entry.Message.Contains(missingDirectory, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(missingDirectory, Assert.Single(missing).DirectoryPath);
     }
 
     [Fact]
@@ -195,18 +199,17 @@ public sealed class PluginManagerLoadingTests : IDisposable
         File.WriteAllText(Path.Combine(pluginB, "b.csproj"), "<Project />");
 
         var logger = new TestLogger<PluginManager>();
-        var assembliesLogger = new TestLogger<AssembliesListFactory>();
-        var pluginManager = new PluginManager(logger, new AssembliesListFactory(assembliesLogger),
+        var events = new PluginMarketplaceEvents();
+        var skipped = new List<PluginAssemblySkippedEvent>();
+        events.PluginAssemblySkipped += (_, data) => skipped.Add(data);
+        var pluginManager = new PluginManager(logger, new AssembliesListFactory(PluginRuntimeProfile.Default, events: events),
             new DiscoveredPluginFactory(), CreatePluginRepository());
         var combinedPaths = string.Join(Path.PathSeparator, pluginA, pluginB);
 
         pluginManager.Discover(combinedPaths, new NuGetVersion(3, 0, 0));
 
         Assert.Contains(pluginManager.Plugins, plugin => plugin.Id == "tests.runtime.assembly-plugin");
-        Assert.DoesNotContain(
-            assembliesLogger.Entries,
-            entry => entry.LogLevel == LogLevel.Warning &&
-                     entry.Message.Contains("already loaded", StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(skipped);
     }
 
     [Theory]
@@ -222,14 +225,15 @@ public sealed class PluginManagerLoadingTests : IDisposable
         var brokenPath = Path.Combine(pluginRoot, "broken.dll");
         File.WriteAllText(brokenPath, "invalid .NET assembly");
 
-        var logger = new TestLogger<AssembliesListFactory>();
-        var factory = new AssembliesListFactory(logger);
+        var events = new PluginMarketplaceEvents();
+        var skipped = new List<PluginAssemblySkippedEvent>();
+        events.PluginAssemblySkipped += (_, data) => skipped.Add(data);
+        var factory = new AssembliesListFactory(PluginRuntimeProfile.Default, events: events);
 
         var assembly = Assert.Single(factory.BuildFromPaths([pluginRoot]));
 
         Assert.Equal(Assembly.GetExecutingAssembly(), assembly);
-        Assert.Contains(logger.Entries, entry => entry.LogLevel == LogLevel.Warning &&
-            entry.Message.Contains(brokenPath, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(skipped, entry => entry.AssemblyPath == brokenPath);
     }
 
     [Fact]
@@ -271,7 +275,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
 
     private PluginManager CreateManager() =>
         new(new TestLogger<PluginManager>(),
-            new AssembliesListFactory(new TestLogger<AssembliesListFactory>()),
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(), CreatePluginRepository());
 
     private IRepository<PluginDocument> CreatePluginRepository()

@@ -238,7 +238,7 @@ public sealed class DiscoveredPluginFactoryTests
 
         Assert.Equal(supported, DiscoveredPluginFactory.SupportsMetadataConstructor(metadataCapability));
 
-        var candidates = PluginEntryScanner.FindEntryAssemblyPaths(AppContext.BaseDirectory, resolver, PluginRuntimeProfile.Options);
+        var candidates = PluginEntryScanner.FindEntryAssemblyPaths(AppContext.BaseDirectory, resolver, PluginRuntimeProfile.Default);
         Assert.Contains(assembly.Location, candidates);
 
         var plugin = new DiscoveredPluginFactory(

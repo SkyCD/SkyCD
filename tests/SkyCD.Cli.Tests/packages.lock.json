@@ -1112,11 +1112,10 @@
       },
       "SkyCD.Runtime.PluginMarketplace": {
         "type": "Transitive",
-        "resolved": "0.1.0-alpha.3",
-        "contentHash": "ApvqEFqHoqWYdOmN3E7IC2vg6zMqVaKn5gjOBzI9sS/qv9zLH9sWGSScqiePtO1JJf0KHqh0nQlyOXLm7KE0MQ==",
+        "resolved": "0.1.0-alpha.4",
+        "contentHash": "YFf/MNB9KarYUIOA7x4hxLLnBtByGDu6aYFlUx/rpJxIUpTDrEFr6PRA1A0gYem2NBh1cJijPWDIDEarz/DUZA==",
         "dependencies": {
           "AsyncKeyedLock": "8.1.3",
-          "Microsoft.Extensions.Logging": "11.0.0",
           "NuGet.Packaging": "8.0.0",
           "NuGet.Versioning": "8.0.0",
           "System.Reflection.MetadataLoadContext": "10.0.15",
@@ -1478,7 +1477,7 @@
           "SkyCD.Logging": "[0.1.0-alpha.1, )",
           "SkyCD.Lookup.Twemoji": "[0.1.3, )",
           "SkyCD.Runtime.Environments": "[0.1.0-alpha.1, 0.1.0-alpha.1]",
-          "SkyCD.Runtime.PluginMarketplace": "[0.1.0-alpha.3, 0.1.0-alpha.3]",
+          "SkyCD.Runtime.PluginMarketplace": "[0.1.0-alpha.4, 0.1.0-alpha.4]",
           "SkyCD.SDK": "[3.0.0-alpha.124, 3.0.0-alpha.124]",
           "SkyCD.Text.Formatting": "[1.1.4, 1.1.4]",
           "SkyCD.UI": "[1.0.0, )",
