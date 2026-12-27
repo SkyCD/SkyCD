@@ -22,11 +22,11 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly AppDataSandbox sandbox = new();
     private readonly string? previousPluginStateDirectory =
-        Environment.GetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable);
+        Environment.GetEnvironmentVariable(PluginRootResolver.PluginStateDirectoryEnvironmentVariable);
 
     public ConfiguredPluginInstallerTests()
     {
-        Environment.SetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable,
+        Environment.SetEnvironmentVariable(PluginRootResolver.PluginStateDirectoryEnvironmentVariable,
             Path.Combine(sandbox.Root, "plugin-state"));
     }
 
@@ -208,7 +208,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
 
     public void Dispose()
     {
-        Environment.SetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable,
+        Environment.SetEnvironmentVariable(PluginRootResolver.PluginStateDirectoryEnvironmentVariable,
             previousPluginStateDirectory);
         sandbox.Dispose();
     }

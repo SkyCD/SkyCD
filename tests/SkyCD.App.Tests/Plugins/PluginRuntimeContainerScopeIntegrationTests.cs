@@ -24,7 +24,7 @@ public sealed class PluginRuntimeContainerScopeIntegrationTests : IDisposable
         @"(?<![A-Za-z0-9_])appServiceProvider!?\.Resolve(?:<\s*(?<type>[A-Za-z0-9_.]+)\s*>|\(\s*typeof\(\s*(?<type>[A-Za-z0-9_.]+)\s*\)\s*\))",
         RegexOptions.Compiled);
 
-    private readonly IContainer appContainer = AppContainer.CreateContainer(desktop: true);
+    private readonly IContainer appContainer = AppContainer.CreateContainer(AppContainerKind.Desktop);
 
     public void Dispose() => appContainer.Dispose();
 
@@ -64,7 +64,7 @@ public sealed class PluginRuntimeContainerScopeIntegrationTests : IDisposable
 
     /// <summary>Names of the services the plugin runtime container owns and the app container cannot see.</summary>
     private HashSet<string> PluginRuntimeOnlyServiceNames() =>
-        ServiceProvider.PluginRuntimeServiceTypes
+        PluginRuntimeScope.RegisteredServiceTypes
             .Where(type => !appContainer.IsRegistered(type))
             .Select(static type => type.Name)
             .ToHashSet(StringComparer.Ordinal);
