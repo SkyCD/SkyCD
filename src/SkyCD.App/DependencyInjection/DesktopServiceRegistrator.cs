@@ -1,6 +1,8 @@
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.Connectivity;
+using SkyCD.App.Icons;
+using SkyCD.Cli.Automation;
 using SkyCD.App.Marketplace;
 using SkyCD.App.Plugins;
 using SkyCD.App.StatusBar;
@@ -22,7 +24,10 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
+using SkyCD.SDK.Console;
+using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.Networking;
+using SkyCD.SDK.UI;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.DependencyInjection;
@@ -35,14 +40,23 @@ internal static class DesktopServiceRegistrator
         registrator.RegisterInstance<PluginMenuExceptionTranslator>(
             (pluginId, exception) => LocalizationService.Current.FindExceptionTranslation(exception, pluginId),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-        registrator.RegisterInstance<PluginTranslationResolver>(
-            namespaceName =>
-            {
-                var scope = LocalizationService.Current.ForNamespace(namespaceName);
-                return (key => scope.Get(key), (key, arguments) => scope.Format(key, arguments));
-            }, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        PluginServiceRegistrator.RegisterTranslationResolver(registrator, LocalizationService.Current);
         registrator.RegisterInstance<INetworkAvailability>(NetworkAvailability.Current,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+    }
+
+    internal static PluginManager RegisterPluginHostServices(IContainer desktop, CatalogServiceHost catalogHost,
+        IFileFormatService fileFormats, UserInterfaceServiceResolver userInterface)
+    {
+        desktop.RegisterInstance(catalogHost);
+        ServiceProvider.RegisterInstance(catalogHost);
+        ServiceProvider.RegisterInstance<PluginCatalogCollectionResolver>(catalogHost.ForPlugin);
+        ServiceProvider.RegisterInstance(userInterface);
+        ServiceProvider.RegisterInstance(fileFormats);
+        var pluginManager = ServiceProvider.Resolve<PluginManager>();
+        ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
+        ServiceProvider.RegisterInstance<IConsoleCommandService>(new CliCommandService(pluginManager));
+        return pluginManager;
     }
 
     internal static void RegisterServices(IRegistrator registrator)

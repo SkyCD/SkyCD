@@ -13,7 +13,7 @@ using Couchbase.Lite;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.BackgroundServices;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;

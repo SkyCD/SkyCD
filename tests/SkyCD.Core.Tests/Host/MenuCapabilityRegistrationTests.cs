@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DryIoc;
-using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -30,7 +30,7 @@ public sealed class MenuCapabilityRegistrationTests
             Capabilities = [new FixtureMenu()]
         };
 
-        plugin.RegisterPluginServices(container);
+        PluginServiceRegistrator.RegisterCapabilities(container, plugin);
 
         var menuCapabilities = container.Resolve<IEnumerable<IMenuPluginCapability>>().ToList();
 
@@ -53,7 +53,7 @@ public sealed class MenuCapabilityRegistrationTests
             Capabilities = [new FixtureMenu()]
         };
 
-        plugin.RegisterPluginServices(container);
+        PluginServiceRegistrator.RegisterCapabilities(container, plugin);
 
         container.Register<MenuExtensionManager>(Reuse.Singleton);
         var manager = container.Resolve<MenuExtensionManager>();
@@ -82,7 +82,7 @@ public sealed class MenuCapabilityRegistrationTests
             Capabilities = [new FixtureMenu()]
         };
 
-        plugin.RegisterPluginServices(container);
+        PluginServiceRegistrator.RegisterCapabilities(container, plugin);
 
         container.Register<MenuExtensionManager>(Reuse.Singleton);
         var manager = container.Resolve<MenuExtensionManager>();

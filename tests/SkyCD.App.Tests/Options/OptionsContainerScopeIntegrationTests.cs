@@ -7,7 +7,6 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using DryIoc;
 using SkyCD.App.Views;
-using SkyCD.Core.DependencyInjection;
 using Xunit;
 
 namespace SkyCD.App.Tests;

@@ -8,7 +8,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using DryIoc;
 using SkyCD.App.Views;
-using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;

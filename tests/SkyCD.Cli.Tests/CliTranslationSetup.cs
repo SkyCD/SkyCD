@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Cli.Tests;

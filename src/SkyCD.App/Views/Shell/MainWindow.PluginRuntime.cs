@@ -3,7 +3,7 @@ using SkyCD.Plugin.Host.Modal;
 using System.Linq;
 using DryIoc;
 using SkyCD.App.Plugins;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Media;

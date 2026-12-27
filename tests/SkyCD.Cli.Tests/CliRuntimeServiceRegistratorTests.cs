@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using DryIoc;
-using SkyCD.Cli.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Plugin.Runtime.Discovery;
 using Xunit;

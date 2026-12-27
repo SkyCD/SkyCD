@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Versioning;
 using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Plugin.Runtime.Installation;

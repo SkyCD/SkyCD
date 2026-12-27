@@ -8,7 +8,7 @@ using DryIoc;
 using SkyCD.App;
 using SkyCD.App.Views;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.TestSupport;

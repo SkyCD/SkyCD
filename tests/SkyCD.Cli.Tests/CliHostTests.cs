@@ -15,8 +15,7 @@ using SkyCD.Cli.Enum;
 
 using SkyCD.SDK.Console;
 
-using SkyCD.Core.DependencyInjection;
-using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.TestSupport;
 using Xunit;

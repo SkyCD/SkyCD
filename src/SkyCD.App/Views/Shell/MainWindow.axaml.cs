@@ -25,7 +25,7 @@ using SkyCD.App.Connectivity;
 using SkyCD.App.Plugins;
 using SkyCD.App.StatusBar;
 
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;

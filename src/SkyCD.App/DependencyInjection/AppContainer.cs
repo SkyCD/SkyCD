@@ -1,6 +1,5 @@
 using System;
 using DryIoc;
-using SkyCD.Core.DependencyInjection;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
