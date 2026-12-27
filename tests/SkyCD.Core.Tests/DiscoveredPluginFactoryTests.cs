@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -132,8 +133,8 @@ public sealed class DiscoveredPluginFactoryTests
         var factory = new DiscoveredPluginFactory();
 
         var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
-        Assert.Equal(new Version(3, 0, 0), plugin.MinHostVersion);
-        Assert.Equal(new Version(3, 0, 0), plugin.MaxHostVersion);
+        Assert.Equal(new NuGetVersion(3, 0, 0), plugin.MinHostVersion);
+        Assert.Equal(new NuGetVersion(3, 0, 0), plugin.MaxHostVersion);
     }
 
     [Fact]

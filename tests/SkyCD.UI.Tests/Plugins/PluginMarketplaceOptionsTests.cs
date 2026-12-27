@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -587,10 +588,10 @@ public sealed class PluginMarketplaceOptionsTests
             FeedUri = new Uri("https://feed.example/index.json"),
             PackageId = packageId,
             Version = PluginPackageVersion.Parse(version),
-            MinHostVersion = new Version(3, 0, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             Compatibility = compatible
                 ? PluginCompatibilityReport.Eligible()
-                : PluginCompatibilityReport.HostTooOld(new Version(9, 0, 0), new Version(3, 0, 0))
+                : PluginCompatibilityReport.HostTooOld(new NuGetVersion(9, 0, 0), new NuGetVersion(3, 0, 0))
         };
         return new MarketplacePackage
         {

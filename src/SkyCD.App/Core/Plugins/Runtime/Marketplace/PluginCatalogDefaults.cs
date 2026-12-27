@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Linq;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
@@ -20,7 +21,7 @@ public static class PluginCatalogDefaults
         FallbackArtworkResolver = ResolveFallbackArtwork
     };
 
-    public static PluginCatalogOptions CreateOptions(Version hostVersion) =>
+    public static PluginCatalogOptions CreateOptions(NuGetVersion hostVersion) =>
         BuiltInOptions with { HostVersion = hostVersion };
 
     public static bool IsBuiltInCatalogEndpoint(Uri endpoint) =>

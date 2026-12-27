@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using SkyCD.App.DependencyInjection;
 using System;
 using System.Collections.Generic;
@@ -21,7 +22,7 @@ public class ModalCapabilityRegistrationTests
             Id = "fixture.modal",
             Name = "Fixture Modal",
             Version = new Version(1, 0),
-            MinHostVersion = new Version(3, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = "fixture.modal.dll",
             Capabilities = [new FixtureModal()]
         };

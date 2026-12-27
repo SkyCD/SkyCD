@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,7 +25,7 @@ public sealed class ServiceRegistratorTests
             Id = "tests.runtime.di",
             Name = "Runtime Di",
             Version = new Version(1, 2, 3),
-            MinHostVersion = new Version(3, 0, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = "tests.runtime.di.dll",
             Capabilities =
             [

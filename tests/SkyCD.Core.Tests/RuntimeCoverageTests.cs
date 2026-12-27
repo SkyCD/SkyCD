@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 
 using System;
 using System.Collections.Generic;
@@ -33,12 +34,12 @@ public sealed class RuntimeCoverageTests
     [Fact]
     public void PluginCompatibilityEvaluator_RespectsMinAndMaxBounds()
     {
-        var min = new Version(3, 0, 0);
-        var max = new Version(4, 0, 0);
+        var min = new NuGetVersion(3, 0, 0);
+        var max = new NuGetVersion(4, 0, 0);
 
-        Assert.True(PluginCompatibilityEvaluator.IsCompatible(min, max, new Version(3, 5, 0)));
-        Assert.False(PluginCompatibilityEvaluator.IsCompatible(min, max, new Version(2, 9, 9)));
-        Assert.False(PluginCompatibilityEvaluator.IsCompatible(min, max, new Version(4, 0, 1)));
+        Assert.True(PluginCompatibilityEvaluator.IsCompatible(min, max, new NuGetVersion(3, 5, 0)));
+        Assert.False(PluginCompatibilityEvaluator.IsCompatible(min, max, new NuGetVersion(2, 9, 9)));
+        Assert.False(PluginCompatibilityEvaluator.IsCompatible(min, max, new NuGetVersion(4, 0, 1)));
     }
 
     [Fact]
@@ -114,8 +115,8 @@ public sealed class RuntimeCoverageTests
             Author = new PluginAuthorDocument { Name = "Author", Url = "https://example.test" },
             ProjectUrl = "https://project.test",
             Version = new Version(1, 2, 3),
-            MinHostVersion = new Version(3, 0, 0),
-            MaxHostVersion = new Version(3, 9, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
+            MaxHostVersion = new NuGetVersion(3, 9, 0),
             Description = "description",
             FileName = "plugin.dll",
             Capabilities = []
@@ -202,7 +203,7 @@ public sealed class RuntimeCoverageTests
             Id = "test.plugin",
             Name = "Test Plugin",
             Version = new Version(1, 0, 0),
-            MinHostVersion = new Version(3, 0, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = "test.plugin.dll",
             Capabilities = [instance]
         };

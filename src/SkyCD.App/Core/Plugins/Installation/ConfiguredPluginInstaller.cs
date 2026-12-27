@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -7,7 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.DependencyInjection;
-using SkyCD.Core.Versioning;
 using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Documents.Repository;
@@ -20,7 +20,7 @@ namespace SkyCD.Core.Plugins.Installation;
 
 public sealed class ConfiguredPluginInstaller(
     AppOptionsDocumentRepository options,
-    HostVersionProvider hostVersion,
+    NuGetVersion hostVersion,
     ILogger<PluginInstallService> logger,
     ExternalRuntimeService? runtimes = null)
     : IPluginPackageInstaller, IPluginInstallStateSource, IPluginPackageUninstaller
@@ -29,7 +29,7 @@ public sealed class ConfiguredPluginInstaller(
         new(FsPath.Comparer);
 
     private readonly PluginInstallService legacy = new(
-        PluginServiceRegistrator.CreatePluginInstallLayout(hostVersion), hostVersion.Current, logger,
+        PluginServiceRegistrator.CreatePluginInstallLayout(hostVersion), hostVersion, logger,
         runtimeOptions: PluginRuntimeProfile.Options, lifecycle: new PluginInstallLifecycle(runtimes));
 
     public Task<PluginInstallResult> StageInstallAsync(PluginPackageRequest request,
@@ -184,7 +184,7 @@ public sealed class ConfiguredPluginInstaller(
 
         return installers.GetOrAdd(root, destination => new PluginInstallService(
             new PluginInstallLayout(destination, Path.Combine(destination + ".skycd-staging",
-                hostVersion.Current.ToString())), hostVersion.Current, logger,
+                hostVersion.Version.ToString(3))), hostVersion, logger,
             runtimeOptions: PluginRuntimeProfile.Options, lifecycle: new PluginInstallLifecycle(runtimes)));
     }
 }

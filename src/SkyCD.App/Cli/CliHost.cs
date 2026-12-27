@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Media;
 using SkyCD.Core.Localization;
@@ -33,7 +34,6 @@ using SkyCD.UI.Localization;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.Core.Versioning;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
 
@@ -164,7 +164,7 @@ public sealed class CliHost(
             // stale, so the CLI reuses the registered state instead.
             if (pluginManagerOverride is null && !ServiceProvider.ArePluginsRegistered)
             {
-                var hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
+                var hostVersion = ServiceProvider.Resolve<NuGetVersion>();
                 foreach (var assembly in bundledAssemblies ?? [])
                 {
                     pluginManager.RegisterBundledAssembly(assembly);
@@ -180,7 +180,7 @@ public sealed class CliHost(
                             cliServiceProvider.Resolve<ConfiguredPluginInstaller>())
                         .GetAwaiter()
                         .GetResult();
-                    pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current);
+                    pluginManager.Discover(pluginPath ?? string.Empty, hostVersion);
                 });
                 if (pluginDiscoveryBusyMessage is null)
                 {

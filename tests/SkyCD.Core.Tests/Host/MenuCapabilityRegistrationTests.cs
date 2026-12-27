@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
@@ -25,7 +26,7 @@ public sealed class MenuCapabilityRegistrationTests
             Id = "fixture.menu",
             Name = "Fixture Menu",
             Version = new Version(1, 0, 0),
-            MinHostVersion = new Version(3, 0, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = "fixture.menu.dll",
             Capabilities = [new FixtureMenu()]
         };
@@ -48,7 +49,7 @@ public sealed class MenuCapabilityRegistrationTests
             Id = "fixture.menu",
             Name = "Fixture Menu",
             Version = new Version(1, 0, 0),
-            MinHostVersion = new Version(3, 0, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = "fixture.menu.dll",
             Capabilities = [new FixtureMenu()]
         };
@@ -77,7 +78,7 @@ public sealed class MenuCapabilityRegistrationTests
             Id = "fixture.menu",
             Name = "Fixture Menu",
             Version = new Version(1, 0, 0),
-            MinHostVersion = new Version(3, 0, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = "fixture.menu.dll",
             Capabilities = [new FixtureMenu()]
         };

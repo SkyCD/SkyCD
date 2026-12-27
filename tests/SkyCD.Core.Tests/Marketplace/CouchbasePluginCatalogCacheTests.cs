@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite;
@@ -26,7 +27,7 @@ public sealed class CouchbasePluginCatalogCacheTests
         var cache = new CouchbasePluginCatalogCache(repositories.For<MarketplaceCatalogDocument>(), manifests, packages);
         var source = new Uri(PluginCatalogFixture.SourceAUri);
         var otherSource = new Uri(PluginCatalogFixture.SourceBUri);
-        var release = new CachedManifestRelease("SkyCD.Plugin.Example", "1.0.0", new Version(3, 0), null, [],
+        var release = new CachedManifestRelease("SkyCD.Plugin.Example", "1.0.0", new NuGetVersion(3, 0, 0), null, [],
             "Éditeur Audio", null, null, null, PluginCatalogFixture.FeedA,
             new CachedManifestReleaseCompatibility(PluginCompatibilityStatus.Compatible,
                 PluginReleaseIncompatibility.None, "Compatible"));

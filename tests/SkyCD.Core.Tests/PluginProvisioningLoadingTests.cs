@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -25,7 +26,7 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
 {
     private const string ProviderId = "tests.runtime.provisioning-provider";
     private const string ConsumerId = "tests.runtime.provisioning-consumer";
-    private static readonly Version HostVersion = new(3, 0, 0);
+    private static readonly NuGetVersion HostVersion = new(3, 0, 0);
 
     private readonly TestWorkspace workspace = new();
 

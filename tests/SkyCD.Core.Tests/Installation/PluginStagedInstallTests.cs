@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -39,7 +40,7 @@ public sealed class PluginStagedInstallTests : IDisposable
 
     private static readonly Version SliceAssemblyVersion = new(2, 5, 0, 0);
 
-    private static readonly Version HostVersion = new(3, 5, 0);
+    private static readonly NuGetVersion HostVersion = new(3, 5, 0);
 
     private static readonly string ReceiptFileName = PluginInstallLayout.ReceiptFileName;
 
@@ -583,7 +584,7 @@ public sealed class PluginStagedInstallTests : IDisposable
         feed.AddPackage(PackageId, "2.0.0", Package(PluginId, "2.0.0"));
         Assert.True((await installer.StageInstallAsync(Request("2.0.0"))).IsSuccess);
 
-        var newerHost = new PluginInstallService(installer.Layout, new Version(10, 0, 0),
+        var newerHost = new PluginInstallService(installer.Layout, new NuGetVersion(10, 0, 0),
             new TestLogger<PluginInstallService>(), feed,
             runtimeOptions: PluginRuntimeProfile.Options);
         var applied = Assert.Single(await newerHost.ApplyPendingAsync());

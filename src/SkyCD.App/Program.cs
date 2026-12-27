@@ -1,3 +1,5 @@
+using NuGet.Versioning;
+using System.Reflection;
 using SkyCD.Core.Diagnostics;
 using SkyCD.App.DependencyInjection;
 using System;
@@ -18,6 +20,10 @@ namespace SkyCD.App;
 
 sealed class Program
 {
+    internal static NuGetVersion HostVersion { get; } =
+        NuGetVersion.Parse(typeof(Program).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion);
+
     [STAThread]
     public static void Main(string[] args)
     {

@@ -1,10 +1,10 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using DryIoc;
 using SkyCD.Cli;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
-using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
@@ -24,7 +24,7 @@ public sealed class CliRuntimeServiceRegistrator
 
         registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
             (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),
-            resolver.Resolve<HostVersionProvider>(),
+            resolver.Resolve<NuGetVersion>(),
             resolver.Resolve<ILogger<PluginInstallService>>()), Reuse.Singleton);
         registrator.Register<CliContributionRegistry>(Reuse.Singleton,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);

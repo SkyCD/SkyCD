@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using SkyCD.Core.Localization;
 using System;
 using System.Globalization;
@@ -5,7 +6,6 @@ using System.Linq;
 using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.DependencyInjection;
-using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Plugin.Runtime.Factories;
@@ -73,7 +73,7 @@ public sealed class LocalizationHostIntegrationTests
             database.Connect("default", workspace.Root);
             using var container = new Container();
             container.RegisterInstance(database, setup: Setup.With(preventDisposal: true));
-            container.RegisterInstance(new HostVersionProvider());
+            container.RegisterInstance(new NuGetVersion(3, 0, 0));
             new PluginServiceRegistrator().RegisterServices(container);
             var factory = container.Resolve<DiscoveredPluginFactory>();
             container.RegisterInstance<PluginTranslationResolver>(namespaceName =>

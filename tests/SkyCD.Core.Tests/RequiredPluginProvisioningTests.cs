@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -116,7 +117,7 @@ public sealed class RequiredPluginProvisioningTests
             Id = id,
             Name = id,
             Version = version ?? new Version(1, 0),
-            MinHostVersion = new Version(3, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = id + ".dll",
             Capabilities = [capability],
             NamedServices = new Dictionary<string, object> { ["marker"] = capability },

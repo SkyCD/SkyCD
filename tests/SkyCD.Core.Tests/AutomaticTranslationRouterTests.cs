@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -29,7 +30,7 @@ public sealed class AutomaticTranslationRouterTests
                 Name = "Provider",
                 FileName = "provider.dll",
                 Version = new Version(1, 0),
-                MinHostVersion = new Version(3, 0),
+                MinHostVersion = new NuGetVersion(3, 0, 0),
                 Capabilities = [provider, thinking, ordinary]
             }
         ];

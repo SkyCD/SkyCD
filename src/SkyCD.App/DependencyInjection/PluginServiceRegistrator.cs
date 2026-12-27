@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Media;
 using SkyCD.Documents.Repository;
@@ -14,7 +15,6 @@ using DryIoc;
 using SkyCD.UI.Localization;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
-using SkyCD.Core.Versioning;
 using SkyCD.Core.Storage;
 using SkyCD.SDK.Database.ActionLog;
 using SkyCD.Documents;
@@ -97,7 +97,7 @@ public sealed class PluginServiceRegistrator
             new DiscoveredPluginFactory(
                 () => resolver.Resolve<IPluginIconResolver>(IfUnresolved.ReturnDefault)
                     ?? DiscoveredPluginFactory.HeadlessIconResolver,
-                resolver.Resolve<HostVersionProvider>().Current,
+                resolver.Resolve<NuGetVersion>(),
                 resolver.Resolve<INetworkAvailability>(IfUnresolved.ReturnDefault),
                 resolveDataStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId),
                 resolveTranslations: namespaceName => resolver
@@ -129,8 +129,8 @@ public sealed class PluginServiceRegistrator
         // PluginManager.Discover enumerates the plugin root.
         registrator.RegisterDelegate<IPluginPackageInstaller>(static resolver =>
             new PluginInstallService(
-                CreatePluginInstallLayout(resolver.Resolve<HostVersionProvider>()),
-                resolver.Resolve<HostVersionProvider>().Current,
+                CreatePluginInstallLayout(resolver.Resolve<NuGetVersion>()),
+                resolver.Resolve<NuGetVersion>(),
                 resolver.Resolve<ILogger<PluginInstallService>>(),
                 runtimeOptions: PluginRuntimeProfile.Options,
                 lifecycle: new PluginInstallLifecycle(resolver.Resolve<ExternalRuntimeService>())),
@@ -143,7 +143,7 @@ public sealed class PluginServiceRegistrator
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<PluginCatalogOptions>(static resolver =>
-                PluginCatalogDefaults.CreateOptions(resolver.Resolve<HostVersionProvider>().Current),
+                PluginCatalogDefaults.CreateOptions(resolver.Resolve<NuGetVersion>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<PluginRepositorySourceStore>(static resolver =>
                 new PluginRepositorySourceStore(resolver.Resolve<PluginCatalogOptions>()),
@@ -167,7 +167,7 @@ public sealed class PluginServiceRegistrator
     /// Catalog plugin root and hidden staging root defaults. Staging lives in the local application data state
     /// folder and never below the plugin root, so assembly discovery cannot see downloaded packages.
     /// </summary>
-    public static PluginInstallLayout CreatePluginInstallLayout(HostVersionProvider? hostVersionProvider = null)
+    public static PluginInstallLayout CreatePluginInstallLayout(NuGetVersion? hostVersion = null)
     {
         var stateRoot = Environment.GetEnvironmentVariable(PluginStateDirectoryEnvironmentVariable);
         if (string.IsNullOrWhiteSpace(stateRoot))
@@ -178,10 +178,10 @@ public sealed class PluginServiceRegistrator
                 "plugin-state");
         }
 
-        var hostVersion = hostVersionProvider?.Current.ToString() ?? "0.0.0";
+        var stagingVersion = hostVersion?.Version.ToString(3) ?? "0.0.0";
         return new PluginInstallLayout(
             Path.Combine(stateRoot, "plugins"),
-            Path.Combine(stateRoot, "staging", hostVersion));
+            Path.Combine(stateRoot, "staging", stagingVersion));
     }
 
     private static IReadOnlyList<MediaProvider> ReadMetadataProviders(IEnumerable<DiscoveredPlugin> plugins)

@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,7 +11,6 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Plugins.Installation;
-using SkyCD.Core.Versioning;
 using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Runtime.PluginMarketplace.Installation;
@@ -60,7 +60,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
     {
         // Unload the copied DLL before removing the workspace on Windows.
         var empty = workspace.CreateDirectory("empty");
-        pluginManager.Discover(empty, ServiceProvider.Resolve<HostVersionProvider>().Current);
+        pluginManager.Discover(empty, ServiceProvider.Resolve<NuGetVersion>());
         ServiceProvider.RegisterInstance(originalManager);
         ServiceProvider.RegisterInstance(originalConfigurationManager);
         ServiceProvider.ReregisterPluginsService();
@@ -255,7 +255,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         return new PluginRuntimeSynchronizer(
             pluginManager,
             installer ?? new StagedPluginInstaller(pluginFolder, Path.Combine(AppContext.BaseDirectory, PluginAssemblyFileName)),
-            ServiceProvider.Resolve<HostVersionProvider>(), new PluginActivationService(new AppBackgroundServiceHost([])));
+            new NuGetVersion(3, 0, 0), new PluginActivationService(new AppBackgroundServiceHost([])));
     }
 
     private string DiscoverPluginId(PluginRuntimeSynchronizer synchronizer)

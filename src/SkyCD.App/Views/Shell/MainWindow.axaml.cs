@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Diagnostics;
@@ -26,7 +27,6 @@ using SkyCD.App.Plugins;
 using SkyCD.App.StatusBar;
 
 using SkyCD.App.DependencyInjection;
-using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents;
@@ -59,7 +59,7 @@ public partial class MainWindow : Window
     private readonly StatusVariantDocumentRepository statusVariantRepository;
     private readonly ScanExclusionRuleDocumentRepository scanExclusionRuleRepository;
     private readonly PluginManager pluginManager;
-    private readonly HostVersionProvider hostVersionProvider;
+    private readonly NuGetVersion hostVersion;
     private readonly PluginRuntimeSynchronizer pluginRuntimeSynchronizer;
     private readonly ILogger<MainWindow> logger = ServiceProvider.Resolve<ILogger<MainWindow>>();
     private readonly OpenCatalogState openCatalogState;
@@ -117,7 +117,7 @@ public partial class MainWindow : Window
             (ScanExclusionRuleDocumentRepository)repositoryManager.For<ScanExclusionRuleDocument>();
         this.pluginManager = pluginManager;
         this.pluginRuntimeSynchronizer = pluginRuntimeSynchronizer;
-        hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
+        hostVersion = ServiceProvider.Resolve<NuGetVersion>();
         // File-format capabilities live in the plugin runtime container, never in the host container this
         // window is resolved from; a constructor-injected facade would stay empty for the whole session.
         fileFormatManager = ServiceProvider.Resolve<FileFormatManager>();
@@ -432,7 +432,7 @@ public partial class MainWindow : Window
         var catalogPath = openCatalogState.Path;
 
         return new AboutApplicationSnapshot(
-            HostVersion: hostVersionProvider.Current.ToString(),
+            HostVersion: hostVersion.ToString(),
             LoadedPluginCount: pluginManager.Plugins.Count,
             EnabledPluginCount: enabledPluginCount,
             CatalogName: string.IsNullOrWhiteSpace(catalogPath) ? null : Path.GetFileName(catalogPath));

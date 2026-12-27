@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -49,7 +50,7 @@ public sealed class PluginAIServicesTests
         Name = id,
         FileName = id + ".dll",
         Version = new Version(1, 0),
-        MinHostVersion = new Version(3, 0),
+        MinHostVersion = new NuGetVersion(3, 0, 0),
         Capabilities = [capability]
     };
 

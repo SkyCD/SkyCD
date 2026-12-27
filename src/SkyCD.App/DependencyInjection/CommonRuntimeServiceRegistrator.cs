@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Logging;
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.Core.Versioning;
 using SkyCD.Core.Localization;
 using SkyCD.UI.Localization;
 using System;
@@ -38,7 +37,7 @@ public sealed class CommonRuntimeServiceRegistrator
                 resolver.Resolve<ILogger<FileFormatManager>>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.Register<ModalExtensionManager>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-        registrator.Register<HostVersionProvider>(Reuse.Singleton,
+        registrator.RegisterInstance(Program.HostVersion,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
     }
 }

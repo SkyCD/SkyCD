@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -161,8 +162,8 @@ public sealed class CouchbasePluginCatalogCache(
     }
 
     private static CachedManifestRelease ReadRelease(MarketplaceReleaseDocument document) => new(
-        document.PackageId, document.Version, Version.Parse(document.MinHostVersion),
-        document.MaxHostVersion is { } maximum ? Version.Parse(maximum) : null,
+        document.PackageId, document.Version, NuGetVersion.Parse(document.MinHostVersion),
+        document.MaxHostVersion is { } maximum ? NuGetVersion.Parse(maximum) : null,
         document.Platforms, document.DisplayName, document.Summary, document.License,
         document.ProjectUrl, document.FeedText,
         new CachedManifestReleaseCompatibility(document.Status, document.Reason, document.Message),

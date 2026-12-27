@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 
 using System.Linq;
 using System;
@@ -44,11 +45,13 @@ public class PluginManagerTests : IDisposable
         Assert.Contains(target.Capabilities, capability => capability is StandaloneFileFormatCapability);
 
         Assert.Equal("Runtime Test Plugin", target.Name);
-        Assert.Equal(new Version(3, 0, 0), target.MinHostVersion);
+        Assert.Equal(new NuGetVersion(3, 0, 0), target.MinHostVersion);
     }
 
-    [Fact]
-    public void Discover_SkipsIncompatiblePlugin()
+    [Theory]
+    [InlineData("2.9.0")]
+    [InlineData("3.0.0-beta.2")]
+    public void Discover_SkipsIncompatiblePlugin(string hostVersion)
     {
         var root = workspace.CreateDirectory($"plugin-compat-{Guid.NewGuid():N}");
 
@@ -61,7 +64,7 @@ public class PluginManagerTests : IDisposable
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
             new DiscoveredPluginFactory(),
             CreatePluginRepository());
-        discovery.Discover(root, new Version(2, 9, 0));
+        discovery.Discover(root, NuGetVersion.Parse(hostVersion));
 
         Assert.Empty(discovery.Plugins);
         var incompatible = Assert.Single(discovery.GetPluginDescriptors());
@@ -70,21 +73,21 @@ public class PluginManagerTests : IDisposable
         Assert.True(incompatible.IsEnabled);
         Assert.Contains(logger.Entries, entry => entry.LogLevel == LogLevel.Warning &&
             entry.Message.Contains(incompatible.Id, StringComparison.Ordinal) &&
-            entry.Message.Contains("2.9.0", StringComparison.Ordinal) &&
+            entry.Message.Contains(hostVersion, StringComparison.Ordinal) &&
             entry.Message.Contains("3.0.0", StringComparison.Ordinal));
 
-        discovery.Discover(root, new Version(3, 0, 0));
+        discovery.Discover(root, new NuGetVersion(3, 0, 0));
         Assert.Single(discovery.Plugins);
         Assert.False(Assert.Single(discovery.GetPluginDescriptors()).IsHostIncompatible);
 
         discovery.SavePluginEnabledStates([(incompatible.Id, false)]);
-        discovery.Discover(workspace.CreateDirectory("empty-plugins"), new Version(3, 0, 0));
+        discovery.Discover(workspace.CreateDirectory("empty-plugins"), new NuGetVersion(3, 0, 0));
         var missing = Assert.Single(discovery.GetPluginDescriptors());
         Assert.False(missing.IsAvailable);
         Assert.False(missing.IsHostIncompatible);
         Assert.False(missing.IsEnabled);
 
-        discovery.Discover(root, new Version(3, 0, 0));
+        discovery.Discover(root, new NuGetVersion(3, 0, 0));
         Assert.Empty(discovery.Plugins);
         Assert.True(Assert.Single(discovery.GetPluginDescriptors()).IsAvailable);
     }
@@ -113,7 +116,7 @@ public class PluginManagerTests : IDisposable
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
             new DiscoveredPluginFactory(),
             CreatePluginRepository());
-        manager.Discover(root, new Version(3, 0, 0));
+        manager.Discover(root, new NuGetVersion(3, 0, 0));
 
         var descriptor = Assert.Single(manager.GetPluginDescriptors());
         Assert.Equal("test", descriptor.PrimaryExtension);
@@ -138,7 +141,7 @@ public class PluginManagerTests : IDisposable
             new DiscoveredPluginFactory(loggerFactory: factory),
             CreatePluginRepository());
 
-        var discovery = manager.BuildDiscovery(root, new Version(3, 0, 0));
+        var discovery = manager.BuildDiscovery(root, new NuGetVersion(3, 0, 0));
 
         Assert.Contains(Assert.Single(discovery.Discovered).Capabilities,
             capability => capability.GetType().FullName == typeof(ConstructorLoggingCapability).FullName);
