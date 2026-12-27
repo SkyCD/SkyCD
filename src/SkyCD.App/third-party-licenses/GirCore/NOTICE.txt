@@ -1,0 +1,4 @@
+GirCore.Gio-2.0, GirCore.GLib-2.0, and GirCore.GObject-2.0
+Copyright (c) 2020 Gir-Core
+https://github.com/gircore/gir.core
+License: MIT

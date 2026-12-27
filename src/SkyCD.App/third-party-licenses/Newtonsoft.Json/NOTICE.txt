@@ -1,0 +1,4 @@
+Newtonsoft.Json
+Copyright (c) James Newton-King
+https://github.com/JamesNK/Newtonsoft.Json
+License: MIT

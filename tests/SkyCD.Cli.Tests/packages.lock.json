@@ -1105,11 +1105,6 @@
           "Svg.Skia": "5.1.1"
         }
       },
-      "SkyCD.Resource.Icons.LlmBackends": {
-        "type": "Transitive",
-        "resolved": "0.2.3",
-        "contentHash": "Cmd8uQa9zy/6YaCUvIXwcwXZrRPWDqm8tbdcvk/M0nghoHFxeDjfC9+1O7/4aEwH004JWQdEuNI46myn3mwFJQ=="
-      },
       "SkyCD.Runtime.Environments": {
         "type": "Transitive",
         "resolved": "0.1.0-alpha.1",
@@ -1134,14 +1129,6 @@
         "contentHash": "Y8N71BFKrsJKNgmt8aYHBQsUs8UiJ3Nz7xjC4Ye1ULR+qt/2/tBDDxSg1dNGeF1LYYvlsgPopadpF00sFOzIYw==",
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.121, 4.0.0)"
-        }
-      },
-      "SkyCD.Text.Encodings": {
-        "type": "Transitive",
-        "resolved": "1.0.0",
-        "contentHash": "TtWyKrU4egKeW3oU8JXgNhYLQCEuBBlHsHuaeAYkFrK/tn7anqPHjx8jMNCRvanqj1JGeWQVq6neScjIibs5Jw==",
-        "dependencies": {
-          "UTF.Unknown": "2.8.0"
         }
       },
       "SkyCD.Text.Formatting": {
@@ -1313,11 +1300,6 @@
         "type": "Transitive",
         "resolved": "0.94.1",
         "contentHash": "11YMr7FnAbL83bQmVxlhbIKHvSLxjO81D12Ej0QMSGXMDTxNA9MTOa4MQxx43nv5el/efuPHwzyrj6a5ha2gug=="
-      },
-      "UTF.Unknown": {
-        "type": "Transitive",
-        "resolved": "2.8.0",
-        "contentHash": "bpDbg9Hjuenm/vMhxavOb/cLivRBQxhU4Dc6iRPPoEUM80qlAnRQ7c2niLQJPxLV/XBEGGhda5cNLkcQuHxULA=="
       },
       "Vanara.Core": {
         "type": "Transitive",
@@ -1495,11 +1477,9 @@
           "SkyCD.IO.OpticalDrives": "[1.0.0, 1.0.0]",
           "SkyCD.Logging": "[0.1.0-alpha.1, )",
           "SkyCD.Lookup.Twemoji": "[0.1.3, )",
-          "SkyCD.Resource.Icons.LlmBackends": "[0.2.3, )",
           "SkyCD.Runtime.Environments": "[0.1.0-alpha.1, 0.1.0-alpha.1]",
           "SkyCD.Runtime.PluginMarketplace": "[0.1.0-alpha.2, 0.1.0-alpha.2]",
           "SkyCD.SDK": "[3.0.0-alpha.124, 3.0.0-alpha.124]",
-          "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.Text.Formatting": "[1.1.4, 1.1.4]",
           "SkyCD.UI": "[1.0.0, )",
           "SkyCD.UI.Components": "[0.2.1, 0.2.1]",
