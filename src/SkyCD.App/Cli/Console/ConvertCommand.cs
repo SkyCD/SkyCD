@@ -15,7 +15,7 @@ using SkyCD.Cli.Exceptions;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.Console;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.UI.Localization;
+using SkyCD.SDK.Localization;
 
 namespace SkyCD.Cli.Console;
 
@@ -86,8 +86,8 @@ internal sealed class ConvertCommand : IConsolePluginCapability, IConsoleCommand
         var (resolvedInputFormat, resolvedOutputFormat, dataLoss) = await new CatalogConversion(fileFormatManager)
             .ConvertAsync(fullInputPath, fullOutputPath, inputFormat, outputFormat, overwrite, cancellationToken);
 
-        var localization = ServiceProvider.ResolveHost<ILocalizationService>();
-        foreach (var line in dataLoss.GetTranslatedItems(key => localization.Get(key), localization.Format))
+        var localization = ServiceProvider.ResolveHost<ITranslationService>();
+        foreach (var line in dataLoss.GetTranslatedItems(localization))
             await stderr.WriteLineAsync(CliText.Format("message.cli_convert.loss_warning", resolvedOutputFormat, line));
 
         if (jsonOutput)
