@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.IO;
 using System.Linq;
@@ -108,7 +109,7 @@ public sealed class PluginInventoryTests
         Id = id,
         Name = id,
         Version = new Version(1, 0),
-        MinHostVersion = new Version(3, 0),
+        MinHostVersion = new NuGetVersion(3, 0, 0),
         FileName = id + ".dll",
         Capabilities = [command],
         RequiredPluginIds = dependencies

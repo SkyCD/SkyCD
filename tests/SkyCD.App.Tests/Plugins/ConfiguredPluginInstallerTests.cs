@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.IO;
 using System.Text.Json;
@@ -6,7 +7,6 @@ using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Plugins.Installation;
-using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
@@ -49,7 +49,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
         var options = repository.GetOrCreateAppOptions();
         options.PluginPath = destination;
         repository.Save(AppOptionsDocument.DocumentId, options);
-        var installer = new ConfiguredPluginInstaller(repository, new HostVersionProvider(),
+        var installer = new ConfiguredPluginInstaller(repository, new NuGetVersion(3, 0, 0),
             NullLogger<PluginInstallService>.Instance);
 
         // An invalid version stops the package before any network request.
@@ -83,7 +83,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
         options.PluginPath = string.Join(Path.PathSeparator, pluginRoot, legacyRoot,
             Path.Combine(pluginRoot, "."));
         repository.Save(AppOptionsDocument.DocumentId, options);
-        var installer = new ConfiguredPluginInstaller(repository, new HostVersionProvider(),
+        var installer = new ConfiguredPluginInstaller(repository, new NuGetVersion(3, 0, 0),
             NullLogger<PluginInstallService>.Instance);
 
         Assert.Equal([pluginRoot, legacyRoot], installer.GetPluginRoots());
@@ -100,7 +100,7 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
         var options = repository.GetOrCreateAppOptions();
         options.PluginPath = pluginRoot;
         repository.Save(AppOptionsDocument.DocumentId, options);
-        var installer = new ConfiguredPluginInstaller(repository, new HostVersionProvider(),
+        var installer = new ConfiguredPluginInstaller(repository, new NuGetVersion(3, 0, 0),
             NullLogger<PluginInstallService>.Instance);
         var folder = Path.Combine(pluginRoot, "abeMeda");
         Directory.CreateDirectory(folder);
@@ -131,9 +131,9 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
             .For<AppOptionsDocument>();
         var firstPath = Path.Combine(sandbox.Root, "first");
         var secondPath = Path.Combine(sandbox.Root, "second");
-        var hostVersion = new HostVersionProvider();
+        var hostVersion = NuGetVersion.Parse("3.0.0-beta.2+build.7");
         var originalLayout = new PluginInstallLayout(firstPath,
-            Path.Combine(firstPath + ".skycd-staging", hostVersion.Current.ToString()));
+            Path.Combine(firstPath + ".skycd-staging", "3.0.0"));
         var installFolder = originalLayout.ResolveInstallFolder(pluginId);
         Directory.CreateDirectory(installFolder);
         WriteJson(originalLayout.ResolveReceiptPath(installFolder), new PluginInstallReceipt

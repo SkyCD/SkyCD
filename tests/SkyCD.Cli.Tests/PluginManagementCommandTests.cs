@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -216,7 +217,7 @@ public sealed class PluginManagementCommandTests : IDisposable
             Id = PluginId,
             Name = "Fixture",
             Version = new Version(1, 0),
-            MinHostVersion = new Version(3, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = "Fixture.dll",
             Capabilities = []
         }], []));
@@ -246,7 +247,7 @@ public sealed class PluginManagementCommandTests : IDisposable
         Version = PluginPackageVersion.Parse(version),
         SourceUri = new Uri(feed, "/marketplace.json"),
         FeedUri = feed,
-        MinHostVersion = new Version(3, 0),
+        MinHostVersion = new NuGetVersion(3, 0, 0),
         Compatibility = PluginCompatibilityReport.Eligible()
     };
 

@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;
@@ -1176,7 +1177,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             Id = id,
             Name = id,
             Version = new Version(1, 0, 0),
-            MinHostVersion = new Version(3, 0, 0),
+            MinHostVersion = new NuGetVersion(3, 0, 0),
             FileName = id + ".dll",
             Capabilities = [new LoanPropertyProvider(propertyName, modelType, catalogModelType)]
         };

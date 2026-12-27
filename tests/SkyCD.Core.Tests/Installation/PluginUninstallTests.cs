@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,7 +23,7 @@ public sealed class PluginUninstallTests : IDisposable
 
     private const string ForeignPluginId = "skycd.plugin.foreign";
 
-    private static readonly Version HostVersion = new(3, 5, 0);
+    private static readonly NuGetVersion HostVersion = new(3, 5, 0);
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 

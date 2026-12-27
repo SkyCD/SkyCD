@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -173,7 +174,7 @@ public sealed class PluginActivationServiceTests
             Id = "scheduler.test",
             Name = "Scheduler test",
             Version = new Version(1, 0),
-            MinHostVersion = new Version(1, 0),
+            MinHostVersion = new NuGetVersion(1, 0, 0),
             FileName = "SchedulerTest.dll",
             Capabilities = [],
             BackgroundTasks = [task]
@@ -208,7 +209,7 @@ public sealed class PluginActivationServiceTests
             Id = "scheduler.test",
             Name = "Scheduler test",
             Version = new Version(1, 0, 0),
-            MinHostVersion = new Version(1, 0, 0),
+            MinHostVersion = new NuGetVersion(1, 0, 0),
             FileName = "SchedulerTest.dll",
             Capabilities = [],
             BackgroundTasks = tasks

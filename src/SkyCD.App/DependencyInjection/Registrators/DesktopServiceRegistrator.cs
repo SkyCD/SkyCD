@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.Connectivity;
@@ -10,7 +11,6 @@ using SkyCD.App.Views;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Core.Localization;
 using SkyCD.Core.Plugins.Installation;
-using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
@@ -68,7 +68,7 @@ internal static class DesktopServiceRegistrator
         registrator.Register<PluginTranslationRegistry>(Reuse.Singleton);
         registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
             (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),
-            resolver.Resolve<HostVersionProvider>(),
+            resolver.Resolve<NuGetVersion>(),
             resolver.Resolve<ILogger<PluginInstallService>>(),
             resolver.Resolve<SkyCD.Plugin.Runtime.ExternalRuntimes.ExternalRuntimeService>()), Reuse.Singleton);
         registrator.RegisterDelegate<IPluginPackageInstaller>(

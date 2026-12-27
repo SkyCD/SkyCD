@@ -1,3 +1,4 @@
+using NuGet.Versioning;
 using SkyCD.Core.Localization;
 using System;
 using System.Globalization;
@@ -90,7 +91,7 @@ public class PluginTranslationRegistryTests
         Id = id,
         Name = id,
         Version = new Version(1, 0),
-        MinHostVersion = new Version(1, 0),
+        MinHostVersion = new NuGetVersion(1, 0, 0),
         FileName = id + ".dll",
         Capabilities = [new SampleCapability()],
         TranslationCatalogs = [new EmbeddedTranslationCatalog(typeof(SampleCapability).Assembly,
