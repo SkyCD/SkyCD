@@ -83,7 +83,7 @@ public partial class App : Avalonia.Application
             PluginFailure.Reported += startupPluginFailures.Enqueue;
             try
             {
-                appServiceProvider = AppContainer.CreateContainer(desktop: true);
+                appServiceProvider = AppContainer.CreateContainer(AppContainerKind.Desktop);
                 databaseInitializationIsActive = true;
                 appServiceProvider.Resolve<DatabaseManager>();
                 databaseInitializationIsActive = false;
@@ -243,7 +243,7 @@ public partial class App : Avalonia.Application
         synchronizer.ApplyPendingInstallsAtStartup();
         synchronizer.DiscoverPlugins(pluginPath);
 
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
         InitializePluginConsumers(pluginManager);
         this.pluginManager = pluginManager;
         synchronizer.ActivatePlugins();

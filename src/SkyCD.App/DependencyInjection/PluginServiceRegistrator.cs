@@ -61,20 +61,6 @@ public sealed class PluginServiceRegistrator
 {
     private static readonly MetadataWorkQueue ProcessMetadataQueue = new();
 
-    /// <summary>Overrides local application data for the catalog plugin root, staging area and receipts.</summary>
-    public const string PluginStateDirectoryEnvironmentVariable = "SKYCD_PLUGIN_STATE_DIRECTORY";
-
-    /// <summary>
-    /// Applies every pending catalog plugin operation. Hosts call it once per process, before the first
-    /// <c>PluginManager.Discover</c>, so a staged install or update becomes visible to assembly discovery.
-    /// </summary>
-    public static async Task<IReadOnlyList<PluginInstallResult>> ApplyPendingOperationsBeforeDiscoveryAsync(
-        IPluginPackageInstaller installer, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(installer);
-        return await installer.ApplyPendingAsync(cancellationToken).ConfigureAwait(false);
-    }
-
     public void RegisterServices(IRegistrator registrator)
     {
         registrator.Register<AssembliesListFactory>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
@@ -129,7 +115,7 @@ public sealed class PluginServiceRegistrator
         // PluginManager.Discover enumerates the plugin root.
         registrator.RegisterDelegate<IPluginPackageInstaller>(static resolver =>
             new PluginInstallService(
-                CreatePluginInstallLayout(resolver.Resolve<HostVersionProvider>()),
+                PluginRootResolver.CreatePluginInstallLayout(resolver.Resolve<HostVersionProvider>()),
                 resolver.Resolve<HostVersionProvider>().Current,
                 resolver.Resolve<ILogger<PluginInstallService>>(),
                 runtimeOptions: PluginRuntimeProfile.Options,
@@ -161,27 +147,6 @@ public sealed class PluginServiceRegistrator
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.Register<PluginManager>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-    }
-
-    /// <summary>
-    /// Catalog plugin root and hidden staging root defaults. Staging lives in the local application data state
-    /// folder and never below the plugin root, so assembly discovery cannot see downloaded packages.
-    /// </summary>
-    public static PluginInstallLayout CreatePluginInstallLayout(HostVersionProvider? hostVersionProvider = null)
-    {
-        var stateRoot = Environment.GetEnvironmentVariable(PluginStateDirectoryEnvironmentVariable);
-        if (string.IsNullOrWhiteSpace(stateRoot))
-        {
-            stateRoot = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SkyCD",
-                "plugin-state");
-        }
-
-        var hostVersion = hostVersionProvider?.Current.ToString() ?? "0.0.0";
-        return new PluginInstallLayout(
-            Path.Combine(stateRoot, "plugins"),
-            Path.Combine(stateRoot, "staging", hostVersion));
     }
 
     private static IReadOnlyList<MediaProvider> ReadMetadataProviders(IEnumerable<DiscoveredPlugin> plugins)

@@ -9,7 +9,10 @@ internal static class AppContainer
 {
     private static readonly Lazy<IContainer> HostContainer = new(() =>
     {
-        var container = ServiceProvider.HostContainer;
+        var container = new Container();
+        new CommonRuntimeServiceRegistrator().RegisterServices(container);
+        new CouchbaseServiceRegistrator().RegisterServices(container);
+        new PluginServiceRegistrator().RegisterServices(container);
         var localizer = container.Resolve<LocalizationService>();
         localizer.RegisterEmbeddedCoreCatalog(typeof(AppContainer).Assembly, "SkyCD.App.Translations.");
         localizer.RegisterEmbeddedCoreCatalog(typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
@@ -17,17 +20,40 @@ internal static class AppContainer
     });
 
     /// <summary>
-    /// Returns the process-owned host container or creates a desktop scope owned by the caller.
+    /// Returns the process-owned host container or creates a desktop or CLI scope owned by the caller.
     /// </summary>
-    public static IContainer CreateContainer(bool desktop = false)
+    public static IContainer CreateContainer(AppContainerKind kind = AppContainerKind.Host)
     {
         var host = HostContainer.Value;
-        if (!desktop)
+        return kind switch
         {
-            return host;
-        }
+            AppContainerKind.Host => host,
+            AppContainerKind.Desktop => CreateDesktopContainer(host),
+            AppContainerKind.Cli => CreateChildContainer(host, new CliRuntimeServiceRegistrator().RegisterServices),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+    }
 
+    private static IContainer CreateDesktopContainer(IContainer host)
+    {
         DesktopServiceRegistrator.RegisterHostServices(host);
-        return ServiceProvider.RegisterChildContainer(DesktopServiceRegistrator.RegisterServices);
+        return CreateChildContainer(host, DesktopServiceRegistrator.RegisterServices);
+    }
+
+    private static IContainer CreateChildContainer(IContainer host, Action<IRegistrator> registerServices)
+    {
+        // Initialize runtime dependencies in the host before a child can resolve them.
+        _ = PluginRuntimeScope.Current;
+        var child = host.CreateChild();
+        try
+        {
+            registerServices(child);
+            return child;
+        }
+        catch
+        {
+            child.Dispose();
+            throw;
+        }
     }
 }

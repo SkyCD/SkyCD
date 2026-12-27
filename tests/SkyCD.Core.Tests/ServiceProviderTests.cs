@@ -21,14 +21,14 @@ public sealed class ServiceProviderTests
     [Fact]
     public void ReregisterPluginsService_RegistersPluginMetadata()
     {
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
         var list = ServiceProvider.Resolve(typeof(IReadOnlyCollection<DiscoveredPlugin>));
         var byId = ServiceProvider.Resolve(typeof(IReadOnlyDictionary<string, DiscoveredPlugin>));
 
         var plugins = Assert.IsAssignableFrom<IReadOnlyCollection<DiscoveredPlugin>>(list);
         var index = Assert.IsAssignableFrom<IReadOnlyDictionary<string, DiscoveredPlugin>>(byId);
 
-        Assert.True(ServiceProvider.ArePluginsRegistered);
+        Assert.True(PluginRuntimeScope.HasRegisteredPlugins);
 
         // The index holds exactly the listed plugins that have a usable id.
         static string[] Ordered(IEnumerable<string> ids) =>
@@ -42,7 +42,7 @@ public sealed class ServiceProviderTests
     [Fact]
     public void Resolve_ReturnsMediaExtensionManager()
     {
-        ServiceProvider.ReregisterPluginsService();
+        PluginRuntimeScope.Refresh();
         var manager = ServiceProvider.Resolve<SkyCD.Plugin.Host.Media.MediaExtensionManager>();
 
         Assert.NotNull(manager);

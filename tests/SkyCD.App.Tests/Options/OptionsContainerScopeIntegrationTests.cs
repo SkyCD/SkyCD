@@ -22,8 +22,8 @@ public sealed class OptionsContainerScopeIntegrationTests : IDisposable
         @"(?<![A-Za-z0-9_.])ServiceProvider\.Resolve<\s*(?<type>[A-Za-z0-9_.]+)\s*>",
         RegexOptions.Compiled);
 
-    private readonly IContainer appContainer = AppContainer.CreateContainer(desktop: true);
-    private readonly IContainer hostContainer = ServiceProvider.RegisterChildContainer(static _ => { });
+    private readonly IContainer appContainer = AppContainer.CreateContainer(AppContainerKind.Desktop);
+    private readonly IContainer hostContainer = AppContainer.CreateContainer().CreateChild();
 
     public void Dispose()
     {

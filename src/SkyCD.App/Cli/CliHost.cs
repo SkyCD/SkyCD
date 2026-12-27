@@ -100,7 +100,7 @@ public sealed class CliHost(
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.Cancelled };
         }
 
-        using var cliServiceProvider = CliRuntimeServiceRegistrator.CreateContainer();
+        using var cliServiceProvider = AppContainer.CreateContainer(AppContainerKind.Cli);
         var (jsonOutput, commandTokens) = ExtractJsonFlag(args);
         var routedTokens = ExpandCompositeCommandToken(commandTokens);
 
@@ -162,7 +162,7 @@ public sealed class CliHost(
             // An embedding host (the desktop app's in-process MCP bridge) already registered plugin services;
             // swapping the container here would leave the host's plugin instances and contribution managers
             // stale, so the CLI reuses the registered state instead.
-            if (pluginManagerOverride is null && !ServiceProvider.ArePluginsRegistered)
+            if (pluginManagerOverride is null && !PluginRuntimeScope.HasRegisteredPlugins)
             {
                 var hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
                 foreach (var assembly in bundledAssemblies ?? [])
@@ -176,8 +176,7 @@ public sealed class CliHost(
                 pluginDiscoveryBusyMessage = TryDiscoverPlugins(() =>
                 {
                     // Activate staged Marketplace changes before scanning or loading plugin assemblies.
-                    PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(
-                            cliServiceProvider.Resolve<ConfiguredPluginInstaller>())
+                    cliServiceProvider.Resolve<ConfiguredPluginInstaller>().ApplyPendingAsync()
                         .GetAwaiter()
                         .GetResult();
                     pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current);
@@ -187,7 +186,7 @@ public sealed class CliHost(
                     cliServiceProvider.Resolve<MimeTypeRegistry>()
                         .Refresh(pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities));
                     translations.Refresh(pluginManager.AvailablePlugins);
-                    ServiceProvider.ReregisterPluginsService();
+                    PluginRuntimeScope.Refresh();
                 }
             }
 
@@ -307,7 +306,7 @@ public sealed class CliHost(
             try
             {
                 System.Console.SetOut(diagnostics);
-                using var services = CliRuntimeServiceRegistrator.CreateContainer();
+                using var services = AppContainer.CreateContainer(AppContainerKind.Cli);
                 TryDiscoverPlugins(() => LocalizationService.Current.SetLanguage(
                     GetAppOptionsRepository(services).Get(AppOptionsDocument.DocumentId)?.Language));
             }
@@ -320,7 +319,7 @@ public sealed class CliHost(
 
     internal static string? TryReadPluginPathFromAppSettings()
     {
-        using var cliServiceProvider = CliRuntimeServiceRegistrator.CreateContainer();
+        using var cliServiceProvider = AppContainer.CreateContainer(AppContainerKind.Cli);
         return TryReadPluginPathFromAppSettings(cliServiceProvider);
     }
 
@@ -354,7 +353,7 @@ public sealed class CliHost(
             .ToArray();
         var sourceKey = string.Join('\n', new[] { "1", catalog.Options.HostVersion.ToString(), catalog.Options.RuntimeIdentifier }
             .Concat(catalog.Options.CatalogEndpoints.Concat(sources).Select(uri => uri.AbsoluteUri)));
-        var stateRoot = Path.GetDirectoryName(PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot)!;
+        var stateRoot = Path.GetDirectoryName(PluginRootResolver.CreatePluginInstallLayout().PluginRoot)!;
         var index = new CliMarketplaceCatalog(Path.Combine(stateRoot, "marketplace-index.json"), sourceKey,
             async cancellationToken =>
             {
