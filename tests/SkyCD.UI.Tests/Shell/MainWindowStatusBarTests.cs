@@ -126,7 +126,7 @@ public sealed class MainWindowStatusBarTests
             tools.IsSubMenuOpen = true;
             Dispatcher.UIThread.RunJobs();
             var index = Array.FindIndex(viewModel.ToolsMenuItems.ToArray(),
-                item => item.Command == viewModel.FillMissingDataCommand);
+                item => item.BuiltInItem?.CommandId == "skycd.fill-missing-data");
             var missingData = Assert.IsType<MenuItem>(tools.ContainerFromIndex(index));
             Assert.False(missingData.IsEffectivelyEnabled);
             var popup = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(missingData));
@@ -178,7 +178,7 @@ public sealed class MainWindowStatusBarTests
                 item => Assert.Equal(localization.Get("core.menu.commands.source_forge"), Describe(item)),
                 item => Assert.Equal(localization.Get("core.menu.commands.git_hub"), Describe(item)),
                 item => Assert.Equal(localization.Get("core.menu.commands.about"), Describe(item)));
-            var missingData = viewModel.ToolsMenuItems.Single(item => item.Command == viewModel.FillMissingDataCommand);
+            var missingData = viewModel.ToolsMenuItems.Single(item => item.BuiltInItem?.CommandId == "skycd.fill-missing-data");
             Assert.Equal(localization.Get("core.menu.commands.fill_missing_data"), Describe(missingData));
 
             string Describe(MainMenuItemViewModel item) =>

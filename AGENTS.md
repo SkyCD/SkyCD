@@ -109,6 +109,16 @@ Spacing, typography and control metrics come from
 - Buttons inside data-grid cells retain their grid-specific sizing and alignment. An Avalonia layout Grid does not exempt form buttons.
 - Render and visually inspect changed views before opening a PR. Check field alignment, text and icon widths, and clipping at the smallest supported window size and with longer localized labels.
 
+## C# Class Formatting
+
+- Order class members by kind first: nested enums, nested structs, delegates, constants, fields,
+  events, properties and indexers, constructors, methods, and then other nested types.
+- Within each kind, order by visibility from most to least accessible: `public`, `protected internal`,
+  `protected`, `internal`, `private protected`, and `private`. Sort by identifier using ordinal
+  comparison within the same visibility, keeping overloads together.
+- Leave one blank line between methods. Preserve field initializer dependencies and conditional
+  compilation boundaries when reordering existing members.
+
 ## Build, Test, and PR Validation
 - When the user explicitly asks to verify a feature, manually exercise its main workflows end to end in the running application and inspect the results. Automated tests supplement this check; report any workflow that could not be exercised.
 - Restore: `dotnet restore SkyCD.slnx`

@@ -62,9 +62,9 @@ public partial class MainWindowViewModel
         };
     }
 
-    private static string DescribeSortCriterion(object? criterion, string label)
+    internal static string DescribeSortCriterion(object? criterion, string label, ILocalizationService? localizer = null)
     {
-        var localization = LocalizationService.Current;
+        var localization = localizer ?? LocalizationService.Current;
         return criterion switch
         {
             DetailsColumnsCatalog.NameId => localization.Get("core.menu.commands.sort_name"),

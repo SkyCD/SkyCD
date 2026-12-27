@@ -1,10 +1,10 @@
+using SkyCD.Presentation.MenuItems.Edit;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
-using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Sources;
 using SkyCD.UI.Localization;
 
@@ -21,55 +21,27 @@ public partial class MainWindowViewModel
     public OriginalLocationService OriginalLocations { get; set; } = new();
 
     [RelayCommand(CanExecute = nameof(CanOpenFromOriginalLocation))]
-    private void OpenFromOriginalLocation()
-    {
-        if (GetOriginalLocationEntry() is not { } entry)
-        {
-            return;
-        }
-
-        var attempt = OriginalLocations.Open(entry, GetAllCatalogEntries());
-        if (attempt.Status is OriginalLocationStatus.Missing or OriginalLocationStatus.NoSourcePath)
-        {
-            RequestSourcePaths(attempt.Target);
-            return;
-        }
-
-        ShowOriginalLocationResult(attempt);
-    }
+    private void OpenFromOriginalLocation(object? parameter) =>
+        ResolveMenuAction<OpenFromOriginalLocationMenuAction>().ForPane(ResolveTargetPane(parameter)).OpenOriginalLocation();
 
     // Menu construction evaluates this command, so it must not read the catalog: resolution is deferred
     // to execution, where a missing or remote source is handled by the source-path dialog.
-    private bool CanOpenFromOriginalLocation() => GetOriginalLocationEntry() is not null;
+    internal bool CanOpenFromOriginalLocation(object? parameter) => GetOriginalLocationEntry(parameter) is not null;
 
-    private MainMenuItemViewModel BuildOpenFromOriginalLocationMenuItem() => new()
-    {
-        Key = "open_from_original_location",
-        Header = LocalizationService.Current.Get(AppUiKeys.OpenFromOriginalLocation),
-        IsEnabled = CanOpenFromOriginalLocation(),
-        Command = OpenFromOriginalLocationCommand
-    };
-
-    private CatalogDocument? GetOriginalLocationEntry()
+    internal CatalogDocument? GetOriginalLocationEntry(object? parameter)
     {
         if (isDisposed || IsCatalogLoading)
         {
             return null;
         }
 
-        var document = ActivePane == ActivePane.Tree ? GetSelectedTreeDocument() : SelectedBrowserItem;
-        if (ActivePane != ActivePane.Tree && SelectedBrowserItems.Count > 1)
-        {
-            return null;
-        }
-
-        return document is not null &&
-               document.Type is CatalogDocumentType.File or CatalogDocumentType.Media or CatalogDocumentType.Folder
-            ? document
-            : null;
+        var pane = ResolveTargetPane(parameter);
+        var document = pane == ActivePane.Tree ? GetSelectedTreeDocument() :
+            SelectedBrowserItems.Count > 1 ? null : SelectedBrowserItem;
+        return document is not null && OriginalLocationService.Supports(document.Type) ? document : null;
     }
 
-    private void RequestSourcePaths(OriginalLocationTarget target)
+    internal void RequestSourcePaths(OriginalLocationTarget target)
     {
         if (SourcePathsRequested is null)
         {
@@ -118,7 +90,7 @@ public partial class MainWindowViewModel
         ShowOriginalLocationResult(OriginalLocations.Open(entry, GetAllCatalogEntries()));
     }
 
-    private void ShowOriginalLocationResult(OriginalLocationAttempt attempt)
+    internal void ShowOriginalLocationResult(OriginalLocationAttempt attempt)
     {
         var name = attempt.Target.Entry.Name;
         switch (attempt.Status)
