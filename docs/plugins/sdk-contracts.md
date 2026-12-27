@@ -327,7 +327,7 @@ verifies the ICO and its sizes.
 - Ownership and account providers use the same discovery, compatibility,
   enabled-state, and registration paths as file format capabilities.
 - A class can implement several capability interfaces. Discovery constructs it once,
-  and `DiscoveredPlugin.RegisterPluginServices` registers that same instance for each
+  and `PluginServiceRegistrator.RegisterCapabilities` registers that same instance for each
   capability interface. A plugin assembly can also contain separate capability classes.
 - Hosts retrieve enabled capabilities with `PluginManager.GetCapabilities<TCapability>()`
   or resolve registered capability interfaces from the existing container.

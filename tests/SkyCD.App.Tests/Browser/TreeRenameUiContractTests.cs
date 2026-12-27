@@ -24,8 +24,8 @@ public class TreeRenameUiContractTests
     {
         foreach (var culture in new[] { "en", "lt" })
         {
-            var ui = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{culture}-UI.yaml");
-            var text = ReadRepoFile("src", "SkyCD.App", "Presentation", "Translations", $"{culture}-Text.yaml");
+            var ui = ReadRepoFile("src", "SkyCD.App", "Translations", "Presentation", $"{culture}-UI.yaml");
+            var text = ReadRepoFile("src", "SkyCD.App", "Translations", "Presentation", $"{culture}-Text.yaml");
 
             Assert.Contains("rename:", ui, StringComparison.Ordinal);
             Assert.Contains("rename:", text, StringComparison.Ordinal);

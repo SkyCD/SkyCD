@@ -1,7 +1,5 @@
-using SkyCD.App.Localization;
-using SkyCD.Core.Localization;
 using System.Runtime.CompilerServices;
-using SkyCD.Presentation.Localization;
+using SkyCD.App.DependencyInjection;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Tests;
@@ -9,11 +7,8 @@ namespace SkyCD.Tests;
 internal static class HostTranslationSetup
 {
     [ModuleInitializer]
-    internal static void RegisterCatalogs()
-    {
-        var localizer = LocalizationService.Current;
-        AppControlTranslations.Register(localizer);
-        CoreTranslations.Register(localizer);
-        localizer.RegisterEmbeddedCoreCatalog(typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
-    }
+    internal static void RegisterCatalogs() => AppContainer.CreateContainer();
+
+    internal static void RegisterControlCatalog(LocalizationService localizer) =>
+        localizer.RegisterEmbeddedCoreCatalog(typeof(AppContainer).Assembly, "SkyCD.App.Translations.");
 }

@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
+using SkyCD.UI.Localization;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
@@ -43,7 +44,6 @@ using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -55,7 +55,7 @@ using SkyCD.SDK.Networking;
 using SkyCD.SDK.UI;
 
 
-namespace SkyCD.Core.DependencyInjection.Registrators;
+namespace SkyCD.App.DependencyInjection;
 
 public sealed class PluginServiceRegistrator
 {
@@ -237,6 +237,38 @@ public sealed class PluginServiceRegistrator
             catalogModels.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
     }
 
+    internal static void RegisterTranslationResolver(IRegistrator registrator, LocalizationService localizer) =>
+        registrator.RegisterInstance<PluginTranslationResolver>(
+            namespaceName =>
+            {
+                var scope = localizer.ForNamespace(namespaceName);
+                return (key => scope.Get(key), (key, arguments) => scope.Format(key, arguments));
+            }, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+
+    internal static void RegisterCapabilities(IRegistrator registrator, DiscoveredPlugin plugin)
+    {
+        foreach (var capability in plugin.Capabilities)
+        {
+            RegisterCapability(registrator, capability.GetType(), capability);
+
+            foreach (var interfaceType in capability.GetType()
+                         .GetInterfaces()
+                         .Where(static type => type != typeof(IPluginCapability))
+                         .Where(static type => typeof(IPluginCapability).IsAssignableFrom(type)))
+            {
+                RegisterCapability(registrator, interfaceType, capability);
+            }
+        }
+    }
+
+    private static void RegisterCapability(IRegistrator registrator, Type serviceType, IPluginCapability capability)
+    {
+        registrator.RegisterInstance(serviceType, capability,
+            ifAlreadyRegistered: IfAlreadyRegistered.AppendNewImplementation);
+        registrator.RegisterInstance(serviceType, capability, serviceKey: serviceType,
+            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+    }
+
     public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins)
     {
         var catalogPropertyModels = ReadCatalogPropertyModels(plugins);
@@ -249,9 +281,10 @@ public sealed class PluginServiceRegistrator
                 .ToDictionary(static plugin => plugin.Id, StringComparer.OrdinalIgnoreCase),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        var discoveredPlugins = new DiscoveredPluginCollection();
-        discoveredPlugins.AddRange(plugins.Where(static plugin => plugin is not null));
-        discoveredPlugins.RegisterPluginServices(registrator);
+        foreach (var plugin in plugins.Where(static plugin => plugin is not null))
+        {
+            RegisterCapabilities(registrator, plugin);
+        }
 
         // Defer capability reads until a manager is resolved.
         var metadataProviders = new Lazy<IReadOnlyList<MediaProvider>>(() =>

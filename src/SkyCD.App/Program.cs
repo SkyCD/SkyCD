@@ -1,18 +1,17 @@
 using SkyCD.Core.Diagnostics;
-using SkyCD.App.Localization;
-using SkyCD.Core.Localization;
+using SkyCD.App.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using Avalonia;
+using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.Cli;
 using SkyCD.Cli.Enum;
 using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
-using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App;
@@ -28,21 +27,14 @@ sealed class Program
             return;
         }
 
-        AppControlTranslations.Register(LocalizationService.Current);
-        CoreTranslations.Register(LocalizationService.Current);
-        LocalizationService.Current.RegisterEmbeddedCoreCatalog(
-            typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
-        if (Environment.GetEnvironmentVariable("SKYCD_I18N_DIRECTORY") is { Length: > 0 } userLanguageDirectory)
-        {
-            LocalizationService.Current.AddLanguagePacks(userLanguageDirectory);
-        }
+        var localizer = AppContainer.CreateContainer().Resolve<ILocalizationService>();
 
         var windowsConsoleAvailable = args.Length > 0 && CliStdIo.TryAttachWindowsConsole();
 
         if (!TryParseLogLevel(args, out args, out var minimumLogLevel))
         {
             CliStdIo.CreateErrorWriter().WriteLine(
-                LocalizationService.Current.Get("core.message.cli.invalid_log_level"));
+                localizer.Get("core.message.cli.invalid_log_level"));
             Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
             return;
         }
@@ -73,7 +65,7 @@ sealed class Program
 
             if (windowsConsoleAvailable)
             {
-                stderr.WriteLine(LocalizationService.Current.Format("core.message.cli.unknown_command", args[0]));
+                stderr.WriteLine(localizer.Format("core.message.cli.unknown_command", args[0]));
                 Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
                 return;
             }

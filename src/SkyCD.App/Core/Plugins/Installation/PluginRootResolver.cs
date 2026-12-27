@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
-using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.App.DependencyInjection;
 
 using FsPath = SkyCD.IO.FileSystem.Path;
 

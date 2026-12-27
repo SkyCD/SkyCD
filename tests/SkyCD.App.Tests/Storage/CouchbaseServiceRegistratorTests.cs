@@ -1,6 +1,6 @@
 using System;
 using DryIoc;
-using SkyCD.Core.DependencyInjection;
+using SkyCD.App.DependencyInjection;
 using SkyCD.Database.CouchbaseLite;
 using Xunit;
 

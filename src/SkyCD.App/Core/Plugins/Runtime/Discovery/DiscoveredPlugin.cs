@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using DryIoc;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Documents;
@@ -77,24 +75,6 @@ public sealed class DiscoveredPlugin
 
     internal DependencyPluginServiceContainer? DependencyServices { get; init; }
 
-    public void RegisterPluginServices(IRegistrator registrator)
-    {
-        ArgumentNullException.ThrowIfNull(registrator);
-
-        foreach (var capability in Capabilities)
-        {
-            RegisterPluginService(registrator, capability.GetType(), capability);
-
-            foreach (var interfaceType in capability.GetType()
-                         .GetInterfaces()
-                         .Where(static type => type != typeof(IPluginCapability))
-                         .Where(static type => typeof(IPluginCapability).IsAssignableFrom(type)))
-            {
-                RegisterPluginService(registrator, interfaceType, capability);
-            }
-        }
-    }
-
     public PluginDocument ToDocument()
     {
         return new PluginDocument
@@ -120,13 +100,5 @@ public sealed class DiscoveredPlugin
             IsAvailable = true,
             LastDiscoveredAt = DateTimeOffset.UtcNow
         };
-    }
-
-    private static void RegisterPluginService(IRegistrator registrator, Type serviceType, IPluginCapability capability)
-    {
-        registrator.RegisterInstance(serviceType, capability,
-            ifAlreadyRegistered: IfAlreadyRegistered.AppendNewImplementation);
-        registrator.RegisterInstance(serviceType, capability, serviceKey: serviceType,
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
     }
 }

@@ -1,3 +1,4 @@
+using SkyCD.App.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -28,7 +29,7 @@ public sealed class StoreCapabilityTests
         var store = Assert.Single(plugin.Capabilities.OfType<StoreCapability>());
         Assert.Contains(plugin.Capabilities, capability => capability is IFileReaderCapability);
         using var container = new Container();
-        plugin.RegisterPluginServices(container);
+        PluginServiceRegistrator.RegisterCapabilities(container, plugin);
 
         Assert.Same(store, container.ResolveMany<ILiveSourceCapability>().Distinct().Single());
         Assert.Same(store, container.Resolve<ILiveSourceCapability>(serviceKey: typeof(ILiveSourceCapability)));
