@@ -1,23 +1,28 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.Input;
+using System.Windows.Input;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
+using SkyCD.Presentation.ViewModels;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class AdvancedFindMenuAction(IAsyncRelayCommand command)
-    : BuiltInMenuItem("skycd.advanced-find", command, TextKeys.AdvancedFind)
+internal sealed class OpenFromOriginalLocationMenuAction(ICommand command, ActivePane pane)
+    : BuiltInMenuItem("skycd.open-from-original-location", command, AppUiKeys.OpenFromOriginalLocation)
 {
+    public override string? Key => "open_from_original_location";
+    public override object? Parameter => pane;
+
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(Enabled && Command.CanExecute(Parameter));
+        Task.FromResult(Command.CanExecute(Parameter));
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Enabled && command.CanExecute(Parameter) ? command.ExecuteAsync(Parameter) : Task.CompletedTask;
+        if (Command.CanExecute(Parameter)) Command.Execute(Parameter);
+        return Task.CompletedTask;
     }
 }

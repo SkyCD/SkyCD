@@ -1,5 +1,3 @@
-using SkyCD.Presentation.MenuItems;
-using SkyCD.Presentation.MenuItems.Sources;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Catalog.Writing;
 using Avalonia.Controls;
@@ -97,22 +95,4 @@ public partial class MainWindowViewModel
     private CatalogDocument? GetLiveInternetSyncFolder(string id) =>
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } folder &&
         InternetSourceRefreshSettings.IsLiveSyncFolder(folder) ? folder : null;
-
-    private IEnumerable<MainMenuItemViewModel> BuildInternetSourceMenu(string? id)
-    {
-        if (id is null)
-        {
-            yield break;
-        }
-
-        if (GetLiveInternetSyncFolder(id) is not { } folder)
-        {
-            yield break;
-        }
-
-        var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(folder);
-        yield return Separator();
-        yield return new InternetSourceKeepUpdatedMenuAction(ToggleInternetSourceRefreshCommand, id,
-            !HasLockedCatalogProperties && enabled).ToMenuItem();
-    }
 }

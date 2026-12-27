@@ -2099,17 +2099,21 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void EditMenu_PropertiesIsTheLastGroupAfterAdvancedFind()
+    public void EditMenu_SearchPluginContributionAppearsBetweenFindAndProperties()
     {
-        var vm = CreateViewModel();
+        using var vm = CreateViewModel();
         var localization = LocalizationService.Current;
+        Assert.DoesNotContain(vm.EditMenuItems, item => item.Header == localization.Get(TextKeys.AdvancedFind));
 
-        var items = vm.EditMenuItems.ToList();
-        var properties = Assert.Single(items, item => ReferenceEquals(item.Command, vm.OpenPropertiesCommand));
-        Assert.Equal(localization.Get(TextKeys.Properties), properties.Header);
-        Assert.Equal(items.Count - 1, items.IndexOf(properties));
+        var contribution = new TestMenuItem("test.advanced-find", "Advanced Find", "Edit.Search", 0);
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
+
+        var items = vm.EditMenuItems;
+        Assert.Same(vm.OpenPropertiesCommand, items[^1].Command);
         Assert.Equal("-", items[^2].Header);
-        Assert.Equal(localization.Get(TextKeys.AdvancedFind), items[^3].Header);
+        Assert.Equal(contribution.CommandId, items[^3].Key);
+        Assert.Same(vm.FindCatalogCommand, items[^4].Command);
+        Assert.Single(items, item => item.Key == contribution.CommandId);
     }
 
     [Theory]

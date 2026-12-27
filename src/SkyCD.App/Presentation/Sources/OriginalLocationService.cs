@@ -182,12 +182,17 @@ public sealed class OriginalLocationService
         return new OriginalLocationAttempt(OriginalLocationStatus.Missing, target, null, null);
     }
 
+    internal static bool Supports(CatalogDocumentType type) =>
+        type is CatalogDocumentType.File or CatalogDocumentType.Media or CatalogDocumentType.Folder
+            or CatalogDocumentType.NetworkFolder or CatalogDocumentType.NetworkResource;
+
     private bool Exists(string path, CatalogDocumentType type) =>
         type switch
         {
             CatalogDocumentType.File => fileExists(path),
-            CatalogDocumentType.Media => fileExists(path) || directoryExists(path),
-            _ => directoryExists(path)
+            CatalogDocumentType.Media or CatalogDocumentType.NetworkResource => fileExists(path) || directoryExists(path),
+            CatalogDocumentType.Folder or CatalogDocumentType.NetworkFolder => directoryExists(path),
+            _ => false
         };
 
     private static CatalogDocument FindRoot(CatalogDocument entry, IReadOnlyDictionary<string, CatalogDocument> byId)

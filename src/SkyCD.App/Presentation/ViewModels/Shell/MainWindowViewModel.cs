@@ -545,8 +545,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     internal static bool IsLiveSourceEnabled(CatalogDocument document) =>
         CatalogItemProjection.IsSourceEnabled(document);
 
-    private static bool IsPausedCaptureFolder(CatalogDocument document) => !IsLiveSourceEnabled(document);
-
     [RelayCommand]
     private void ToggleCapturePaused(string? folderId)
     {

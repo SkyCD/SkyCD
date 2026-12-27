@@ -364,6 +364,26 @@ public class OpenFromOriginalLocationViewModelTests
                     ReferenceEquals(item.Command, vm.OpenFromOriginalLocationCommand));
     }
 
+    [Theory]
+    [InlineData(CatalogDocumentType.File)]
+    [InlineData(CatalogDocumentType.NetworkResource)]
+    public void BrowserContextOpensSupportedItemWhenFocusIsOnTree(CatalogDocumentType type)
+    {
+        using var vm = CreateViewModel(type);
+        var opened = new List<string>();
+        vm.OriginalLocations = new OriginalLocationService(
+            fileExists: path => path == OriginalFile, directoryExists: _ => false, openPath: opened.Add);
+
+        SelectEntry(vm);
+        vm.ActivePane = ActivePane.Tree;
+        var action = Assert.Single(vm.BrowserContextMenuItems,
+            item => ReferenceEquals(item.Command, vm.OpenFromOriginalLocationCommand));
+        Assert.True(action.Command!.CanExecute(action.CommandParameter));
+        action.Command.Execute(action.CommandParameter);
+
+        Assert.Equal(OriginalFile, Assert.Single(opened));
+    }
+
     [Fact]
     public void MissingEntryAsksForSourcePathsAndCancelChangesNothing()
     {
@@ -468,7 +488,10 @@ public class OpenFromOriginalLocationViewModelTests
     private static void SelectEntry(MainWindowViewModel vm) =>
         vm.SelectedBrowserItem = vm.BrowserItems.Single(item => item.Id == FileId);
 
-    private static MainWindowViewModel CreateViewModel(params string[] alternatePaths)
+    private static MainWindowViewModel CreateViewModel(params string[] alternatePaths) =>
+        CreateViewModel(CatalogDocumentType.File, alternatePaths);
+
+    private static MainWindowViewModel CreateViewModel(CatalogDocumentType itemType, params string[] alternatePaths)
     {
         var entries = new List<CatalogDocument>
         {
@@ -484,7 +507,7 @@ public class OpenFromOriginalLocationViewModelTests
                 Id = FileId,
                 ParentId = VolumeId,
                 Name = "song.mp3",
-                Type = CatalogDocumentType.File,
+                Type = itemType,
                 Properties = new PropertiesCollection { [KnownPropertyKeys.FullName] = OriginalFile }
             }
         };

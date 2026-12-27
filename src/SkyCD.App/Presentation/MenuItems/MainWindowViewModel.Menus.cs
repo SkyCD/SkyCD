@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
+using SkyCD.Core.Catalog.Scope;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.MenuItems;
@@ -23,6 +24,7 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class MainWindowViewModel
 {
+    private const string EditSearchMenuLocation = "Edit.Search";
     private IReadOnlyList<IMenuPluginCapability>? builtInMenuCapabilities;
 
     private MenuExtensionManager RegisterBuiltInMenuActions(MenuExtensionManager manager) =>
@@ -90,16 +92,28 @@ public partial class MainWindowViewModel
         }
     }
 
-    private IEnumerable<MainMenuItemViewModel> BuildCapturePauseMenu(string? folderId)
+    private IEnumerable<MainMenuItemViewModel> BuildSourceMenu(string? folderId)
     {
-        if (folderId is not null && FindCatalogDocument(folderId) is { } folder && IsCaptureFolder(folder))
+        if (folderId is null)
+        {
+            yield break;
+        }
+
+        if (FindCatalogDocument(folderId) is { } folder && IsCaptureFolder(folder))
         {
             yield return Separator();
-            yield return new CapturePauseMenuAction(ToggleCapturePausedCommand, IsPausedCaptureFolder(folder), folder.Id).ToMenuItem();
+            yield return new KeepUpdatedMenuAction(ToggleCapturePausedCommand, folder.Id,
+                IsLiveSourceEnabled(folder)).ToMenuItem();
             if (HasLiveSourceDestination(folder))
             {
                 yield return new LiveSourceDestinationMenuAction(ChangeLiveSourceDestinationCommand, folder.Id).ToMenuItem();
             }
+        }
+        else if (GetLiveInternetSyncFolder(folderId) is { } internetFolder)
+        {
+            yield return Separator();
+            yield return new KeepUpdatedMenuAction(ToggleInternetSourceRefreshCommand, folderId,
+                !HasLockedCatalogProperties && InternetSourceRefreshSettings.IsLiveSyncEnabled(internetFolder)).ToMenuItem();
         }
     }
 
@@ -148,7 +162,7 @@ public partial class MainWindowViewModel
                     },
                     Separator(),
                     new FindMenuAction(FindCatalogCommand, IsQuickFilterOpen).ToMenuItem(),
-                    new AdvancedFindMenuAction(AdvancedFindCatalogCommand).ToMenuItem(),
+                    ..BuildContributedMenuItems(menuExtensionManager.GetMenuContributions(EditSearchMenuLocation), false),
                     Separator(),
                     new PropertiesMenuAction(OpenPropertiesCommand, true).ToMenuItem()
                 ]
@@ -522,10 +536,9 @@ public partial class MainWindowViewModel
                 Items = BuildArrangeByMenuItems()
             },
             new RefreshMenuAction(RefreshCommand, false).ToMenuItem(),
-            ..BuildCapturePauseMenu(SelectedBrowserItem?.Id),
-            ..BuildInternetSourceMenu(SelectedBrowserItem?.Id),
+            ..BuildSourceMenu(SelectedBrowserItem?.Id),
             Separator(),
-            BuildOpenFromOriginalLocationMenuItem(),
+            new OpenFromOriginalLocationMenuAction(OpenFromOriginalLocationCommand, ActivePane.Browser).ToMenuItem(),
             Separator(),
             new AddMenuAction(AddItemCommand).ToMenuItem(),
             ..BuildBuiltInMenuItems(IBuiltInMenuItem.Browser, true),
@@ -559,7 +572,8 @@ public partial class MainWindowViewModel
 
     private static bool IsHostMenuLocation(string location) =>
         string.Equals(location, "Tools", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(location, "File", StringComparison.OrdinalIgnoreCase);
+        string.Equals(location, "File", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(location, EditSearchMenuLocation, StringComparison.OrdinalIgnoreCase);
 
     private IReadOnlyList<MainMenuItemViewModel> AttachContextMenuItems(IReadOnlyList<MainMenuItemViewModel> items)
     {
@@ -629,10 +643,9 @@ public partial class MainWindowViewModel
                 Items = BuildArrangeByMenuItems()
             },
             new RefreshMenuAction(RefreshCommand, false).ToMenuItem(),
-            ..BuildCapturePauseMenu(SelectedTreeNode?.Key),
-            ..BuildInternetSourceMenu(SelectedTreeNode?.Key),
+            ..BuildSourceMenu(SelectedTreeNode?.Key),
             Separator(),
-            BuildOpenFromOriginalLocationMenuItem(),
+            new OpenFromOriginalLocationMenuAction(OpenFromOriginalLocationCommand, ActivePane.Tree).ToMenuItem(),
             Separator(),
             new AddMenuAction(AddItemCommand).ToMenuItem(),
             ..BuildBuiltInMenuItems(IBuiltInMenuItem.Tree, true),
