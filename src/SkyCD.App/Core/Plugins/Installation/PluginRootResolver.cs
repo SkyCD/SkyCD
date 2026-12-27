@@ -39,29 +39,6 @@ public static class PluginRootResolver
         FsPath.SplitPathList(configuredPath);
 
     /// <summary>
-    /// All roots a configured install or discovery pass searches: the configured folders (or the host default
-    /// when none is configured) followed by the legacy Marketplace root.
-    /// </summary>
-    public static IReadOnlyList<string> ResolveRoots(string? configuredPath, string defaultRoot,
-        bool includeMissingLegacyRoot = true)
-    {
-        var roots = new List<string>(SplitConfiguredRoots(configuredPath));
-        if (roots.Count == 0)
-        {
-            roots.Add(FsPath.NormalizeAbsolute(defaultRoot));
-        }
-
-        var legacy = FsPath.NormalizeAbsolute(LegacyMarketplaceRoot);
-        if ((includeMissingLegacyRoot || Directory.Exists(legacy)) &&
-            !ContainsRoot(roots, legacy))
-        {
-            roots.Add(legacy);
-        }
-
-        return roots;
-    }
-
-    /// <summary>
     /// Returns a discovery path string with the existing legacy Marketplace root appended once, after
     /// normalizing the configured entries and removing duplicates.
     /// </summary>

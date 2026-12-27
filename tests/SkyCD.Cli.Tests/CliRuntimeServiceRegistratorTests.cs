@@ -1,3 +1,4 @@
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using System.Collections.Generic;
 using DryIoc;
 using SkyCD.App.DependencyInjection.Registrators;

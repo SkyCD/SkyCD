@@ -65,10 +65,10 @@ internal static class DesktopServiceRegistrator
             new AppBackgroundServiceHost([], resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
         registrator.Register<PluginActivationService>(Reuse.Singleton);
         registrator.Register<PluginTranslationRegistry>(Reuse.Singleton);
-        registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
-            (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),
-            resolver.Resolve<SkyCD.Runtime.PluginMarketplace.PluginMarketplaceInstance>(),
-            resolver.Resolve<ILogger<PluginInstallService>>()), Reuse.Singleton);
+        registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => resolver
+            .Resolve<SkyCD.Runtime.PluginMarketplace.PluginMarketplaceInstance>()
+            .CreateConfiguredInstaller(new AppPluginInstallRootSource(
+                (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>())), Reuse.Singleton);
         registrator.RegisterDelegate<IPluginPackageInstaller>(
             static resolver => resolver.Resolve<ConfiguredPluginInstaller>(), Reuse.Singleton,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
