@@ -1,3 +1,5 @@
+using SkyCD.Presentation.UserInterfaceCommands.View;
+using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using System;
 using System.Linq;
 using Avalonia;
@@ -24,20 +26,12 @@ public sealed class ToolbarArtworkTests
     public void PluginArtwork_RendersInToolbarAndCustomization()
     {
         var artwork = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\"/></svg>"u8.ToArray();
-        var descriptor = new ToolbarCommandDescriptor
-        {
-            Id = "demo.action",
-            Category = "Demo",
-            Label = "Manage lending history",
-            Icon = artwork,
-            Command = new RelayCommand(() => { })
-        };
         var image = Assert.IsAssignableFrom<IImage>(IconArtworkResolver.TryResolveImage(artwork));
-        var editor = new ToolbarCustomizationViewModel([descriptor], [],
-            iconResolver: IconArtworkResolver.TryResolveImage);
+        var option = new ToolbarConfiguratorItem { Id = "demo.action", Category = "Demo", Label = "Manage lending history", Icon = image };
+        var editor = new ToolbarCustomizationViewModel([option], []);
         Assert.Same(image, Assert.Single(editor.AvailableButtons).Icon);
 
-        var button = new ClassicToolbarButton { Text = descriptor.Label, ImageSrc = image, Command = descriptor.Command };
+        var button = new ClassicToolbarButton { Text = option.Label, ImageSrc = image, Command = new RelayCommand(() => { }) };
         var toolbar = new ClassicToolbar();
         toolbar.Items.Add(button);
         var window = new Window { Width = 320, Height = 100, Content = toolbar };
@@ -57,23 +51,23 @@ public sealed class ToolbarArtworkTests
     }
 
     [AvaloniaTheory]
-    [InlineData(ToolbarCommandIds.AddItem)]
-    [InlineData(ToolbarCommandIds.ViewSmallIcons)]
-    [InlineData(ToolbarCommandIds.ViewLargeIcons)]
-    [InlineData(ToolbarCommandIds.ViewList)]
-    [InlineData(ToolbarCommandIds.StatusBar)]
+    [InlineData(AddCatalogItemCommand.Id)]
+    [InlineData(ShowSmallIconsCommand.Id)]
+    [InlineData(ShowLargeIconsCommand.Id)]
+    [InlineData(ShowListViewCommand.Id)]
+    [InlineData(ToggleStatusBarCommand.Id)]
     public void ColoredArtwork_IsSharedInBothThemes(string commandId)
     {
         using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
-        var command = viewModel.ToolbarCommands().Single(command => command.Id == commandId);
+        var command = viewModel.ToolbarCommands().Single(command => command.Button.CommandId == commandId);
         var application = Application.Current!;
         var originalTheme = application.RequestedThemeVariant;
         try
         {
             application.RequestedThemeVariant = ThemeVariant.Light;
-            var light = Assert.IsAssignableFrom<IImage>(IconArtworkResolver.TryResolveImage(command.Icon));
+            var light = Assert.IsAssignableFrom<IImage>(IconArtworkResolver.TryResolveImage(command.Button.Icon));
             application.RequestedThemeVariant = ThemeVariant.Dark;
-            var dark = Assert.IsAssignableFrom<IImage>(IconArtworkResolver.TryResolveImage(command.Icon));
+            var dark = Assert.IsAssignableFrom<IImage>(IconArtworkResolver.TryResolveImage(command.Button.Icon));
             Assert.Same(light, dark);
         }
         finally

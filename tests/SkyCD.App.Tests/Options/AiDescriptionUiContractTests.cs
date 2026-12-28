@@ -1,3 +1,5 @@
+using SkyCD.Presentation.UserInterfaceCommands.View;
+using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Presentation.Localization;
 using System;
@@ -90,19 +92,18 @@ public sealed class AiDescriptionUiContractTests
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
 
-        Assert.DoesNotContain("ai-descriptions", ToolbarCommandIds.All);
-        Assert.DoesNotContain(vm.ToolbarCommands(), command => command.Id == "ai-descriptions");
+        Assert.DoesNotContain(vm.ToolbarCommands(), command => command.Button.CommandId == "ai-descriptions");
 
         var saved = new[]
         {
-            ToolbarItemDocument.Command(ToolbarCommandIds.Refresh),
+            ToolbarItemDocument.Command(RefreshCatalogCommand.Id),
             ToolbarItemDocument.Command("ai-descriptions"),
-            ToolbarItemDocument.Command(ToolbarCommandIds.Find)
+            ToolbarItemDocument.Command(FindCatalogItemsCommand.Id)
         };
         vm.LoadToolbarLayout(saved);
 
         Assert.Equal(
-            new[] { ToolbarCommandIds.Refresh, ToolbarCommandIds.Find },
+            new[] { RefreshCatalogCommand.Id, FindCatalogItemsCommand.Id },
             vm.ToolbarEntries.Select(entry => entry.CommandId));
     }
 

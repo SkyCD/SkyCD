@@ -344,6 +344,13 @@ public class SourcePathsDialogViewModelTests
 
 public class OpenFromOriginalLocationViewModelTests
 {
+    private static void OpenSelectedOriginalLocation(MainWindowViewModel vm)
+    {
+        var menu = vm.ActivePane == ActivePane.Tree ? vm.TreeContextMenuItems : vm.BrowserContextMenuItems;
+        var item = Assert.Single(menu, item => item.Key == "open_from_original_location");
+        item.Command!.Execute(item.CommandParameter);
+    }
+
     private const string VolumeId = "volume";
     private const string FileId = "song";
 
@@ -395,7 +402,7 @@ public class OpenFromOriginalLocationViewModelTests
         vm.SourcePathsRequested += (_, args) => request = args;
 
         SelectEntry(vm);
-        vm.OpenFromOriginalLocationCommand.Execute(null);
+        OpenSelectedOriginalLocation(vm);
 
         var raised = Assert.IsType<SourcePathsDialogRequestedEventArgs>(request);
         Assert.Equal(VolumeRoot, raised.Dialog.OriginalSourcePath);
@@ -422,7 +429,7 @@ public class OpenFromOriginalLocationViewModelTests
         vm.SourcePathsRequested += (_, args) => request = args;
 
         SelectEntry(vm);
-        vm.OpenFromOriginalLocationCommand.Execute(null);
+        OpenSelectedOriginalLocation(vm);
         var raised = Assert.IsType<SourcePathsDialogRequestedEventArgs>(request);
         request = null;
 
@@ -448,7 +455,7 @@ public class OpenFromOriginalLocationViewModelTests
         vm.SourcePathsRequested += (_, _) => requested++;
 
         SelectEntry(vm);
-        vm.OpenFromOriginalLocationCommand.Execute(null);
+        OpenSelectedOriginalLocation(vm);
 
         Assert.Equal(alternateFile, Assert.Single(opened));
         Assert.Equal(0, requested);
@@ -477,7 +484,7 @@ public class OpenFromOriginalLocationViewModelTests
         SourcePathsDialogRequestedEventArgs? request = null;
         vm.SourcePathsRequested += (_, args) => request = args;
 
-        vm.OpenFromOriginalLocationCommand.Execute(null);
+        OpenSelectedOriginalLocation(vm);
 
         var raised = Assert.IsType<SourcePathsDialogRequestedEventArgs>(request);
         Assert.Null(raised.Dialog.OriginalSourcePath);

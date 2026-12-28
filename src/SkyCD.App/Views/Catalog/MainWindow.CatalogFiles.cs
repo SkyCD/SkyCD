@@ -7,7 +7,6 @@ using SkyCD.App.PluginHost;
 using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Core.Localization;
-using SkyCD.Plugin.Host.Modal;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -203,7 +202,6 @@ public partial class MainWindow
             {
                 newCatalog = MainWindowViewModel.CreateNewCatalog(window.repositoryManager, vm.MenuActionServices);
                 newCatalog.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
-                newCatalog.RefreshPluginModalServices(ServiceProvider.Resolve<ModalExtensionManager>());
                 App.RefreshMediaServices(newCatalog);
                 newCatalog.RefreshMetadataWorkflow(ServiceProvider.Resolve<MediaExtensionManager>());
                 newCatalog.RefreshContentFilterServices(ServiceProvider.Resolve<ContentFilterExtensionManager>());
@@ -645,7 +643,6 @@ public partial class MainWindow
                         return new MainWindowViewModel(window.repositoryManager, vm.MenuActionServices);
                     }, progress);
                 reloadedViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
-                reloadedViewModel.RefreshPluginModalServices(ServiceProvider.Resolve<ModalExtensionManager>());
                 reloadedViewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());
                 App.RefreshMediaServices(reloadedViewModel);
                 var options = window.LoadAppOptions();

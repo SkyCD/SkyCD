@@ -1,3 +1,4 @@
+using SkyCD.Presentation.UserInterfaceCommands.View;
 using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
@@ -11,6 +12,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Presentation.ViewModels;
 
+using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.UI.Toolbars;
@@ -48,7 +50,7 @@ public sealed class PluginToolbarTests
         var file = Assert.Single(dialog.ToolbarTargets, target => target.Id == MainWindowViewModel.FileToolbarId);
         dialog.SelectedToolbarTarget = file;
         Assert.Same(file.Editor, dialog.Toolbar);
-        var refresh = file.Editor.AvailableButtons.Single(item => item.Id == ToolbarCommandIds.Refresh);
+        var refresh = file.Editor.AvailableButtons.Single(item => item.Id == RefreshCatalogCommand.Id);
         file.Editor.ReplaceConfiguredButtons([.. file.Editor.ConfiguredButtons, refresh]);
 
         dialog.SelectedToolbarTarget = plugin;
@@ -67,7 +69,7 @@ public sealed class PluginToolbarTests
         vm.SaveToolbarSettings(saved);
         Assert.Equal(TestFeature.ToolbarId, saved.ActiveToolbarId);
         Assert.NotNull(saved.Toolbar);
-        Assert.Contains(saved.Toolbar, item => item.CommandId == ToolbarCommandIds.Refresh);
+        Assert.Contains(saved.Toolbar, item => item.CommandId == RefreshCatalogCommand.Id);
         var savedPlugin = Assert.Single(saved.PluginToolbarLayouts);
         Assert.Equal(TestFeature.ToolbarId, savedPlugin.ToolbarId);
         Assert.Empty(savedPlugin.Items);
@@ -97,8 +99,8 @@ public sealed class PluginToolbarTests
         Assert.Equal(TestFeature.CommandId, Assert.Single(vm.ToolbarEntries).CommandId);
 
         var button = Assert.Single(vm.ToolbarCommands(trackSelection: true));
-        Assert.Equal("Action", button.Label);
-        Assert.Equal("Run the media action from the toolbar", button.Description);
+        Assert.Equal("Action", button.Button.Title);
+        Assert.Equal("Run the media action from the toolbar", button.Button.Description);
         var command = button.Command!;
         var changes = 0;
         command.CanExecuteChanged += (_, _) => changes++;
@@ -195,6 +197,60 @@ public sealed class PluginToolbarTests
     }
 
     [Fact]
+    public async Task SharedPluginCommand_KeepsToolbarButtonWhenMenuItemIsHidden()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var plugin = new SharedUiFeature();
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
+        var toolbar = Assert.Single(vm.GetToolbarCommands("shared", trackSelection: true));
+        var menu = Assert.Single(vm.FileMenuItems, item => item.Key == $"file_plugin_{toolbar.Button.CommandId}");
+        var command = Assert.IsAssignableFrom<IAsyncRelayCommand>(toolbar.Command);
+
+        var menuOnly = Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_menu-only");
+        Assert.Same(toolbar.Button.Icon, menuOnly.Icon);
+
+        Assert.Null(menu.Icon);
+        Assert.NotEmpty(Assert.IsType<byte[]>(toolbar.Button.Icon));
+        Assert.True(menu.IsVisible);
+        Assert.True(menu.IsEnabled);
+        Assert.True(command.CanExecute(null));
+
+        Assert.True(toolbar.IsToggle);
+        Assert.False(toolbar.IsChecked);
+        Assert.False(menu.IsChecked);
+
+        plugin.Enabled = false;
+        plugin.IsActivated = true;
+        vm.RefreshTopMenuState();
+        Assert.True(menu.IsVisible);
+        Assert.False(menu.IsEnabled);
+        Assert.False(command.CanExecute(null));
+        Assert.True(menu.IsChecked);
+        Assert.True(toolbar.IsChecked);
+        Assert.Same(ToolbarOnlyFeature.Artwork, toolbar.Button.Icon);
+        await command.ExecuteAsync(null);
+        Assert.Equal(0, plugin.Executions);
+
+        plugin.Enabled = true;
+        plugin.Visible = false;
+        vm.RefreshTopMenuState();
+        Assert.False(menu.IsVisible);
+        Assert.False(menu.IsEnabled);
+        Assert.Equal(toolbar.Button.CommandId, Assert.Single(vm.GetToolbarEntries("shared")).CommandId);
+        Assert.Same(ToolbarOnlyFeature.Artwork, toolbar.Button.Icon);
+        Assert.True(command.CanExecute(null));
+        await command.ExecuteAsync(null);
+        Assert.Equal(1, plugin.Executions);
+
+        plugin.Visible = true;
+        vm.RefreshTopMenuState();
+        Assert.True(menu.IsVisible);
+        Assert.True(menu.IsEnabled);
+        Assert.True(command.CanExecute(null));
+    }
+
+    [Fact]
     public void PluginToolbar_UsesEncodedArtworkWithoutMenuRegistration()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
@@ -203,7 +259,7 @@ public sealed class PluginToolbarTests
 
         var command = Assert.Single(vm.GetToolbarCommands(TestFeature.ToolbarId));
 
-        Assert.Equal(ToolbarOnlyFeature.Artwork, command.Icon);
+        Assert.Equal(ToolbarOnlyFeature.Artwork, command.Button.Icon);
         Assert.DoesNotContain(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId);
     }
 
@@ -274,11 +330,44 @@ public sealed class PluginToolbarTests
                 new TestToolbarButton(CommandId, "Action")
                 {
                     Description = "Run the media action from the toolbar",
+                    Icon = ToolbarOnlyFeature.Artwork,
                     Enabled = (_, selection) => Task.FromResult(selection.Count > 0 && selection.All(entry => entry.Kind == CatalogItemKind.Media)),
                     Execute = (_, _, _) => { Executions++; return Task.CompletedTask; }
-                }
+                },
+                new TestToolbarButton("iconless", "Missing icon")
             ])
         ];
+    }
+
+    private sealed class SharedUiFeature : IUserInterfaceCommand, IToggleableMenuItem, IMenuPluginCapability, IToolbarCapability
+    {
+        public string CommandId => "shared-command";
+        public bool Enabled { get; set; } = true;
+        public int Executions { get; private set; }
+        public bool IsActivated { get; set; }
+        public string Location => "File";
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions =>
+        [
+            this,
+            new TestMenuItem("menu-only", "Menu only", "File") { Icon = ToolbarOnlyFeature.Artwork }
+        ];
+        public string Title => "Shared command";
+        public byte[] Icon => ToolbarOnlyFeature.Artwork;
+        public IReadOnlyList<IToolbar> Toolbars => [new TestToolbar("shared", "Shared", 0, [this])];
+        public bool Visible { get; set; } = true;
+
+        public Task ExecuteAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selectedCatalogItems,
+            CancellationToken cancellationToken)
+        {
+            Executions++;
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> IsEnabledAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selectedCatalogItems) =>
+            Task.FromResult(Enabled);
+
+        public Task<bool> IsVisibleAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selectedCatalogItems) =>
+            Task.FromResult(Visible);
     }
 
     private sealed class ToolbarOnlyFeature : IToolbarCapability
