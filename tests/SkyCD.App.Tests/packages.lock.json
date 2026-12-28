@@ -1082,7 +1082,7 @@
       "SkyCD.Diagnostics.SystemMetrics": {
         "type": "Transitive",
         "resolved": "1.0.0",
-        "contentHash": "LAMOXoIDIrqv63aY14LL3YJnn53L05aohJIz0MNadVZKTqFUWBGNMONsNMeIPWZpx0Zg2n3lDOXWHmiuJ9FWUw==",
+        "contentHash": "vZHPNsjCQ6kFC/Ch8arA3F294B3lw6C0/Jzqk6lNDr+ET+P4V9jYrY6H1Z6KGAQ+K77/vtVqQfh4w3W+NNa7ZA==",
         "dependencies": {
           "PerformanceStatistics": "2.2.1"
         }

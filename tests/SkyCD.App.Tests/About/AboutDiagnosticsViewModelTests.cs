@@ -50,8 +50,7 @@ public sealed class AboutDiagnosticsViewModelTests
     public void RuntimeGroup_ReportsRequestedSystemInformation()
     {
         var vm = Create();
-        vm.ApplySystemInformation(new SystemInformationSnapshot(
-            DateTimeOffset.UtcNow, "Test OS", Architecture.Arm64, 13, null));
+        vm.ApplySystemInformation("Test OS", Architecture.Arm64, 13);
 
         Assert.NotEmpty(Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoDotnet));
         Assert.Equal("Test OS", Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoOs));

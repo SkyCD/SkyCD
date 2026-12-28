@@ -46,7 +46,7 @@ public partial class AboutDialogViewModel : ObservableObject
     private string gcCollectionsText = "0 / 0 / 0";
     private string threadCountText = "0";
     private bool processSampled;
-    private SystemInformationSnapshot? systemInformation;
+    private (string OperatingSystem, Architecture OperatingSystemArchitecture, int LogicalProcessorCount)? systemInformation;
 
     public AboutDialogViewModel()
         : this(
@@ -217,9 +217,9 @@ public partial class AboutDialogViewModel : ObservableObject
             : unavailableText;
     }
 
-    internal void ApplySystemInformation(SystemInformationSnapshot snapshot)
+    internal void ApplySystemInformation(string operatingSystem, Architecture architecture, int processorCount)
     {
-        systemInformation = snapshot;
+        systemInformation = (operatingSystem, architecture, processorCount);
         RefreshRuntimeGroup();
     }
 
