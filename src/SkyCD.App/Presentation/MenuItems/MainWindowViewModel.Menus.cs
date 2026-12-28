@@ -165,9 +165,9 @@ public partial class MainWindowViewModel
 
     private IReadOnlyList<MainMenuItemViewModel> BuildTopMenuItems()
     {
-        var menuItems = catalogActionScope.ResolveMany<ITopLevelMenu>()
+        var menuItems = catalogActionScope.ResolveMany<IPositionedMenuItem>()
             .OrderBy(menu => menu.Order)
-            .Select(menu => menu.Build())
+            .Select(BuildMainMenu)
             .ToList();
 
         var contributions = menuExtensionManager.GetMenuContributions();
@@ -177,14 +177,54 @@ public partial class MainWindowViewModel
         return menuItems;
     }
 
+    private MainMenuItemViewModel BuildMainMenu(IPositionedMenuItem menu) => new()
+    {
+        Key = menu.CommandId,
+        Header = menu.Title,
+        Description = menu.Description,
+        Items = BuildMenuRows(menu.Submenus, menu.CommandId == "File")
+    };
+
+    private IReadOnlyList<MainMenuItemViewModel> BuildMenuRows(IEnumerable<IMenuItem> children, bool fileMenu = false)
+    {
+        var items = new List<MainMenuItemViewModel>();
+        foreach (var child in children)
+        {
+            switch (child)
+            {
+                case MenuSeparator:
+                    items.Add(Separator());
+                    break;
+                case IBuiltInMenuItem action:
+                    items.Add(action.ToMenuItem(this));
+                    break;
+                case BuiltInMenuGroup group:
+                    items.Add(new MainMenuItemViewModel
+                    {
+                        Key = string.IsNullOrEmpty(group.CommandId) ? null : group.CommandId,
+                        Header = group.Title,
+                        Description = group.Description,
+                        IsEnabled = group.Enabled,
+                        Items = BuildMenuRows(group.Submenus, fileMenu)
+                    });
+                    break;
+                default:
+                    items.AddRange(BuildContributedMenuItems([child], false, fileMenu));
+                    break;
+            }
+        }
+
+        return NormalizeMenuSeparators(items);
+    }
+
     private static string FilePluginMenuKey(string commandId) => "file_plugin_" + commandId;
 
     private readonly Dictionary<IMenuItem, bool> pluginMenuEnabled = new(ReferenceEqualityComparer.Instance);
     private bool CanExecutePluginMenuContribution(IMenuItem contribution) =>
         pluginMenuEnabled.GetValueOrDefault(contribution, true);
 
-    internal IReadOnlyList<MainMenuItemViewModel> BuildPluginMenuItems(string location, bool fileMenu = false) =>
-        BuildContributedMenuItems(menuExtensionManager.GetMenuContributions(location), false, fileMenu);
+    internal IReadOnlyList<IPositionedMenuItem> GetPluginMenuContributions(string location) =>
+        menuExtensionManager.GetMenuContributions(location);
 
     private IReadOnlyList<MainMenuItemViewModel> BuildContributedMenuItems(IEnumerable<IMenuItem> contributions,
         bool fromContextMenu, bool fileMenu = false)
@@ -370,12 +410,13 @@ public partial class MainWindowViewModel
     /// Builds the Arrange submenu from the catalog so every sortable column, including contributed ones,
     /// is offered and its checkmark follows the active details sort.
     /// </summary>
-    internal IReadOnlyList<MainMenuItemViewModel> BuildArrangeByMenuItems()
-    {
-        return DetailsColumnsCatalog.All
-            .Select(definition => ResolveMenuAction<SortByColumnMenuItem>().ForColumn(definition, IsSortMode(definition.Id)).ToMenuItem(this))
-            .ToList();
-    }
+    internal IReadOnlyList<IMenuItem> GetArrangeMenuCommands() =>
+        DetailsColumnsCatalog.All
+            .Select(definition => ResolveMenuAction<SortByColumnMenuItem>().ForColumn(definition, IsSortMode(definition.Id)))
+            .ToArray();
+
+    internal IReadOnlyList<MainMenuItemViewModel> BuildArrangeByMenuItems() =>
+        BuildMenuRows(GetArrangeMenuCommands());
 
     private IReadOnlyList<MainMenuItemViewModel> BuildContextMenuItems<TMenu>() where TMenu : ICatalogContextMenu =>
         AttachContextMenuItems(catalogActionScope.Resolve<TMenu>().Build());
@@ -436,19 +477,22 @@ public partial class MainWindowViewModel
         BuildContributedMenuItems(menuExtensionManager.GetContextMenuContributions()
             .Where(item => string.IsNullOrEmpty(item.Location)), true);
 
-    internal IReadOnlyList<MainMenuItemViewModel> BuildStatusMenuItems()
+    internal IReadOnlyList<MainMenuItemViewModel> BuildStatusMenuItems() =>
+        BuildMenuRows(GetStatusMenuCommands());
+
+    internal IReadOnlyList<IMenuItem> GetStatusMenuCommands()
     {
         var anyStatusAssigned = GetSelectedBrowserItems().Any(HasAssignedStatus);
 
-        var statusItems = new List<MainMenuItemViewModel>
+        var statusItems = new List<IMenuItem>
         {
-            ResolveMenuAction<ApplyStatusMenuItem>().ForStatus(new ApplyStatusMenuItem.Status(null, '○', anyStatusAssigned)).ToMenuItem(this)
+            ResolveMenuAction<ApplyStatusMenuItem>().ForStatus(new ApplyStatusMenuItem.Status(null, '○', anyStatusAssigned))
         };
 
         statusItems.AddRange(statusVariants.Select(variant =>
             ResolveMenuAction<ApplyStatusMenuItem>().ForStatus(new ApplyStatusMenuItem.Status(variant.Name,
                 new StatusMenuIcon(variant.IconGlyph, variant.IconColor),
-                !IsAssignedStatus(SelectedBrowserItem, variant.Name))).ToMenuItem(this)));
+                !IsAssignedStatus(SelectedBrowserItem, variant.Name)))));
 
         return statusItems;
     }

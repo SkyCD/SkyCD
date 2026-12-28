@@ -19,6 +19,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.MenuItems.View;
+using SkyCD.Presentation.Menus;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
@@ -2223,6 +2224,10 @@ public class MainWindowViewModelTests
         using var vm = CreateViewModel();
 
         Assert.Equal(["File", "Edit", "View", "Tools", "Help"], vm.TopMenuItems.Select(menu => menu.Key));
+
+        IPositionedMenuItem file = new FileMenu(vm);
+        Assert.Empty(file.Location);
+        Assert.Contains(file.Submenus, item => item.CommandId == ToolbarCommandIds.SaveCatalog);
     }
 
     [Fact]

@@ -1,39 +1,24 @@
 using System.Collections.Generic;
 using SkyCD.Presentation.Localization;
-using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.UserInterfaceCommands.Tools;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Localization;
-using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
+using SkyCD.SDK.UI.Menu;
 
 namespace SkyCD.Presentation.Menus;
 
-internal sealed class ToolsMenu(MainWindowViewModel catalogViewModel) : ITopLevelMenu
+internal sealed class ToolsMenu(MainWindowViewModel catalogViewModel)
+    : BuiltInMainMenu("Tools", AppUiKeys.ToolsMenu, "core.menu.commands.tools_menu", 3)
 {
-    public int Order => 3;
+    public override IReadOnlyCollection<IMenuItem> Submenus =>
+    [
+        catalogViewModel.ResolveMenuAction<OpenOptionsCommand>(),
+        catalogViewModel.ResolveMenuAction<FillMissingDataCommand>(),
+        .. BuildPluginItems()
+    ];
 
-    public MainMenuItemViewModel Build() => new()
+    private IReadOnlyCollection<IMenuItem> BuildPluginItems()
     {
-        Key = "Tools",
-        Header = LocalizationService.Current.Get(AppUiKeys.ToolsMenu),
-        Description = LocalizationService.Current.Get("core.menu.commands.tools_menu"),
-        Items = BuildItems()
-    };
-
-    private IReadOnlyList<MainMenuItemViewModel> BuildItems()
-    {
-        var contributions = catalogViewModel.BuildPluginMenuItems("Tools");
-        var items = new List<MainMenuItemViewModel>
-        {
-            catalogViewModel.ResolveMenuAction<OpenOptionsCommand>().ToMenuItem(catalogViewModel),
-            catalogViewModel.ResolveMenuAction<FillMissingDataCommand>().ToMenuItem(catalogViewModel)
-        };
-        if (contributions.Count > 0)
-        {
-            items.Add(Separator());
-            items.AddRange(contributions);
-        }
-
-        return NormalizeMenuSeparators(items);
+        var items = catalogViewModel.GetPluginMenuContributions(CommandId);
+        return items.Count == 0 ? [] : [MenuSeparator.Instance, .. items];
     }
 }

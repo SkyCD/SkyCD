@@ -11,6 +11,7 @@ using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.MenuItems.View;
 using SkyCD.Presentation.Toolbars;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.SDK.UI.Toolbars;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -96,11 +97,11 @@ public partial class MainWindowViewModel
     private static IReadOnlyList<ToolbarItemDocument> PluginDefaultLayout(RegisteredToolbar toolbar) =>
         toolbar.Buttons.Select(button => ToolbarItemDocument.Command(button.CommandId)).ToArray();
 
-    internal IReadOnlyList<MainMenuItemViewModel> BuildToolbarMenuItems()
+    internal IReadOnlyList<IMenuItem> GetToolbarMenuCommands()
     {
-        MainMenuItemViewModel Item(string id, string title) =>
+        IMenuItem Item(string id, string title) =>
             ResolveMenuAction<ToolbarVisibilityMenuItem>().ForToolbar(new ToolbarVisibilityMenuItem.Toolbar(id, title),
-                IsToolbarVisible(id)).ToMenuItem(this);
+                IsToolbarVisible(id));
 
         return
         [
@@ -139,7 +140,7 @@ public partial class MainWindowViewModel
         var menu = FlattenMenuItems(topMenuItems).FirstOrDefault(item => item.Key == "view_toolbars");
         if (menu is not null)
         {
-            menu.Items = BuildToolbarMenuItems();
+            menu.Items = BuildMenuRows(GetToolbarMenuCommands());
         }
     }
 

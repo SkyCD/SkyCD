@@ -1,43 +1,31 @@
+using System.Collections.Generic;
 using SkyCD.Presentation.Localization;
-using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
-using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
 
 namespace SkyCD.Presentation.Menus;
 
-internal sealed class EditMenu(MainWindowViewModel catalogViewModel) : ITopLevelMenu
+internal sealed class EditMenu(MainWindowViewModel catalogViewModel)
+    : BuiltInMainMenu("Edit", AppUiKeys.EditMenu, "core.menu.commands.edit_menu", 1)
 {
     internal const string SearchLocation = "Edit.Search";
 
-    public int Order => 1;
-
-    public MainMenuItemViewModel Build() => new()
-    {
-        Key = "Edit",
-        Header = LocalizationService.Current.Get(AppUiKeys.EditMenu),
-        Description = LocalizationService.Current.Get("core.menu.commands.edit_menu"),
-        Items =
-        [
-            catalogViewModel.ResolveMenuAction<UndoCommand>().ToMenuItem(catalogViewModel),
-            catalogViewModel.ResolveMenuAction<RedoCommand>().ToMenuItem(catalogViewModel),
-            Separator(),
-            catalogViewModel.ResolveMenuAction<AddCatalogItemCommand>().ToMenuItem(catalogViewModel),
-            catalogViewModel.ResolveMenuAction<DeleteCatalogItemsCommand>().AtPlacement(DeleteCatalogItemsCommand.Placement.Edit).ToMenuItem(catalogViewModel),
-            new MainMenuItemViewModel
-            {
-                Key = "edit_status",
-                Header = LocalizationService.Current.Get(TextKeys.Status),
-                Description = LocalizationService.Current.Get("core.menu.commands.status_menu"),
-                IsEnabled = catalogViewModel.IsDeleteEnabled,
-                Items = catalogViewModel.BuildStatusMenuItems()
-            },
-            Separator(),
-            catalogViewModel.ResolveMenuAction<FindCatalogItemsCommand>().ToMenuItem(catalogViewModel),
-            ..catalogViewModel.BuildPluginMenuItems(SearchLocation),
-            Separator(),
-            catalogViewModel.ResolveMenuAction<ShowItemPropertiesCommand>().InMainMenu().ToMenuItem(catalogViewModel)
-        ]
-    };
+    public override IReadOnlyCollection<IMenuItem> Submenus =>
+    [
+        catalogViewModel.ResolveMenuAction<UndoCommand>(),
+        catalogViewModel.ResolveMenuAction<RedoCommand>(),
+        MenuSeparator.Instance,
+        catalogViewModel.ResolveMenuAction<AddCatalogItemCommand>(),
+        catalogViewModel.ResolveMenuAction<DeleteCatalogItemsCommand>().AtPlacement(DeleteCatalogItemsCommand.Placement.Edit),
+        new BuiltInMenuGroup("edit_status", LocalizationService.Current.Get(TextKeys.Status),
+            LocalizationService.Current.Get("core.menu.commands.status_menu"),
+            catalogViewModel.GetStatusMenuCommands(), catalogViewModel.IsDeleteEnabled),
+        MenuSeparator.Instance,
+        catalogViewModel.ResolveMenuAction<FindCatalogItemsCommand>(),
+        .. catalogViewModel.GetPluginMenuContributions(SearchLocation),
+        MenuSeparator.Instance,
+        catalogViewModel.ResolveMenuAction<ShowItemPropertiesCommand>().InMainMenu()
+    ];
 }

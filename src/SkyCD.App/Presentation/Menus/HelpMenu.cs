@@ -1,28 +1,20 @@
+using System.Collections.Generic;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.MenuItems.Help;
-using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.UserInterfaceCommands.Help;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Localization;
-using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
+using SkyCD.SDK.UI.Menu;
 
 namespace SkyCD.Presentation.Menus;
 
-internal sealed class HelpMenu(MainWindowViewModel catalogViewModel) : ITopLevelMenu
+internal sealed class HelpMenu(MainWindowViewModel catalogViewModel)
+    : BuiltInMainMenu("Help", AppUiKeys.HelpMenu, "core.menu.commands.help_menu", 4)
 {
-    public int Order => 4;
-
-    public MainMenuItemViewModel Build() => new()
-    {
-        Key = "Help",
-        Header = LocalizationService.Current.Get(AppUiKeys.HelpMenu),
-        Description = LocalizationService.Current.Get("core.menu.commands.help_menu"),
-        Items =
-        [
-            catalogViewModel.ResolveMenuAction<ProjectWebsiteMenuItem>().ToMenuItem(catalogViewModel),
-            catalogViewModel.ResolveMenuAction<GitHubProjectMenuItem>().ToMenuItem(catalogViewModel),
-            Separator(),
-            catalogViewModel.ResolveMenuAction<ShowAboutSkyCdCommand>().ToMenuItem(catalogViewModel)
-        ]
-    };
+    public override IReadOnlyCollection<IMenuItem> Submenus =>
+    [
+        catalogViewModel.ResolveMenuAction<ProjectWebsiteMenuItem>(),
+        catalogViewModel.ResolveMenuAction<GitHubProjectMenuItem>(),
+        MenuSeparator.Instance,
+        catalogViewModel.ResolveMenuAction<ShowAboutSkyCdCommand>()
+    ];
 }
