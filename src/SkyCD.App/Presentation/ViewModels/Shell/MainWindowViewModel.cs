@@ -11,6 +11,7 @@ using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Catalog.Writing;
 using SkyCD.Core.Diagnostics;
 using SkyCD.Documents.Exceptions;
+using SkyCD.Logging;
 using SkyCD.SDK.Sources;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Localization;
@@ -524,7 +525,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     }
                     catch (Exception exception)
                     {
-                        Debug.WriteLine($"Captured entry metadata extraction failed: {exception.Message}");
+                        Debug.WriteLine(DiagnosticSecretMasker.Sanitize(
+                            $"Captured entry metadata extraction failed: {exception.Message}"));
                         queue.Remove(item.EntryId);
                         continue;
                     }
@@ -572,7 +574,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception exception)
         {
             // The queue is durable, so a failed pass loses nothing; the next request resumes it.
-            Debug.WriteLine($"Captured entry metadata queue stopped: {exception.Message}");
+            Debug.WriteLine(DiagnosticSecretMasker.Sanitize(
+                $"Captured entry metadata queue stopped: {exception.Message}"));
         }
     }
 
