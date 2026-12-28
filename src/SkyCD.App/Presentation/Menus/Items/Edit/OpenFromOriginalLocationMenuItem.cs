@@ -8,7 +8,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.MenuItems.Edit;
+namespace SkyCD.Presentation.Menus.Items.Edit;
 
 internal sealed class OpenFromOriginalLocationMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.open-from-original-location", AppUiKeys.OpenFromOriginalLocation, "skycd.browser", localizer), IContextualMenuItem

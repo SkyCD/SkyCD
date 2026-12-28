@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.MenuItems;
+using SkyCD.Presentation.Menus.Items;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI;

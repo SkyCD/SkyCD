@@ -12,15 +12,15 @@ using CommunityToolkit.Mvvm.Input;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.MenuItems;
+using SkyCD.Presentation.Menus.Items;
 using SkyCD.Presentation.Menus;
-using SkyCD.Presentation.MenuItems.Edit;
-using SkyCD.Presentation.MenuItems.Sources;
-using SkyCD.Presentation.MenuItems.View;
+using SkyCD.Presentation.Menus.Items.Edit;
+using SkyCD.Presentation.Menus.Items.Sources;
+using SkyCD.Presentation.Menus.Items.View;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI.Menu;
-using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
+using static SkyCD.Presentation.Menus.Items.MenuItemPresentation;
 
 namespace SkyCD.Presentation.ViewModels;
 

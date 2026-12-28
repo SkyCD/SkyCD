@@ -14,7 +14,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 using Avalonia.Controls;
 
-namespace SkyCD.Presentation.MenuItems.Sources;
+namespace SkyCD.Presentation.Menus.Items.Sources;
 
 internal sealed class KeepSourceUpdatedMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.keep-updated", AppUiKeys.InternetSourceKeepUpdated, "skycd.tree", localizer), IContextualMenuItem

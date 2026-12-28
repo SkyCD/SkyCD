@@ -7,13 +7,13 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.MenuItems.View;
+namespace SkyCD.Presentation.Menus.Items.View;
 
-internal sealed class ExpandFolderMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.expand", TextKeys.Expand, "skycd.tree", localizer)
+internal sealed class CollapseFolderMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.collapse", TextKeys.Collapse, "skycd.tree", localizer)
 {
-    public override bool CanExecuteInMenu => catalogViewModel.CanExpandSelection("tree");
-    public override string? Description => Localizer.Get("core.menu.commands.expand");
+    public override bool CanExecuteInMenu => catalogViewModel.CanCollapseSelection("tree");
+    public override string? Description => Localizer.Get("core.menu.commands.collapse");
     public override object? Parameter => "tree";
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
@@ -22,20 +22,20 @@ internal sealed class ExpandFolderMenuItem(ILocalizationService localizer, MainW
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        ExpandFolder("tree");
+        CollapseFolder("tree");
         return Task.CompletedTask;
     }
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
 
-    internal void ExpandFolder(string? pane)
+    internal void CollapseFolder(string? pane)
     {
         if (catalogViewModel.TryResolveContextNode(pane, out var target))
         {
-            target.IsExpanded = true;
+            target.IsExpanded = false;
             catalogViewModel.SelectedTreeNode = target;
-            catalogViewModel.ShowTransientStatus(Localizer.Format(TextKeys.Expanded, target.Title));
+            catalogViewModel.ShowTransientStatus(Localizer.Format(TextKeys.Collapsed, target.Title));
         }
     }
 }

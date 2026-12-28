@@ -1,4 +1,4 @@
-using SkyCD.Presentation.MenuItems.Edit;
+using SkyCD.Presentation.Menus.Items.Edit;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;

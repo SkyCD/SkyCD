@@ -1,4 +1,4 @@
-using SkyCD.Presentation.MenuItems.Sources;
+using SkyCD.Presentation.Menus.Items.Sources;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using SkyCD.Core.Catalog.Persistence;

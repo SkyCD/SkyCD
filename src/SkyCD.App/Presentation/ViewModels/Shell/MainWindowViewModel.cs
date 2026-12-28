@@ -1,9 +1,9 @@
 using DryIoc;
-using SkyCD.Presentation.MenuItems.Sources;
-using SkyCD.Presentation.MenuItems.View;
-using SkyCD.Presentation.MenuItems.Help;
-using SkyCD.Presentation.MenuItems.File;
-using SkyCD.Presentation.MenuItems.Edit;
+using SkyCD.Presentation.Menus.Items.Sources;
+using SkyCD.Presentation.Menus.Items.View;
+using SkyCD.Presentation.Menus.Items.Help;
+using SkyCD.Presentation.Menus.Items.File;
+using SkyCD.Presentation.Menus.Items.Edit;
 using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;

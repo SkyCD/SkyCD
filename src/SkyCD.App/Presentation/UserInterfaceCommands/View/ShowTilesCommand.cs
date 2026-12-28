@@ -8,7 +8,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Controls.Lists;
-using SkyCD.Presentation.MenuItems.View;
+using SkyCD.Presentation.Menus.Items.View;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.View;
 

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using SkyCD.Presentation.Localization;
-using SkyCD.Presentation.MenuItems.Edit;
-using SkyCD.Presentation.MenuItems.View;
-using SkyCD.Presentation.MenuItems;
+using SkyCD.Presentation.Menus.Items.Edit;
+using SkyCD.Presentation.Menus.Items.View;
+using SkyCD.Presentation.Menus.Items;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.UserInterfaceCommands.View;
 using SkyCD.Presentation.ViewModels;

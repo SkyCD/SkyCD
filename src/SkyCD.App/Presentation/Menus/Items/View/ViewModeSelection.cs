@@ -3,7 +3,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.MenuItems.View;
+namespace SkyCD.Presentation.Menus.Items.View;
 
 internal static class ViewModeSelection
 {
