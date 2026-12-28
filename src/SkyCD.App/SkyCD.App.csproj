@@ -58,7 +58,7 @@
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="../SkyCD.UI/SkyCD.UI.csproj" />
-        <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.1]" />
+        <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.5]" />
     </ItemGroup>
     <ItemGroup>
     </ItemGroup>

@@ -8,6 +8,7 @@ using Couchbase.Lite;
 using IQuery = Couchbase.Lite.Query.IQuery;
 using IResultSet = Couchbase.Lite.Query.IResultSet;
 using SkyCD.Core.Storage.Exceptions;
+using SkyCD.Database.CouchbaseLite.Queries;
 using IQueryable = System.Linq.IQueryable;
 
 namespace SkyCD.Core.Storage;
@@ -24,7 +25,11 @@ internal sealed class PluginTableQueryProvider(IPluginTableQueryBackend backend)
 {
     internal Type RecordType => backend.RecordType;
 
-    internal string DefaultOrder => "META(doc).id ASC";
+    private LinqQueryPlan Parse(Expression expression) =>
+        LinqQueryPlan.Parse(expression, RecordType,
+            root => root.Value is IPluginTableQueryRoot query
+                && ReferenceEquals(query.Provider, this) && ReferenceEquals(query.Expression, root),
+            PluginTableQueryOptions.Instance);
 
     public IQueryable CreateQuery(Expression expression)
     {
@@ -50,10 +55,10 @@ internal sealed class PluginTableQueryProvider(IPluginTableQueryBackend backend)
             throw new UnsupportedPluginQueryException($"the LINQ operator '{call.Method.Name}'");
         }
 
-        var plan = PluginTableQueryPlan.Parse(call.Arguments[0], RecordType, this, DefaultOrder);
+        var plan = Parse(call.Arguments[0]);
         if (call.Arguments.Count == 2)
         {
-            plan.AddFilter(PluginTableQueryPlan.ReadLambda(call.Arguments[1]));
+            plan.AddFilter(plan.ReadLambda(call.Arguments[1]));
         }
 
         if (call.Method.Name == nameof(Queryable.Any))
@@ -77,7 +82,7 @@ internal sealed class PluginTableQueryProvider(IPluginTableQueryBackend backend)
     internal IEnumerable<T> Read<T>(Expression expression, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var plan = PluginTableQueryPlan.Parse(expression, RecordType, this, DefaultOrder);
+        var plan = Parse(expression);
         if (plan.Projection is null && typeof(T) == RecordType)
         {
             var records = backend.ReadQuery(
