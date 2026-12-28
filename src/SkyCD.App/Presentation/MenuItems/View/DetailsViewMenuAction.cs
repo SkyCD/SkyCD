@@ -12,8 +12,8 @@ using SkyCD.UI.Controls.Lists;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class DetailsViewMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuToolbarAction("skycd.details-view", TextKeys.Details, "View", localizer,
-        ToolbarCommandIds.ViewDetails, AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewDetails)
+    : BuiltInMenuToolbarAction(ToolbarCommandIds.ViewDetails, TextKeys.Details, "View", localizer,
+        AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewDetails)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override object? DisplayIcon => catalogViewModel.IsDetailsViewChecked ? '✓' : '\u00A0';

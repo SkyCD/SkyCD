@@ -12,8 +12,8 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class RefreshMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuToolbarAction("skycd.refresh", TextKeys.Refresh, "View", localizer,
-        ToolbarCommandIds.Refresh, AppUiKeys.ToolsMenu, BuiltInToolbarArtwork.Refresh), IContextualMenuItem
+    : BuiltInMenuToolbarAction(ToolbarCommandIds.Refresh, TextKeys.Refresh, "View", localizer,
+        AppUiKeys.ToolsMenu, BuiltInToolbarArtwork.Refresh), IContextualMenuItem
 {
     private object? activeRefreshProgress;
     private bool mainMenu;

@@ -34,7 +34,8 @@ public class Issue161UiContractTests
         Assert.Contains("IClassicToolbarItem", buttonType, StringComparison.Ordinal);
         Assert.Contains("IClassicToolbarItem", separatorType, StringComparison.Ordinal);
         Assert.Contains("<ct:ClassicToolbar x:Name=\"MainToolbar\"", appXaml, StringComparison.Ordinal);
-        Assert.Contains("toolbar.Items.Add(new ClassicToolbarButton", appCode, StringComparison.Ordinal);
+        Assert.Contains("var button = new ClassicToolbarButton", appCode, StringComparison.Ordinal);
+        Assert.Contains("toolbar.Items.Add(button)", appCode, StringComparison.Ordinal);
         Assert.Contains("toolbar.Items.Add(new ClassicToolbarSeparator", appCode, StringComparison.Ordinal);
     }
 

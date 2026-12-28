@@ -72,7 +72,7 @@ public class ToolbarToggleStateTests
         Assert.False(commands.Single(command => command.Id == ToolbarCommandIds.ViewDetails).IsChecked);
         Assert.Single(
             commands,
-            command => command.Id.StartsWith("view-", System.StringComparison.Ordinal) && command.IsChecked);
+            command => command.IsToggle && command.IsChecked);
     }
 
     [Fact]

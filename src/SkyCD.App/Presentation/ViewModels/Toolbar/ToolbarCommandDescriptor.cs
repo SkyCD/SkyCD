@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -6,8 +7,11 @@ namespace SkyCD.Presentation.ViewModels;
 /// One command the toolbar can host: a stable id, the localized category and label to show in the
 /// customization dialog, optional encoded icon artwork, and the live command instance the toolbar invokes.
 /// </summary>
-public sealed class ToolbarCommandDescriptor
+public sealed class ToolbarCommandDescriptor : ObservableObject
 {
+    private bool isChecked;
+    private bool isVisible = true;
+
     public required string Id { get; init; }
 
     public required string Category { get; init; }
@@ -19,6 +23,12 @@ public sealed class ToolbarCommandDescriptor
     public byte[]? Icon { get; init; }
 
     public required ICommand Command { get; init; }
+
+    public bool IsVisible
+    {
+        get => isVisible;
+        internal set => SetProperty(ref isVisible, value);
+    }
 
     public object? CommandParameter { get; init; }
 
@@ -32,5 +42,9 @@ public sealed class ToolbarCommandDescriptor
     /// The current checked state of a toggle command, derived from the same view-model state the View menu
     /// uses, so the toolbar and the menu never disagree.
     /// </summary>
-    public bool IsChecked { get; init; }
+    public bool IsChecked
+    {
+        get => isChecked;
+        set => SetProperty(ref isChecked, value);
+    }
 }

@@ -95,12 +95,39 @@ public sealed class CatalogFeatureExtensionManager
         }).ToArray();
     }
 
+    internal bool IsToolbarButtonChecked(RegisteredToolbar toolbar, IToolbarButton button)
+    {
+        try
+        {
+            return button is RegisteredToolbarButton { IsChecked: true };
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(toolbar.Owner.GetType(), "toolbar", exception);
+            return false;
+        }
+    }
+
     public async Task<bool> IsToolbarButtonEnabledAsync(RegisteredToolbar toolbar, IToolbarButton button,
         ICatalog catalog, IReadOnlyCollection<CatalogItem> selection)
     {
         try
         {
             return await button.IsEnabledAsync(catalog, selection);
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(toolbar.Owner.GetType(), "toolbar", exception);
+            return false;
+        }
+    }
+
+    public async Task<bool> IsToolbarButtonVisibleAsync(RegisteredToolbar toolbar, IToolbarButton button,
+        ICatalog catalog, IReadOnlyCollection<CatalogItem> selection)
+    {
+        try
+        {
+            return await button.IsVisibleAsync(catalog, selection);
         }
         catch (Exception exception)
         {

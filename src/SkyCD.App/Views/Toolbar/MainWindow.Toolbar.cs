@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Avalonia;
+using Avalonia.Data;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
@@ -108,7 +109,7 @@ public partial class MainWindow
                 continue;
             }
 
-            toolbar.Items.Add(new ClassicToolbarButton
+            var button = new ClassicToolbarButton
             {
                 CommandId = descriptor.Id,
                 Command = descriptor.Command,
@@ -118,7 +119,51 @@ public partial class MainWindow
                 ImageSrc = IconArtworkResolver.TryResolveImage(descriptor.Icon),
                 IsToggle = descriptor.IsToggle,
                 IsChecked = descriptor.IsChecked
-            });
+            };
+            button.Bind(IsVisibleProperty, new Binding(nameof(ToolbarCommandDescriptor.IsVisible)) { Source = descriptor });
+            if (descriptor.IsToggle && !ReferenceEquals(toolbar, MainToolbar))
+            {
+                button.Bind(ClassicToolbarButton.IsCheckedProperty,
+                    new Binding(nameof(ToolbarCommandDescriptor.IsChecked)) { Source = descriptor });
+            }
+
+            button.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == IsVisibleProperty)
+                {
+                    UpdateToolbarSeparators(toolbar);
+                }
+            };
+            toolbar.Items.Add(button);
+        }
+
+        UpdateToolbarSeparators(toolbar);
+    }
+
+    private static void UpdateToolbarSeparators(ClassicToolbar toolbar)
+    {
+        ClassicToolbarSeparator? pending = null;
+        var hasVisibleButton = false;
+        foreach (var item in toolbar.Items)
+        {
+            if (item is ClassicToolbarSeparator separator)
+            {
+                separator.IsVisible = false;
+                if (hasVisibleButton)
+                {
+                    pending ??= separator;
+                }
+            }
+            else if (item is ClassicToolbarButton { IsVisible: true })
+            {
+                if (pending is not null)
+                {
+                    pending.IsVisible = true;
+                    pending = null;
+                }
+
+                hasVisibleButton = true;
+            }
         }
     }
 }

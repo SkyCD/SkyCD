@@ -12,8 +12,8 @@ using SkyCD.UI.Controls.Lists;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class TilesMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuToolbarAction("skycd.tiles", TextKeys.Tiles, "View", localizer,
-        ToolbarCommandIds.ViewTiles, AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewTiles)
+    : BuiltInMenuToolbarAction(ToolbarCommandIds.ViewTiles, TextKeys.Tiles, "View", localizer,
+        AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewTiles)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override object? DisplayIcon => catalogViewModel.IsTilesViewChecked ? '✓' : '\u00A0';

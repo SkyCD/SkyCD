@@ -12,8 +12,8 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Tools;
 
 internal sealed class OptionsMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuToolbarAction("skycd.options", TextKeys.Options, "Tools", localizer,
-        ToolbarCommandIds.Options, AppUiKeys.ToolsMenu, BuiltInToolbarArtwork.Options, AppUiKeys.Options)
+    : BuiltInMenuToolbarAction(ToolbarCommandIds.Options, TextKeys.Options, "Tools", localizer,
+        AppUiKeys.ToolsMenu, BuiltInToolbarArtwork.Options)
 {
     internal event EventHandler<OptionsDialogRequestedEventArgs>? Requested;
 

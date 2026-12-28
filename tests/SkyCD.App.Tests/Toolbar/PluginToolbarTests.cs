@@ -11,6 +11,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Presentation.ViewModels;
 
+using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.UI.Toolbars;
@@ -195,6 +196,53 @@ public sealed class PluginToolbarTests
     }
 
     [Fact]
+    public async Task SharedPluginCommand_UsesTheSameVisibilityAndEligibilityInBothPlacements()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var plugin = new SharedUiFeature();
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
+        var toolbar = Assert.Single(vm.GetToolbarCommands("shared", trackSelection: true));
+        var menu = Assert.Single(vm.FileMenuItems, item => item.Key == $"file_plugin_{toolbar.Id}");
+        var command = Assert.IsAssignableFrom<IAsyncRelayCommand>(toolbar.Command);
+
+        Assert.True(menu.IsVisible);
+        Assert.True(toolbar.IsVisible);
+        Assert.True(menu.IsEnabled);
+        Assert.True(command.CanExecute(null));
+
+        Assert.True(toolbar.IsToggle);
+        Assert.False(toolbar.IsChecked);
+        Assert.False(menu.IsChecked);
+
+        plugin.Enabled = false;
+        plugin.IsActivated = true;
+        vm.RefreshTopMenuState();
+        Assert.True(menu.IsVisible);
+        Assert.True(toolbar.IsVisible);
+        Assert.False(menu.IsEnabled);
+        Assert.False(command.CanExecute(null));
+        Assert.True(menu.IsChecked);
+        Assert.True(toolbar.IsChecked);
+
+        plugin.Enabled = true;
+        plugin.Visible = false;
+        vm.RefreshTopMenuState();
+        Assert.False(menu.IsVisible);
+        Assert.False(toolbar.IsVisible);
+        Assert.False(command.CanExecute(null));
+        await command.ExecuteAsync(null);
+        Assert.Equal(0, plugin.Executions);
+
+        plugin.Visible = true;
+        vm.RefreshTopMenuState();
+        Assert.True(menu.IsVisible);
+        Assert.True(toolbar.IsVisible);
+        Assert.True(menu.IsEnabled);
+        Assert.True(command.CanExecute(null));
+    }
+
+    [Fact]
     public void PluginToolbar_UsesEncodedArtworkWithoutMenuRegistration()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
@@ -281,6 +329,33 @@ public sealed class PluginToolbarTests
                 new TestToolbarButton("iconless", "Missing icon")
             ])
         ];
+    }
+
+    private sealed class SharedUiFeature : IUserInterfaceCommand, IToggleableMenuItem, IMenuPluginCapability, IToolbarCapability
+    {
+        public string CommandId => "shared-command";
+        public bool Enabled { get; set; } = true;
+        public int Executions { get; private set; }
+        public bool IsActivated { get; set; }
+        public string Location => "File";
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [this];
+        public string Title => "Shared command";
+        public byte[] ToolbarIcon => ToolbarOnlyFeature.Artwork;
+        public IReadOnlyList<IToolbar> Toolbars => [new TestToolbar("shared", "Shared", 0, [this])];
+        public bool Visible { get; set; } = true;
+
+        public Task ExecuteAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selectedCatalogItems,
+            CancellationToken cancellationToken)
+        {
+            Executions++;
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> IsEnabledAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selectedCatalogItems) =>
+            Task.FromResult(Enabled);
+
+        public Task<bool> IsVisibleAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selectedCatalogItems) =>
+            Task.FromResult(Visible);
     }
 
     private sealed class ToolbarOnlyFeature : IToolbarCapability

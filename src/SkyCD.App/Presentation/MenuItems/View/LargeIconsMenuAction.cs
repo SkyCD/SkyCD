@@ -12,8 +12,8 @@ using SkyCD.UI.Controls.Lists;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class LargeIconsMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuToolbarAction("skycd.large-icons", TextKeys.LargeIconsMenu, "View", localizer,
-        ToolbarCommandIds.ViewLargeIcons, AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewLargeIcons)
+    : BuiltInMenuToolbarAction(ToolbarCommandIds.ViewLargeIcons, TextKeys.LargeIconsMenu, "View", localizer,
+        AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewLargeIcons)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override object? DisplayIcon => catalogViewModel.IsLargeIconsViewChecked ? '✓' : '\u00A0';

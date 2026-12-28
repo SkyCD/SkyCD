@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
+using SkyCD.Documents;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MenuItems.Edit;
 using SkyCD.Presentation.ViewModels;
@@ -23,7 +24,11 @@ public sealed class BuiltInToolbarTests
         var add = Assert.Single(toolbar.Buttons, button => button.CommandId == ToolbarCommandIds.AddItem);
         var shared = Assert.IsAssignableFrom<IUserInterfaceCommand>(add);
         Assert.Same(first.ResolveMenuAction<AddMenuAction>(), shared);
-        Assert.Empty(((IMenuItem)shared).Icon);
+        var menu = (IMenuItem)shared;
+        Assert.Equal(menu.CommandId, add.CommandId);
+        Assert.Equal(menu.Title, add.Title);
+        Assert.Equal(menu.Description, add.Description);
+        Assert.Empty(menu.Icon);
         Assert.NotEmpty(add.Icon);
         Assert.DoesNotContain(toolbar.Buttons, button => button.CommandId == "skycd.about");
         var addCommand = Assert.IsAssignableFrom<IAsyncRelayCommand>(
@@ -43,6 +48,27 @@ public sealed class BuiltInToolbarTests
 
         Assert.Equal(2, firstRequests);
         Assert.Equal(0, secondRequests);
+    }
+
+    [Fact]
+    public void FileToolbar_LoadsOldIdsAndSavesTheSharedCommandIds()
+    {
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        catalog.LoadToolbarLayout(
+        [
+            ToolbarItemDocument.Command("VIEW-TILES"),
+            ToolbarItemDocument.Separator(),
+            ToolbarItemDocument.Command("save-catalog")
+        ]);
+
+        var options = new AppOptionsDocument();
+        catalog.SaveToolbarSettings(options);
+
+        Assert.NotNull(options.Toolbar);
+        Assert.Collection(options.Toolbar,
+            entry => Assert.Equal(ToolbarCommandIds.ViewTiles, entry.CommandId),
+            entry => Assert.Equal(ToolbarItemDocument.SeparatorKind, entry.Kind),
+            entry => Assert.Equal(ToolbarCommandIds.SaveCatalog, entry.CommandId));
     }
 
     [Fact]

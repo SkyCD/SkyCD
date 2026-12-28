@@ -12,8 +12,8 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class PropertiesMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuToolbarAction("skycd.properties", TextKeys.Properties, "Edit", localizer,
-        ToolbarCommandIds.Properties, AppUiKeys.EditMenu, BuiltInToolbarArtwork.Properties), IContextualMenuItem
+    : BuiltInMenuToolbarAction(ToolbarCommandIds.Properties, TextKeys.Properties, "Edit", localizer,
+        AppUiKeys.EditMenu, BuiltInToolbarArtwork.Properties), IContextualMenuItem
 {
     private bool mainMenu;
 

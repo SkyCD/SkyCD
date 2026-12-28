@@ -12,8 +12,8 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class FindMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuToolbarAction("skycd.find", TextKeys.Find, "Edit", localizer,
-        ToolbarCommandIds.Find, AppUiKeys.ToolsMenu, BuiltInToolbarArtwork.Find)
+    : BuiltInMenuToolbarAction(ToolbarCommandIds.Find, TextKeys.Find, "Edit", localizer,
+        AppUiKeys.ToolsMenu, BuiltInToolbarArtwork.Find)
 {
     internal event EventHandler? Requested;
 

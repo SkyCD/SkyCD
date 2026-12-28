@@ -11,8 +11,8 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class StatusBarMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuToolbarAction("skycd.status-bar", TextKeys.StatusBar, "View", localizer,
-        ToolbarCommandIds.StatusBar, AppUiKeys.ViewMenu, BuiltInToolbarArtwork.StatusBar)
+    : BuiltInMenuToolbarAction(ToolbarCommandIds.StatusBar, TextKeys.StatusBar, "View", localizer,
+        AppUiKeys.ViewMenu, BuiltInToolbarArtwork.StatusBar)
 {
     public override string? Description => Localizer.Get("core.menu.commands.status_bar");
     public override object? DisplayIcon => catalogViewModel.IsStatusBarVisible ? '✓' : '\u00A0';

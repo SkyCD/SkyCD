@@ -12,8 +12,8 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.File;
 
 internal sealed class SaveCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuToolbarAction("skycd.save-catalog", TextKeys.Save, "File", localizer,
-        ToolbarCommandIds.SaveCatalog, AppUiKeys.FileMenu, BuiltInToolbarArtwork.SaveCatalog)
+    : BuiltInMenuToolbarAction(ToolbarCommandIds.SaveCatalog, TextKeys.Save, "File", localizer,
+        AppUiKeys.FileMenu, BuiltInToolbarArtwork.SaveCatalog)
 {
     internal event EventHandler? Requested;
 

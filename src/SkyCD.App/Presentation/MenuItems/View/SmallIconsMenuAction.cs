@@ -12,8 +12,8 @@ using SkyCD.UI.Controls.Lists;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class SmallIconsMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuToolbarAction("skycd.small-icons", TextKeys.SmallIcons2, "View", localizer,
-        ToolbarCommandIds.ViewSmallIcons, AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewSmallIcons)
+    : BuiltInMenuToolbarAction(ToolbarCommandIds.ViewSmallIcons, TextKeys.SmallIcons2, "View", localizer,
+        AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewSmallIcons)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override object? DisplayIcon => catalogViewModel.IsSmallIconsViewChecked ? '✓' : '\u00A0';

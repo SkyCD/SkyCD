@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SkyCD.Documents;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -10,25 +11,25 @@ namespace SkyCD.Presentation.ViewModels;
 /// </summary>
 public static class ToolbarCommandIds
 {
-    public const string NewCatalog = "new-catalog";
-    public const string OpenCatalog = "open-catalog";
-    public const string SaveCatalog = "save-catalog";
-    public const string SaveCatalogAs = "save-catalog-as";
-    public const string Undo = "undo";
-    public const string Redo = "redo";
-    public const string AddItem = "add-item";
-    public const string DeleteItem = "delete-item";
-    public const string Properties = "properties";
-    public const string ViewTiles = "view-tiles";
-    public const string ViewSmallIcons = "view-small-icons";
-    public const string ViewLargeIcons = "view-large-icons";
-    public const string ViewList = "view-list";
-    public const string ViewDetails = "view-details";
-    public const string StatusBar = "status-bar";
-    public const string Refresh = "refresh";
-    public const string Find = "find";
+    public const string NewCatalog = "skycd.new-catalog";
+    public const string OpenCatalog = "skycd.open-catalog";
+    public const string SaveCatalog = "skycd.save-catalog";
+    public const string SaveCatalogAs = "skycd.save-catalog-as";
+    public const string Undo = "skycd.undo";
+    public const string Redo = "skycd.redo";
+    public const string AddItem = "skycd.add";
+    public const string DeleteItem = "skycd.delete.edit";
+    public const string Properties = "skycd.properties";
+    public const string ViewTiles = "skycd.tiles";
+    public const string ViewSmallIcons = "skycd.small-icons";
+    public const string ViewLargeIcons = "skycd.large-icons";
+    public const string ViewList = "skycd.list-view";
+    public const string ViewDetails = "skycd.details-view";
+    public const string StatusBar = "skycd.status-bar";
+    public const string Refresh = "skycd.refresh";
+    public const string Find = "skycd.find";
     public const string AdvancedFind = "advanced-find";
-    public const string Options = "options";
+    public const string Options = "skycd.options";
 
     /// <summary>Every id a persisted layout may reference.</summary>
     public static IReadOnlyList<string> All { get; } =
@@ -62,6 +63,35 @@ public static class ToolbarCommandIds
 public static class ToolbarLayout
 {
     public const int MaxItems = 64;
+
+    private static readonly Dictionary<string, string> legacyFileCommandIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["add-item"] = ToolbarCommandIds.AddItem,
+        ["delete-item"] = ToolbarCommandIds.DeleteItem,
+        ["find"] = ToolbarCommandIds.Find,
+        ["new-catalog"] = ToolbarCommandIds.NewCatalog,
+        ["open-catalog"] = ToolbarCommandIds.OpenCatalog,
+        ["options"] = ToolbarCommandIds.Options,
+        ["properties"] = ToolbarCommandIds.Properties,
+        ["redo"] = ToolbarCommandIds.Redo,
+        ["refresh"] = ToolbarCommandIds.Refresh,
+        ["save-catalog"] = ToolbarCommandIds.SaveCatalog,
+        ["save-catalog-as"] = ToolbarCommandIds.SaveCatalogAs,
+        ["status-bar"] = ToolbarCommandIds.StatusBar,
+        ["undo"] = ToolbarCommandIds.Undo,
+        ["view-details"] = ToolbarCommandIds.ViewDetails,
+        ["view-large-icons"] = ToolbarCommandIds.ViewLargeIcons,
+        ["view-list"] = ToolbarCommandIds.ViewList,
+        ["view-small-icons"] = ToolbarCommandIds.ViewSmallIcons,
+        ["view-tiles"] = ToolbarCommandIds.ViewTiles,
+    };
+
+    internal static IReadOnlyList<ToolbarItemDocument> NormalizeFileLayout(
+        IEnumerable<ToolbarItemDocument>? layout, IReadOnlyCollection<string> knownCommandIds) =>
+        Normalize(layout?.Select(entry => entry?.CommandId?.Trim() is { } id
+            && legacyFileCommandIds.TryGetValue(id, out var currentId)
+                ? ToolbarItemDocument.Command(currentId)
+                : entry!), knownCommandIds);
 
     /// <summary>New, Open, Save, separator, Find — the toolbar the application shipped with.</summary>
     public static IReadOnlyList<ToolbarItemDocument> CreateDefault() =>

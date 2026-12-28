@@ -33,7 +33,7 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
     {
         Placement.Browser => "skycd.delete.browser",
         Placement.Tree => "skycd.delete.tree",
-        _ => "skycd.delete.edit"
+        _ => ToolbarCommandIds.DeleteItem
     };
     public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => placement == Placement.Edit ? [] : [this];
     public string? Description => localizer.Get("core.menu.commands.delete_item");
@@ -56,7 +56,6 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
 
     bool IBuiltInToolbarButton.CanExecute => CanExecuteInMenu;
     string IBuiltInToolbarButton.Category => MnemonicText.Strip(localizer.Get(AppUiKeys.EditMenu));
-    string IToolbarButton.CommandId => ToolbarCommandIds.DeleteItem;
     byte[] IMenuItem.Icon => [];
     byte[] IToolbarButton.Icon => BuiltInToolbarArtwork.DeleteItem;
     byte[] IUserInterfaceCommand.ToolbarIcon => BuiltInToolbarArtwork.DeleteItem;

@@ -14,8 +14,8 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class RedoMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuToolbarAction("skycd.redo", TextKeys.Redo, "Edit", localizer,
-        ToolbarCommandIds.Redo, AppUiKeys.EditMenu, BuiltInToolbarArtwork.Redo)
+    : BuiltInMenuToolbarAction(ToolbarCommandIds.Redo, TextKeys.Redo, "Edit", localizer,
+        AppUiKeys.EditMenu, BuiltInToolbarArtwork.Redo)
 {
     public override bool CanExecuteInMenu => catalogViewModel.CanRedo;
     public override string? Description => Localizer.Get("core.menu.commands.redo");

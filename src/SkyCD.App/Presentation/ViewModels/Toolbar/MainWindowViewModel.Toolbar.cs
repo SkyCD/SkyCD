@@ -168,6 +168,7 @@ public partial class MainWindowViewModel
         public CatalogFeatureExtensionManager Manager { get; } = manager;
         public RegisteredToolbar Toolbar { get; } = toolbar;
         public IToolbarButton Button { get; } = button;
+        public ToolbarCommandDescriptor Descriptor { get; set; } = null!;
         public AsyncRelayCommand Command { get; set; } = null!;
         public bool Enabled { get; set; }
         public long Generation { get; set; }
@@ -182,11 +183,14 @@ public partial class MainWindowViewModel
 
         using var catalog = GetPluginCommandCatalog(state.Toolbar.Owner);
         var selection = GetFeatureSelection(GetCatalogActor(state.Toolbar.Owner));
-        var enabled = await state.Manager.IsToolbarButtonEnabledAsync(state.Toolbar, state.Button, catalog, selection);
+        var visible = await state.Manager.IsToolbarButtonVisibleAsync(state.Toolbar, state.Button, catalog, selection);
+        var enabled = visible && await state.Manager.IsToolbarButtonEnabledAsync(state.Toolbar, state.Button, catalog, selection);
         if (generation != state.Generation || isDisposed || IsCatalogLoading ||
             !ReferenceEquals(state.Manager, catalogFeatures)) return;
 
         state.Enabled = enabled;
+        state.Descriptor.IsVisible = visible;
+        state.Descriptor.IsChecked = state.Manager.IsToolbarButtonChecked(state.Toolbar, state.Button);
         state.Command.NotifyCanExecuteChanged();
     }
 
@@ -196,7 +200,8 @@ public partial class MainWindowViewModel
         var generation = state.Generation;
         using var catalog = GetPluginCommandCatalog(state.Toolbar.Owner);
         var selection = GetFeatureSelection(GetCatalogActor(state.Toolbar.Owner));
-        if (!await state.Manager.IsToolbarButtonEnabledAsync(state.Toolbar, state.Button, catalog, selection) ||
+        if (!await state.Manager.IsToolbarButtonVisibleAsync(state.Toolbar, state.Button, catalog, selection) ||
+            !await state.Manager.IsToolbarButtonEnabledAsync(state.Toolbar, state.Button, catalog, selection) ||
             generation != state.Generation || isDisposed || IsCatalogLoading ||
             !ReferenceEquals(state.Manager, catalogFeatures)) return;
 
@@ -240,7 +245,7 @@ public partial class MainWindowViewModel
         IReadOnlyList<string>? visibleIds = null, IReadOnlyList<string>? topIds = null, IReadOnlyList<string>? bottomIds = null,
         IReadOnlyList<ToolbarPositionDocument>? positions = null)
     {
-        toolbarEntries = ToolbarLayout.Normalize(layout, BuiltInFileToolbar.Buttons.Select(button => button.CommandId).ToArray());
+        toolbarEntries = ToolbarLayout.NormalizeFileLayout(layout, BuiltInFileToolbar.Buttons.Select(button => button.CommandId).ToArray());
         selectedToolbarId = toolbarId;
         visibleToolbarIds.Clear();
         visibleToolbarIds.UnionWith(visibleIds ?? [ActiveToolbarId]);
@@ -298,7 +303,7 @@ public partial class MainWindowViewModel
         }
         else if (StringComparer.OrdinalIgnoreCase.Equals(id, FileToolbarId))
         {
-            toolbarEntries = ToolbarLayout.Normalize(layout, BuiltInFileToolbar.Buttons.Select(button => button.CommandId).ToArray());
+            toolbarEntries = ToolbarLayout.NormalizeFileLayout(layout, BuiltInFileToolbar.Buttons.Select(button => button.CommandId).ToArray());
         }
     }
 
@@ -325,13 +330,15 @@ public partial class MainWindowViewModel
             var command = new AsyncRelayCommand(() => ExecuteToolbarButtonAsync(state),
                 () => state.Enabled && ReferenceEquals(features, catalogFeatures));
             state.Command = command;
+            state.Descriptor = DescribeToolbarButton(button, toolbar.Title, command,
+                isToggle: button is RegisteredToolbarButton { IsToggle: true });
             if (trackSelection)
             {
                 toolbarPluginCommands.Add(state);
             }
             _ = RefreshToolbarButtonStateAsync(state);
 
-            return DescribeToolbarButton(button, toolbar.Title, command);
+            return state.Descriptor;
         }).ToArray();
     }
 
