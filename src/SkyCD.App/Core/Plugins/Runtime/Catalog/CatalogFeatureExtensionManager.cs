@@ -82,7 +82,7 @@ public sealed class CatalogFeatureExtensionManager
         var toolbars = Aggregate<IToolbarCapability, RegisteredToolbar>(
             owner => owner.Toolbars.Select(toolbar => new RegisteredToolbar(owner, toolbar.Id, toolbar.Title,
                 toolbar.Order, toolbar.Buttons.Select(button => new RegisteredToolbarButton(button))
-                    .Where(button => !string.IsNullOrWhiteSpace(button.CommandId))
+                    .Where(button => !string.IsNullOrWhiteSpace(button.CommandId) && button.Icon is { Length: > 0 })
                     .DistinctBy(button => button.CommandId, StringComparer.OrdinalIgnoreCase).ToArray())).ToArray(),
             static toolbar => toolbar.Id, static toolbar => toolbar.Order);
         var admitted = toolbars.SelectMany(toolbar => toolbar.Buttons.Select(button => (toolbar.Owner, button.CommandId)))
@@ -93,6 +93,19 @@ public sealed class CatalogFeatureExtensionManager
         {
             Buttons = toolbar.Buttons.Where(button => admitted.Contains(button.CommandId)).ToArray()
         }).ToArray();
+    }
+
+    internal bool IsToolbarButtonChecked(RegisteredToolbar toolbar, IToolbarButton button)
+    {
+        try
+        {
+            return button is RegisteredToolbarButton { IsChecked: true };
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(toolbar.Owner.GetType(), "toolbar", exception);
+            return false;
+        }
     }
 
     public async Task<bool> IsToolbarButtonEnabledAsync(RegisteredToolbar toolbar, IToolbarButton button,

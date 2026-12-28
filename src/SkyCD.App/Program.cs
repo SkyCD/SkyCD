@@ -149,7 +149,7 @@ sealed class Program
         catch (Exception)
         {
             // Preserve the original recovery or crash path if the platform logger is unavailable.
-            Trace.TraceError(DiagnosticSecretMasker.Sanitize($"SkyCD failed during {phase}: {exception}"));
+            Trace.TraceError("SkyCD encountered a desktop failure and could not write to the platform log.");
         }
     }
 

@@ -1,3 +1,5 @@
+using SkyCD.Presentation.UserInterfaceCommands.View;
+using SkyCD.Presentation.UserInterfaceCommands.Tools;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -47,9 +49,9 @@ public sealed class CouchbasePersistenceTests : IDisposable
         ];
         options.Toolbar =
         [
-            ToolbarItemDocument.Command(ToolbarCommandIds.Refresh),
+            ToolbarItemDocument.Command(RefreshCatalogCommand.Id),
             ToolbarItemDocument.Separator(),
-            ToolbarItemDocument.Command(ToolbarCommandIds.Options)
+            ToolbarItemDocument.Command(OpenOptionsCommand.Id)
         ];
         optionsRepository.Save(AppOptionsDocument.DocumentId, options);
 
@@ -62,9 +64,9 @@ public sealed class CouchbasePersistenceTests : IDisposable
         Assert.Equal("test.plugin.toolbar", pluginLayout.ToolbarId);
         Assert.Equal("test.plugin.command", Assert.Single(pluginLayout.Items).CommandId);
         Assert.Collection(restored.Toolbar!,
-            entry => Assert.Equal(ToolbarCommandIds.Refresh, entry.CommandId),
+            entry => Assert.Equal(RefreshCatalogCommand.Id, entry.CommandId),
             entry => Assert.Equal(ToolbarItemDocument.SeparatorKind, entry.Kind),
-            entry => Assert.Equal(ToolbarCommandIds.Options, entry.CommandId));
+            entry => Assert.Equal(OpenOptionsCommand.Id, entry.CommandId));
     }
 
     [Fact]

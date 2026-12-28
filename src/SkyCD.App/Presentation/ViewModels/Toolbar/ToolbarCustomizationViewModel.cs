@@ -2,7 +2,6 @@ using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Avalonia.Media;
 using SkyCD.Documents;
 using SkyCD.UI.Controls.Toolbars;
 using SkyCD.UI.Localization;
@@ -22,10 +21,9 @@ public sealed class ToolbarCustomizationViewModel
     private readonly List<ToolbarConfiguratorItem> configuredButtons = [];
 
     public ToolbarCustomizationViewModel(
-        IReadOnlyList<ToolbarCommandDescriptor> commands,
+        IReadOnlyList<ToolbarConfiguratorItem> commands,
         IEnumerable<ToolbarItemDocument> layout,
-        IReadOnlyList<ToolbarItemDocument>? defaultLayout = null,
-        Func<byte[]?, IImage?>? iconResolver = null)
+        IReadOnlyList<ToolbarItemDocument>? defaultLayout = null)
     {
         this.defaultLayout = defaultLayout ?? ToolbarLayout.CreateDefault();
         ArgumentNullException.ThrowIfNull(commands);
@@ -38,9 +36,9 @@ public sealed class ToolbarCustomizationViewModel
                 Id = command.Id,
                 Label = MnemonicText.Strip(command.Label),
                 Category = command.Category,
-                Icon = iconResolver?.Invoke(command.Icon)
+                Icon = command.Icon
             };
-            availableById[command.Id] = item;
+            availableById[command.Id!] = item;
             availableButtons.Add(item);
         }
 

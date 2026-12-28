@@ -1,4 +1,3 @@
-using SkyCD.Presentation.MenuItems.Sources;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using SkyCD.Core.Catalog.Persistence;
@@ -38,10 +37,6 @@ public partial class MainWindowViewModel
     private const string LiveSourceRecordId = KnownPropertyKeys.LiveSourceRecordId;
 
     public event Action<string>? LiveSourceDestinationRequested;
-
-    [RelayCommand]
-    private Task ChangeLiveSourceDestinationAsync(string id, CancellationToken cancellationToken) =>
-        ExecuteBuiltInMenuItemAsync(ResolveMenuAction<LiveSourceDestinationMenuAction>().ForFolder(id), cancellationToken);
 
     internal void RequestLiveSourceDestinationDialog(string id) => LiveSourceDestinationRequested?.Invoke(id);
 
