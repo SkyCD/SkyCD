@@ -198,7 +198,7 @@
                                          AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Memory}}"
                                          VerticalAlignment="Center" />
                             <TextBlock Grid.Row="1" Grid.Column="2"
-                                       Text="{Binding WorkingSet}"
+                                       Text="{Binding SystemMemoryUsage}"
                                        VerticalAlignment="Center" />
                         </Grid>
 

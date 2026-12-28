@@ -275,7 +275,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     // model closes so a recount cannot write into a repository the catalog owner has already released.
     private readonly CancellationTokenSource sizeMaintenanceLifetime = new();
 
-    private readonly ICpuLoadSampler cpuLoadSampler = new SystemCpuLoadSampler();
+    private readonly ICpuLoadSampler cpuLoadSampler = new CachedCpuLoadSampler();
     private readonly object viewRefreshLock = new();
     private Func<string, string, Task<bool>>? deleteConfirmation;
     internal Func<string, string, Task<bool>>? DeleteConfirmation => deleteConfirmation;

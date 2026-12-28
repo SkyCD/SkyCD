@@ -2,6 +2,8 @@ using SkyCD.Presentation.Localization;
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
+using SkyCD.Diagnostics.SystemMetrics;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -45,15 +47,34 @@ public sealed class AboutDiagnosticsViewModelTests
     }
 
     [Fact]
-    public void RuntimeGroup_ReportsRuntimeEnvironmentFacts()
+    public void RuntimeGroup_ReportsRequestedSystemInformation()
     {
         var vm = Create();
+        vm.ApplySystemInformation(new SystemInformationSnapshot(
+            DateTimeOffset.UtcNow, "Test OS", Architecture.Arm64, 13, null));
 
         Assert.NotEmpty(Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoDotnet));
-        Assert.NotEmpty(Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoOs));
-        Assert.NotEmpty(Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoArchitecture));
-        Assert.Equal(Environment.ProcessorCount.ToString(CultureInfo.CurrentCulture),
-            Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoProcessors));
+        Assert.Equal("Test OS", Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoOs));
+        Assert.Equal(nameof(Architecture.Arm64), Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoArchitecture));
+        Assert.Equal(13.ToString(CultureInfo.CurrentCulture), Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoProcessors));
+    }
+
+    [Fact]
+    public void SystemMeters_ShowAvailableAndUnavailableReadings()
+    {
+        var vm = Create();
+        var unavailable = LocalizationService.Current.Get(AppUiKeys.SystemInfoUnavailable);
+        Assert.Equal(unavailable, vm.CpuUsage);
+        Assert.Equal(unavailable, vm.SystemMemoryUsage);
+
+        vm.ApplyMetrics(new SystemMetricsSample(DateTimeOffset.UtcNow, 0.25, 1024, 2048));
+        Assert.Equal(25, vm.CpuPercent);
+        Assert.Equal(50, vm.MemoryPercent);
+        Assert.NotEqual(unavailable, vm.SystemMemoryUsage);
+
+        vm.ApplyMetrics(new SystemMetricsSample(DateTimeOffset.UtcNow, null, null, null));
+        Assert.Equal(unavailable, vm.CpuUsage);
+        Assert.Equal(unavailable, vm.SystemMemoryUsage);
     }
 
     [Fact]

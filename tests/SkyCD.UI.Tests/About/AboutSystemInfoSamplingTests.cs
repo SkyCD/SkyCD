@@ -15,7 +15,7 @@ namespace SkyCD.UI.Tests;
 
 /// <summary>
 /// Issue #1147: the System info tab samples only while it is selected, so a hidden tab does not
-/// keep a timer and process probes running.
+/// keep a metrics subscription and process probes running.
 /// </summary>
 public sealed class AboutSystemInfoSamplingTests
 {
@@ -65,6 +65,25 @@ public sealed class AboutSystemInfoSamplingTests
         {
             window.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public void About_UnsubscribesWhenClosedWithSystemInfoSelected()
+    {
+        var viewModel = new AboutDialogViewModel();
+        viewModel.RestoreSelectedTab(AboutDialogViewModel.SystemInfoTabKey);
+        var window = Show(new AboutWindow { DataContext = viewModel });
+
+        try
+        {
+            Assert.True(window.IsSystemInfoSampling);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        Assert.False(window.IsSystemInfoSampling);
     }
 
     private static AboutWindow Show(Window window)

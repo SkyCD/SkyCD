@@ -29,7 +29,7 @@ public sealed class ScanOperationContext : IDisposable
         Progress = progress;
         Statistics = new ScanTraversalStatistics();
         FileSystem = fileSystem ?? new RealScanFileSystem();
-        CpuLoadSampler = cpuLoadSampler ?? new SystemCpuLoadSampler();
+        CpuLoadSampler = cpuLoadSampler ?? new CachedCpuLoadSampler();
 
         if (Traversal.OperationTimeout is { } timeout && timeout > TimeSpan.Zero)
         {

@@ -1,6 +1,9 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Threading;
+using SkyCD.Core.Diagnostics;
+using SkyCD.Diagnostics.SystemMetrics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
@@ -18,10 +21,7 @@ public partial class AboutWindow : Window
 
     private const string AuthorContactUrl = "mailto:skycd@mekdrop.name";
     private readonly Action<string> openLink;
-    private readonly DispatcherTimer statsTimer = new()
-    {
-        Interval = TimeSpan.FromSeconds(1)
-    };
+    private CancellationTokenSource? informationRequest;
 
     private AboutDialogViewModel? subscribedViewModel;
     private bool isWindowOpen;
@@ -32,13 +32,12 @@ public partial class AboutWindow : Window
     {
         this.openLink = openLink;
         InitializeComponent();
-        statsTimer.Tick += OnStatsTimerTick;
         DataContextChanged += OnDataContextChanged;
         Opened += OnOpened;
         Closed += OnClosed;
     }
 
-    internal bool IsSystemInfoSampling => statsTimer.IsEnabled;
+    internal bool IsSystemInfoSampling { get; private set; }
 
     internal void FitToOwnerScreen(Window owner)
     {
@@ -70,49 +69,86 @@ public partial class AboutWindow : Window
             subscribedViewModel = null;
         }
 
-        UpdateStatsTimer();
+        RequestSystemInformation();
+        UpdateMetricsSubscription();
     }
 
     private void OnOpened(object? sender, EventArgs e)
     {
         isWindowOpen = true;
-        UpdateStatsTimer();
+        RequestSystemInformation();
+        UpdateMetricsSubscription();
     }
 
     private void OnClosed(object? sender, EventArgs e)
     {
         isWindowOpen = false;
-        statsTimer.Stop();
+        RequestSystemInformation();
+        UpdateMetricsSubscription();
         if (subscribedViewModel is not null)
         {
             subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         }
     }
 
-    private void OnStatsTimerTick(object? sender, EventArgs e)
+    private async void RequestSystemInformation()
     {
-        subscribedViewModel?.RefreshSystemInfo();
-    }
-
-    private void UpdateStatsTimer()
-    {
+        informationRequest?.Cancel();
+        informationRequest?.Dispose();
+        informationRequest = null;
         if (!isWindowOpen || subscribedViewModel is not { } vm)
         {
-            statsTimer.Stop();
             return;
         }
 
-        if (vm.SelectedTabKey == AboutDialogViewModel.SystemInfoTabKey)
+        informationRequest = new CancellationTokenSource();
+        var cancellationToken = informationRequest.Token;
+        try
         {
-            vm.RefreshSystemInfo();
-            if (!statsTimer.IsEnabled)
+            var snapshot = await CachedCpuLoadSampler.Metrics.RequestSystemInformationAsync(cancellationToken);
+            if (!cancellationToken.IsCancellationRequested)
             {
-                statsTimer.Start();
+                vm.ApplySystemInformation(snapshot);
             }
         }
-        else
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            statsTimer.Stop();
+            // The dialog closed or switched view models.
+        }
+    }
+
+    private void OnMetricsSample(object? sender, SystemMetricsSample sample)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (IsSystemInfoSampling && CachedCpuLoadSampler.Metrics.LatestSample is { } latest)
+            {
+                subscribedViewModel?.ApplyMetrics(latest);
+                subscribedViewModel?.RefreshProcessInfo();
+            }
+        });
+    }
+
+    private void UpdateMetricsSubscription()
+    {
+        var shouldSample = isWindowOpen && subscribedViewModel?.SelectedTabKey == AboutDialogViewModel.SystemInfoTabKey;
+        if (shouldSample != IsSystemInfoSampling)
+        {
+            IsSystemInfoSampling = shouldSample;
+            if (shouldSample)
+            {
+                CachedCpuLoadSampler.Metrics.SamplePublished += OnMetricsSample;
+            }
+            else
+            {
+                CachedCpuLoadSampler.Metrics.SamplePublished -= OnMetricsSample;
+            }
+        }
+
+        if (shouldSample)
+        {
+            subscribedViewModel?.ApplyMetrics(CachedCpuLoadSampler.Metrics.LatestSample);
+            subscribedViewModel?.RefreshProcessInfo();
         }
     }
 
@@ -131,7 +167,7 @@ public partial class AboutWindow : Window
 
         if (e.PropertyName == nameof(AboutDialogViewModel.SelectedTabIndex))
         {
-            UpdateStatsTimer();
+            UpdateMetricsSubscription();
         }
     }
 
