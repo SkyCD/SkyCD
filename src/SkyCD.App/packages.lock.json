@@ -195,12 +195,6 @@
           "System.Diagnostics.DiagnosticSource": "11.0.0"
         }
       },
-      "Microsoft.Security.Utilities.Core": {
-        "type": "Direct",
-        "requested": "[1.21.0, 1.21.0]",
-        "resolved": "1.21.0",
-        "contentHash": "mIHFRwByyMkceEQvFD4MJIYM/BI379U9bFr/N3+sc6lBjExJptgc6cNcZxhcDJY+4m22LlQvgzabzq/jUHCeAg=="
-      },
       "MimeDb.Net": {
         "type": "Direct",
         "requested": "[1.54.0, 1.54.0]",
@@ -263,14 +257,15 @@
       },
       "SkyCD.Logging": {
         "type": "Direct",
-        "requested": "[0.1.0-alpha.1, )",
-        "resolved": "0.1.0-alpha.1",
-        "contentHash": "E9QbRsYkAFwhLiHFdhrjsT/N2C7ItkEL26KJ36JTpHZrQ79q5/79780bHbdSJk7j7Doya5Ut7kbZBSDVCNT7GA==",
+        "requested": "[0.2.0, )",
+        "resolved": "0.2.0",
+        "contentHash": "aY9WP3ZmWjk7aC3AWTyojzf+5Uaeo/kC33InEBU83A3holZvSpyPqLY74yXajL2Km5m40D4UQ4mqo4SKrFuDaA==",
         "dependencies": {
           "Microsoft.Extensions.Logging": "11.0.0",
           "Microsoft.Extensions.Logging.Console": "11.0.0",
           "Microsoft.Extensions.Logging.Debug": "11.0.0",
           "Microsoft.Extensions.Logging.EventLog": "11.0.0",
+          "Microsoft.Security.Utilities.Core": "[1.21.0]",
           "System.Text.Json": "11.0.1"
         }
       },
@@ -1099,6 +1094,11 @@
         "type": "Transitive",
         "resolved": "3.0.1",
         "contentHash": "s/s20YTVY9r9TPfTrN5g8zPF1YhwxyqO6PxUkrYTGI2B+OGPe9AdajWZrLhFqXIvqIW23fnUE4+ztrUWNU1+9g=="
+      },
+      "Microsoft.Security.Utilities.Core": {
+        "type": "Transitive",
+        "resolved": "1.21.0",
+        "contentHash": "mIHFRwByyMkceEQvFD4MJIYM/BI379U9bFr/N3+sc6lBjExJptgc6cNcZxhcDJY+4m22LlQvgzabzq/jUHCeAg=="
       },
       "Newtonsoft.Json": {
         "type": "Transitive",

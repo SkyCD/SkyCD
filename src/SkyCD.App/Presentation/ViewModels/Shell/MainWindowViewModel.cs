@@ -1,4 +1,6 @@
 using DryIoc;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;
@@ -233,6 +235,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     // Captured files are enqueued durably and extracted off the UI thread; the queue lives in the catalog
     // database so a restart resumes whatever a capture wrote but nothing extracted yet.
     private const int MaxCaptureMetadataAttempts = 3;
+    private readonly ILogger<MainWindowViewModel> logger = NullLogger<MainWindowViewModel>.Instance;
     private CaptureMetadataQueueRepository? captureMetadataQueue;
     private readonly CaptureMetadataDrain captureMetadataDrain = new();
 
@@ -345,6 +348,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.propertyValueLocalizer =
             propertyValueLocalizer ?? throw new ArgumentNullException(nameof(propertyValueLocalizer));
         MenuActionServices = menuActionServices;
+        logger = menuActionServices.Resolve<ILogger<MainWindowViewModel>>(IfUnresolved.ReturnDefault)
+                 ?? NullLogger<MainWindowViewModel>.Instance;
         catalogActionScope = OpenCatalogActionScope(MenuActionServices);
         this.menuExtensionManager = menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager));
         this.shouldSeedDefaultCatalog = shouldSeedDefaultCatalog;
@@ -489,7 +494,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     }
                     catch (Exception exception)
                     {
-                        Debug.WriteLine($"Captured entry metadata extraction failed: {exception.Message}");
+                        logger.LogDebug(exception, "Captured entry metadata extraction failed.");
                         queue.Remove(item.EntryId);
                         continue;
                     }
@@ -537,7 +542,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception exception)
         {
             // The queue is durable, so a failed pass loses nothing; the next request resumes it.
-            Debug.WriteLine($"Captured entry metadata queue stopped: {exception.Message}");
+            logger.LogDebug(exception, "Captured entry metadata queue stopped.");
         }
     }
 

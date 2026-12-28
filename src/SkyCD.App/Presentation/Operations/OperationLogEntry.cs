@@ -1,4 +1,4 @@
-using SkyCD.Core.Diagnostics;
+using SkyCD.Logging;
 using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
