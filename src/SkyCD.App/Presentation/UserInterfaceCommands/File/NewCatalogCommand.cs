@@ -9,34 +9,29 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.MenuItems.File;
+namespace SkyCD.Presentation.UserInterfaceCommands.File;
 
-internal sealed class OpenCatalogCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.OpenCatalog, TextKeys.Open, "File", localizer,
-        AppUiKeys.FileMenu, BuiltInToolbarArtwork.OpenCatalog)
+internal sealed class NewCatalogCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.NewCatalog, TextKeys.New, "File", localizer,
+        AppUiKeys.FileMenu, BuiltInToolbarArtwork.NewCatalog)
 {
     internal event EventHandler? Requested;
 
-    public override bool CanExecuteInMenu => Enabled;
-    public override string? Description => Localizer.Get("core.menu.commands.open_catalog");
-    public override bool Enabled => catalogViewModel.IsOpenEnabled;
-    public override string? InputGesture => "Ctrl+O";
-    public override string? Key => "file_open";
+    public override string? Description => Localizer.Get("core.menu.commands.new_catalog");
+    public override string? InputGesture => "Ctrl+N";
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!CanExecuteInMenu) return Task.CompletedTask;
-
-        OpenCatalog();
+        StartNewCatalog();
         return Task.CompletedTask;
     }
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
 
-    internal void OpenCatalog()
+    internal void StartNewCatalog()
     {
         if (Requested is { } request)
         {
@@ -44,6 +39,6 @@ internal sealed class OpenCatalogCommand(ILocalizationService localizer, MainWin
             return;
         }
 
-        catalogViewModel.CompleteOpenCatalog();
+        catalogViewModel.CompleteNewCatalog();
     }
 }

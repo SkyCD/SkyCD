@@ -8,26 +8,27 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Controls.Lists;
+using SkyCD.Presentation.MenuItems.View;
 
-namespace SkyCD.Presentation.MenuItems.View;
+namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
-internal sealed class ShowLargeIconsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.ViewLargeIcons, TextKeys.LargeIconsMenu, "View", localizer,
-        AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewLargeIcons)
+internal sealed class ShowListViewCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.ViewList, TextKeys.List, "View", localizer,
+        AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewList)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
-    public override object? DisplayIcon => catalogViewModel.IsLargeIconsViewChecked ? '✓' : '\u00A0';
-    public override string? Key => "view_large";
-    public override object? Parameter => "LargeIcons";
+    public override object? DisplayIcon => catalogViewModel.IsListViewChecked ? '✓' : '\u00A0';
+    public override string? Key => "view_list";
+    public override object? Parameter => "List";
 
-    protected override bool ToolbarChecked => catalogViewModel.IsLargeIconsViewChecked;
+    protected override bool ToolbarChecked => catalogViewModel.IsListViewChecked;
     protected override bool ToolbarToggle => true;
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.LargeIcons, Localizer);
+        ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.List, Localizer);
         return Task.CompletedTask;
     }
 

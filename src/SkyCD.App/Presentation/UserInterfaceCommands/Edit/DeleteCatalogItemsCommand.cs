@@ -13,8 +13,9 @@ using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.MenuItems;
 
-namespace SkyCD.Presentation.MenuItems.Edit;
+namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
 internal sealed class DeleteCatalogItemsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel) : IContextualMenuItem, IUserInterfaceCommand, IBuiltInToolbarButton, IMenuPluginCapability
 {

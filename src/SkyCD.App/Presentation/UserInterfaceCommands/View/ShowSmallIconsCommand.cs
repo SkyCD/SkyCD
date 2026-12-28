@@ -8,8 +8,9 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Controls.Lists;
+using SkyCD.Presentation.MenuItems.View;
 
-namespace SkyCD.Presentation.MenuItems.View;
+namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
 internal sealed class ShowSmallIconsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.ViewSmallIcons, TextKeys.SmallIcons2, "View", localizer,

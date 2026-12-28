@@ -9,7 +9,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.MenuItems.Edit;
+namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
 internal sealed class AddCatalogItemCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.AddItem, TextKeys.Add, "Edit", localizer,

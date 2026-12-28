@@ -8,7 +8,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.MenuItems.View;
+namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
 internal sealed class ToggleStatusBarCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.StatusBar, TextKeys.StatusBar, "View", localizer,

@@ -6,8 +6,9 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Toolbars;
 using SkyCD.SDK.UI.Toolbars;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.MenuItems;
 
-namespace SkyCD.Presentation.MenuItems;
+namespace SkyCD.Presentation.UserInterfaceCommands;
 
 internal abstract class BuiltInMenuAndToolbarCommand(
     string commandId, string titleKey, string location, ILocalizationService localizer,

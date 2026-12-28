@@ -9,7 +9,7 @@ using SkyCD.Core.Localization;
 using SkyCD.Documents;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
-using SkyCD.Presentation.MenuItems.Edit;
+using SkyCD.Presentation.UserInterfaceCommands.Edit;
 
 namespace SkyCD.Presentation.ViewModels;
 

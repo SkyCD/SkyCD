@@ -11,15 +11,15 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.MenuItems.Edit;
+namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
-internal sealed class RedoCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Redo, TextKeys.Redo, "Edit", localizer,
-        AppUiKeys.EditMenu, BuiltInToolbarArtwork.Redo)
+internal sealed class UndoCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Undo, TextKeys.Undo, "Edit", localizer,
+        AppUiKeys.EditMenu, BuiltInToolbarArtwork.Undo)
 {
-    public override bool CanExecuteInMenu => catalogViewModel.CanRedo;
-    public override string? Description => Localizer.Get("core.menu.commands.redo");
-    public override string? InputGesture => OperatingSystem.IsMacOS() ? "Meta+Shift+Z" : "Ctrl+Y";
+    public override bool CanExecuteInMenu => catalogViewModel.CanUndo;
+    public override string? Description => Localizer.Get("core.menu.commands.undo");
+    public override string? InputGesture => OperatingSystem.IsMacOS() ? "Meta+Z" : "Ctrl+Z";
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -27,42 +27,46 @@ internal sealed class RedoCommand(ILocalizationService localizer, MainWindowView
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        return RedoLastEditAsync();
+        return UndoLastEditAsync();
     }
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
 
-    internal async Task RedoLastEditAsync()
+    internal async Task UndoLastEditAsync()
     {
-        if (catalogViewModel.UndoManager is null)
+        if (catalogViewModel.UndoManager?.CanUndo != true)
         {
             return;
         }
 
-        var actionName = catalogViewModel.UndoManager.RedoActionName;
+        var actionName = catalogViewModel.UndoManager.UndoActionName;
         var selectedIds = catalogViewModel.GetSelectedBrowserItems().Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
         try
         {
-            await catalogViewModel.UndoManager.RedoAsync();
+            await catalogViewModel.UndoManager.UndoAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            // The history has already put the action back on the undo stack, so state is consistent; what
+            // must not happen is an exception escaping a command into the dispatcher.
             catalogViewModel.UpdateUndoRedoState();
-            catalogViewModel.StatusText = Localizer.Format(TextKeys.RedoFailed, PresentationExceptionText.Describe(exception));
+            catalogViewModel.StatusText = Localizer.Format(TextKeys.UndoFailed, PresentationExceptionText.Describe(exception));
             return;
         }
 
+        // Rebind the logical selection to fresh repository instances after replay.
         catalogViewModel.SelectedBrowserItem = null;
         catalogViewModel.SelectedBrowserItems = new List<CatalogDocument>();
 
         catalogViewModel.UpdateUndoRedoState();
         catalogViewModel.RefreshTreeNodes();
+        catalogViewModel.RevealRestoredTreeNode();
         catalogViewModel.RefreshBrowserItemsForSelection();
         catalogViewModel.RestoreHistorySelection(selectedIds);
 
         catalogViewModel.IsDirtyDocument = catalogViewModel.UndoManager.IsDirty;
         catalogViewModel.NotifyLiveSourceFoldersChanged();
-        catalogViewModel.ShowTransientStatus(Localizer.Format(TextKeys.RedoCompleted, actionName ?? string.Empty));
+        catalogViewModel.ShowTransientStatus(Localizer.Format(TextKeys.UndoCompleted, actionName ?? string.Empty));
     }
 }

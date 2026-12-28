@@ -9,7 +9,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.MenuItems.Tools;
+namespace SkyCD.Presentation.UserInterfaceCommands.Tools;
 
 internal sealed class OpenOptionsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Options, TextKeys.Options, "Tools", localizer,

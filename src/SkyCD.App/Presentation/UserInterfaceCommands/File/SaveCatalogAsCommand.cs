@@ -9,7 +9,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.MenuItems.File;
+namespace SkyCD.Presentation.UserInterfaceCommands.File;
 
 internal sealed class SaveCatalogAsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.SaveCatalogAs, TextKeys.SaveAs, "File", localizer,

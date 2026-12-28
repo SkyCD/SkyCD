@@ -1,6 +1,5 @@
 using DryIoc;
 using SkyCD.Presentation.MenuItems.Sources;
-using SkyCD.Presentation.MenuItems.Tools;
 using SkyCD.Presentation.MenuItems.View;
 using SkyCD.Presentation.MenuItems.Help;
 using SkyCD.Presentation.MenuItems.File;
@@ -66,6 +65,10 @@ using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.Presentation.UserInterfaceCommands.Edit;
+using SkyCD.Presentation.UserInterfaceCommands.File;
+using SkyCD.Presentation.UserInterfaceCommands.Tools;
+using SkyCD.Presentation.UserInterfaceCommands.View;
 
 namespace SkyCD.Presentation.ViewModels;
 

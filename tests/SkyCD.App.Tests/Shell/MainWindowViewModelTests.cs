@@ -26,6 +26,7 @@ using SkyCD.SDK.UI.Menu;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.Presentation.UserInterfaceCommands.Edit;
 
 namespace SkyCD.App.Tests;
 

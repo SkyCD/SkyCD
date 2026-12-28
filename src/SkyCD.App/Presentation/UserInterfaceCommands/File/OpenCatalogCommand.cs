@@ -9,17 +9,19 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.MenuItems.File;
+namespace SkyCD.Presentation.UserInterfaceCommands.File;
 
-internal sealed class SaveCatalogCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.SaveCatalog, TextKeys.Save, "File", localizer,
-        AppUiKeys.FileMenu, BuiltInToolbarArtwork.SaveCatalog)
+internal sealed class OpenCatalogCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.OpenCatalog, TextKeys.Open, "File", localizer,
+        AppUiKeys.FileMenu, BuiltInToolbarArtwork.OpenCatalog)
 {
     internal event EventHandler? Requested;
 
-    public override bool CanExecuteInMenu => catalogViewModel.IsSaveEnabled;
-    public override string? Description => Localizer.Get("core.menu.commands.save_catalog");
-    public override string? InputGesture => "Ctrl+S";
+    public override bool CanExecuteInMenu => Enabled;
+    public override string? Description => Localizer.Get("core.menu.commands.open_catalog");
+    public override bool Enabled => catalogViewModel.IsOpenEnabled;
+    public override string? InputGesture => "Ctrl+O";
+    public override string? Key => "file_open";
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -27,14 +29,14 @@ internal sealed class SaveCatalogCommand(ILocalizationService localizer, MainWin
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        SaveCatalog();
+        OpenCatalog();
         return Task.CompletedTask;
     }
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
 
-    internal void SaveCatalog()
+    internal void OpenCatalog()
     {
         if (Requested is { } request)
         {
@@ -42,12 +44,6 @@ internal sealed class SaveCatalogCommand(ILocalizationService localizer, MainWin
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(catalogViewModel.CurrentCatalogPath))
-        {
-            catalogViewModel.StatusText = Localizer.Get(TextKeys.UseSaveAsToSelectFileLocation);
-            return;
-        }
-
-        catalogViewModel.CompleteSaveCatalog(catalogViewModel.CurrentCatalogPath);
+        catalogViewModel.CompleteOpenCatalog();
     }
 }

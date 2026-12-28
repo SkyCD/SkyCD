@@ -8,26 +8,27 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Controls.Lists;
+using SkyCD.Presentation.MenuItems.View;
 
-namespace SkyCD.Presentation.MenuItems.View;
+namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
-internal sealed class ShowTilesCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.ViewTiles, TextKeys.Tiles, "View", localizer,
-        AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewTiles)
+internal sealed class ShowLargeIconsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.ViewLargeIcons, TextKeys.LargeIconsMenu, "View", localizer,
+        AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewLargeIcons)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
-    public override object? DisplayIcon => catalogViewModel.IsTilesViewChecked ? '✓' : '\u00A0';
-    public override string? Key => "view_tiles";
-    public override object? Parameter => "Tiles";
+    public override object? DisplayIcon => catalogViewModel.IsLargeIconsViewChecked ? '✓' : '\u00A0';
+    public override string? Key => "view_large";
+    public override object? Parameter => "LargeIcons";
 
-    protected override bool ToolbarChecked => catalogViewModel.IsTilesViewChecked;
+    protected override bool ToolbarChecked => catalogViewModel.IsLargeIconsViewChecked;
     protected override bool ToolbarToggle => true;
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.Tiles, Localizer);
+        ViewModeSelection.Apply(catalogViewModel, BrowserViewMode.LargeIcons, Localizer);
         return Task.CompletedTask;
     }
 

@@ -24,6 +24,10 @@ using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.UserInterfaceCommands.Edit;
+using SkyCD.Presentation.UserInterfaceCommands.File;
+using SkyCD.Presentation.UserInterfaceCommands.Tools;
+using SkyCD.Presentation.UserInterfaceCommands.View;
 
 namespace SkyCD.Presentation.ViewModels;
 
