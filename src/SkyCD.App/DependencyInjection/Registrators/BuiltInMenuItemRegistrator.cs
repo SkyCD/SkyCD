@@ -10,7 +10,15 @@ internal static class BuiltInMenuItemRegistrator
 {
     internal static void RegisterServices(IRegistrator registrator)
     {
-        registrator.Register<BuiltInMenu>(Reuse.Scoped);
+        registrator.Register<BrowserContextMenu>(Reuse.Scoped);
+        registrator.Register<DetailsHeaderMenu>(Reuse.Scoped);
+        registrator.Register<EditMenu>(Reuse.Scoped);
+        registrator.Register<FileMenu>(Reuse.Scoped);
+        registrator.Register<HelpMenu>(Reuse.Scoped);
+        registrator.Register<ToolsMenu>(Reuse.Scoped);
+        registrator.Register<TreeContextMenu>(Reuse.Scoped);
+        registrator.Register<ViewMenu>(Reuse.Scoped);
+
         var contract = typeof(IBuiltInMenuItem);
         foreach (var action in contract.Assembly.GetTypes()
                      .Where(type => type.IsClass && !type.IsAbstract && contract.IsAssignableFrom(type)))

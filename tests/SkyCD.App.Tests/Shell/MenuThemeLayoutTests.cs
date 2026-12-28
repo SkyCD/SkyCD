@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using SkyCD.Presentation.ViewModels;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -202,14 +203,16 @@ public sealed class MenuThemeLayoutTests
     [Fact]
     public void Separators_AreStillDashHeadersInTheViewModel()
     {
-        var viewModel = ReadRepoFile("src", "SkyCD.App", "Presentation", "MenuItems", "MainWindowViewModel.Menus.cs");
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
 
-        // The framework turns a "-" header into a real separator (non-focusable, not hit-testable),
-        // so the separators and keyboard navigation must keep flowing through this contract.
-        Assert.Contains("new MainMenuItemViewModel { Header = \"-\" }", viewModel, StringComparison.Ordinal);
-        Assert.True(
-            Regex.Matches(viewModel, "Separator\\(\\)").Count >= 5,
-            "Expected separators to be produced by the shared Separator() helper.");
+        // The menu template treats dash-header rows as separators.
+        Assert.Contains(catalog.FileMenuItems, item => item.Header == "-");
+        Assert.Contains(catalog.EditMenuItems, item => item.Header == "-");
+        Assert.Contains(catalog.ViewMenuItems, item => item.Header == "-");
+        Assert.Contains(catalog.HelpMenuItems, item => item.Header == "-");
+        Assert.Contains(catalog.BrowserContextMenuItems, item => item.Header == "-");
+        Assert.Contains(catalog.TreeContextMenuItems, item => item.Header == "-");
+        Assert.Contains(catalog.DetailsHeaderMenuItems, item => item.Header == "-");
     }
 
     private static XElement AppMenuItemTheme()

@@ -324,7 +324,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public void RefreshPluginMenuServices(MenuExtensionManager updatedManager)
     {
-        menuExtensionManager = RegisterBuiltInMenuActions(updatedManager ?? throw new ArgumentNullException(nameof(updatedManager)));
+        menuExtensionManager = updatedManager ?? throw new ArgumentNullException(nameof(updatedManager));
         pluginMenuEnabled.Clear();
         RebuildMenuItems();
         RefreshTopMenuState();
@@ -385,7 +385,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             propertyValueLocalizer ?? throw new ArgumentNullException(nameof(propertyValueLocalizer));
         MenuActionServices = menuActionServices;
         catalogActionScope = OpenCatalogActionScope(MenuActionServices);
-        this.menuExtensionManager = RegisterBuiltInMenuActions(menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager)));
+        this.menuExtensionManager = menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager));
         this.shouldSeedDefaultCatalog = shouldSeedDefaultCatalog;
 
         mediaPreviewResolver = new MediaPreviewResolver();
@@ -824,7 +824,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         catalogActionScope = OpenCatalogActionScope(MenuActionServices);
         inMemoryCatalogEntries = catalogEntries?.ToList() ?? throw new ArgumentNullException(nameof(catalogEntries));
         this.propertyValueLocalizer = propertyValueLocalizer ?? new PropertyValueLocalizer();
-        this.menuExtensionManager = RegisterBuiltInMenuActions(menuExtensionManager ?? CreateEmptyMenuExtensionManager());
+        this.menuExtensionManager = menuExtensionManager ?? CreateEmptyMenuExtensionManager();
         shouldSeedDefaultCatalog = false;
 
         mediaPreviewResolver = new MediaPreviewResolver();

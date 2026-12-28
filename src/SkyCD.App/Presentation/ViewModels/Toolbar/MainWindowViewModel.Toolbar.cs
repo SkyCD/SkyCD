@@ -96,7 +96,7 @@ public partial class MainWindowViewModel
     private static IReadOnlyList<ToolbarItemDocument> PluginDefaultLayout(RegisteredToolbar toolbar) =>
         toolbar.Buttons.Select(button => ToolbarItemDocument.Command(button.CommandId)).ToArray();
 
-    private IReadOnlyList<MainMenuItemViewModel> BuildToolbarMenuItems()
+    internal IReadOnlyList<MainMenuItemViewModel> BuildToolbarMenuItems()
     {
         MainMenuItemViewModel Item(string id, string title) =>
             ResolveMenuAction<ToolbarVisibilityMenuItem>().ForToolbar(new ToolbarVisibilityMenuItem.Toolbar(id, title),

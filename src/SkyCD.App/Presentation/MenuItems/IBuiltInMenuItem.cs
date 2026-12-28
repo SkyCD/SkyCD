@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -42,6 +43,32 @@ internal static class MenuItemPresentation
         item is not IUserInterfaceCommand { ShowIconInMenu: false } && item.Icon is { Length: > 0 } artwork
             ? artwork
             : null;
+
+    internal static MainMenuItemViewModel Separator()
+    {
+        return new MainMenuItemViewModel { Header = "-" };
+    }
+
+    internal static IReadOnlyList<MainMenuItemViewModel> NormalizeMenuSeparators(IEnumerable<MainMenuItemViewModel> items)
+    {
+        var result = new List<MainMenuItemViewModel>();
+        foreach (var item in items)
+        {
+            if (item.Header == "-" && (result.Count == 0 || result[^1].Header == "-"))
+            {
+                continue;
+            }
+
+            result.Add(item);
+        }
+
+        if (result.Count > 0 && result[^1].Header == "-")
+        {
+            result.RemoveAt(result.Count - 1);
+        }
+
+        return result;
+    }
 
     internal static MainMenuItemViewModel ToMenuItem(this IBuiltInMenuItem item, MainWindowViewModel catalogViewModel) => new()
     {

@@ -19,7 +19,6 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.MenuItems.View;
-using SkyCD.Presentation.Menus;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
@@ -2249,23 +2248,17 @@ public class MainWindowViewModelTests
         vm.SelectedTreeNode = target;
         vm.SelectedBrowserItems = Array.Empty<CatalogDocument>();
         vm.ActivePane = ActivePane.Browser;
-        var manager = new MenuExtensionManager([new BuiltInMenu(vm)]);
-        Assert.IsType<DeleteCatalogItemsCommand>(Assert.Single(manager.GetMenuContributions(IBuiltInMenuItem.Edit)));
-        var catalog = new CatalogItemCollection([]);
-        var contributions = manager.GetContextMenuContributions()
-            .Where(item => rename ? item is RenameCatalogItemCommand : item is DeleteCatalogItemsCommand)
-            .ToArray();
-        var browserItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Browser);
-        var treeItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Tree);
-        Assert.False(treeItem is IMenuPluginCapability);
+        Assert.Single(vm.EditMenuItems, item => item.BuiltInItem is DeleteCatalogItemsCommand);
+        var browserItem = Assert.Single(vm.BrowserContextMenuItems, item =>
+            rename ? item.BuiltInItem is RenameCatalogItemCommand : item.BuiltInItem is DeleteCatalogItemsCommand);
+        var treeItem = Assert.Single(vm.TreeContextMenuItems, item =>
+            rename ? item.BuiltInItem is RenameCatalogItemCommand : item.BuiltInItem is DeleteCatalogItemsCommand);
 
-        Assert.False(await manager.IsEnabledAsync(browserItem, catalog, []));
-        Assert.True(await manager.IsEnabledAsync(treeItem, catalog, []));
+        Assert.False(browserItem.Command!.CanExecute(null));
+        var command = Assert.IsAssignableFrom<IAsyncRelayCommand>(treeItem.Command);
+        Assert.True(command.CanExecute(null));
+        await command.ExecuteAsync(null);
 
-        var result = await manager.ExecuteAsync(treeItem.CommandId, catalog, [], TimeSpan.FromSeconds(5),
-            fromContextMenu: true);
-
-        Assert.True(result.Success, result.Error);
         if (rename)
         {
             Assert.True(target.IsRenaming);
