@@ -7,9 +7,11 @@ using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
 
 namespace SkyCD.Presentation.Menus;
 
-internal sealed class ViewMenu(MainWindowViewModel catalogViewModel)
+internal sealed class ViewMenu(MainWindowViewModel catalogViewModel) : ITopLevelMenu
 {
-    internal MainMenuItemViewModel Build() => new()
+    public int Order => 2;
+
+    public MainMenuItemViewModel Build() => new()
     {
         Key = "View",
         Header = LocalizationService.Current.Get(AppUiKeys.ViewMenu),

@@ -7,9 +7,9 @@ using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
 
 namespace SkyCD.Presentation.Menus;
 
-internal sealed class DetailsHeaderMenu(MainWindowViewModel catalogViewModel)
+internal sealed class DetailsHeaderMenu(MainWindowViewModel catalogViewModel) : ICatalogContextMenu
 {
-    internal IReadOnlyList<MainMenuItemViewModel> Build() =>
+    public IReadOnlyList<MainMenuItemViewModel> Build() =>
     [
         ..DetailsColumnsCatalog.All.Select(definition => catalogViewModel.ResolveMenuAction<ToggleDetailsColumnVisibilityCommand>()
             .ForColumn(definition).ToMenuItem(catalogViewModel)),

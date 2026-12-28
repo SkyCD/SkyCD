@@ -2218,6 +2218,14 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void BuiltInMainMenus_AreDiscoveredInTheirDeclaredOrder()
+    {
+        using var vm = CreateViewModel();
+
+        Assert.Equal(["File", "Edit", "View", "Tools", "Help"], vm.TopMenuItems.Select(menu => menu.Key));
+    }
+
+    [Fact]
     public void EditMenu_SearchPluginContributionAppearsBetweenFindAndProperties()
     {
         using var vm = CreateViewModel();

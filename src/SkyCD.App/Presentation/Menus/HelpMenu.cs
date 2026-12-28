@@ -8,9 +8,11 @@ using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
 
 namespace SkyCD.Presentation.Menus;
 
-internal sealed class HelpMenu(MainWindowViewModel catalogViewModel)
+internal sealed class HelpMenu(MainWindowViewModel catalogViewModel) : ITopLevelMenu
 {
-    internal MainMenuItemViewModel Build() => new()
+    public int Order => 4;
+
+    public MainMenuItemViewModel Build() => new()
     {
         Key = "Help",
         Header = LocalizationService.Current.Get(AppUiKeys.HelpMenu),

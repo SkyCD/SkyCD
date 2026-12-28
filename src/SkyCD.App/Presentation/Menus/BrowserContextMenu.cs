@@ -10,9 +10,9 @@ using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
 
 namespace SkyCD.Presentation.Menus;
 
-internal sealed class BrowserContextMenu(MainWindowViewModel catalogViewModel)
+internal sealed class BrowserContextMenu(MainWindowViewModel catalogViewModel) : ICatalogContextMenu
 {
-    internal IReadOnlyList<MainMenuItemViewModel> Build()
+    public IReadOnlyList<MainMenuItemViewModel> Build()
     {
         return NormalizeMenuSeparators(
         [

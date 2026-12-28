@@ -7,11 +7,13 @@ using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
 
 namespace SkyCD.Presentation.Menus;
 
-internal sealed class EditMenu(MainWindowViewModel catalogViewModel)
+internal sealed class EditMenu(MainWindowViewModel catalogViewModel) : ITopLevelMenu
 {
     internal const string SearchLocation = "Edit.Search";
 
-    internal MainMenuItemViewModel Build() => new()
+    public int Order => 1;
+
+    public MainMenuItemViewModel Build() => new()
     {
         Key = "Edit",
         Header = LocalizationService.Current.Get(AppUiKeys.EditMenu),

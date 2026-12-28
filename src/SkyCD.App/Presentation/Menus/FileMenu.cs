@@ -9,9 +9,11 @@ using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
 
 namespace SkyCD.Presentation.Menus;
 
-internal sealed class FileMenu(MainWindowViewModel catalogViewModel)
+internal sealed class FileMenu(MainWindowViewModel catalogViewModel) : ITopLevelMenu
 {
-    internal MainMenuItemViewModel Build() => new()
+    public int Order => 0;
+
+    public MainMenuItemViewModel Build() => new()
     {
         Key = "File",
         Header = LocalizationService.Current.Get(AppUiKeys.FileMenu),

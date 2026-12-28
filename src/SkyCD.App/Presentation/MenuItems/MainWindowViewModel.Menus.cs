@@ -112,8 +112,8 @@ public partial class MainWindowViewModel
     private void RebuildMenuItems()
     {
         topMenuItems = BuildTopMenuItems();
-        ReplaceMenuItems(browserContextMenuItems, BuildBrowserContextMenuItems());
-        ReplaceMenuItems(treeContextMenuItems, BuildTreeContextMenuItems());
+        ReplaceMenuItems(browserContextMenuItems, BuildContextMenuItems<BrowserContextMenu>());
+        ReplaceMenuItems(treeContextMenuItems, BuildContextMenuItems<TreeContextMenu>());
         RefreshDetailsHeaderMenuItems();
     }
 
@@ -165,14 +165,10 @@ public partial class MainWindowViewModel
 
     private IReadOnlyList<MainMenuItemViewModel> BuildTopMenuItems()
     {
-        var menuItems = new List<MainMenuItemViewModel>
-        {
-            catalogActionScope.Resolve<FileMenu>().Build(),
-            catalogActionScope.Resolve<EditMenu>().Build(),
-            catalogActionScope.Resolve<ViewMenu>().Build(),
-            catalogActionScope.Resolve<ToolsMenu>().Build(),
-            catalogActionScope.Resolve<HelpMenu>().Build()
-        };
+        var menuItems = catalogActionScope.ResolveMany<ITopLevelMenu>()
+            .OrderBy(menu => menu.Order)
+            .Select(menu => menu.Build())
+            .ToList();
 
         var contributions = menuExtensionManager.GetMenuContributions();
         menuItems.AddRange(BuildContributedMenuItems(contributions.Where(item => string.IsNullOrEmpty(item.Location)), false));
@@ -381,15 +377,15 @@ public partial class MainWindowViewModel
             .ToList();
     }
 
-    private IReadOnlyList<MainMenuItemViewModel> BuildBrowserContextMenuItems() =>
-        AttachContextMenuItems(catalogActionScope.Resolve<BrowserContextMenu>().Build());
+    private IReadOnlyList<MainMenuItemViewModel> BuildContextMenuItems<TMenu>() where TMenu : ICatalogContextMenu =>
+        AttachContextMenuItems(catalogActionScope.Resolve<TMenu>().Build());
 
     internal void RefreshFeatureContextMenus()
     {
         lock (viewRefreshLock)
         {
-            ReplaceMenuItems(browserContextMenuItems, BuildBrowserContextMenuItems());
-            ReplaceMenuItems(treeContextMenuItems, BuildTreeContextMenuItems());
+            ReplaceMenuItems(browserContextMenuItems, BuildContextMenuItems<BrowserContextMenu>());
+            ReplaceMenuItems(treeContextMenuItems, BuildContextMenuItems<TreeContextMenu>());
             OnPropertyChanged(nameof(BrowserContextMenuItems));
             OnPropertyChanged(nameof(TreeContextMenuItems));
         }
@@ -400,7 +396,7 @@ public partial class MainWindowViewModel
     {
         lock (viewRefreshLock)
         {
-            ReplaceMenuItems(treeContextMenuItems, BuildTreeContextMenuItems());
+            ReplaceMenuItems(treeContextMenuItems, BuildContextMenuItems<TreeContextMenu>());
         }
         _ = RefreshPluginMenuStateAsync();
     }
@@ -439,9 +435,6 @@ public partial class MainWindowViewModel
     internal IReadOnlyList<MainMenuItemViewModel> BuildFeatureMenuGroups() =>
         BuildContributedMenuItems(menuExtensionManager.GetContextMenuContributions()
             .Where(item => string.IsNullOrEmpty(item.Location)), true);
-
-    private IReadOnlyList<MainMenuItemViewModel> BuildTreeContextMenuItems() =>
-        AttachContextMenuItems(catalogActionScope.Resolve<TreeContextMenu>().Build());
 
     internal IReadOnlyList<MainMenuItemViewModel> BuildStatusMenuItems()
     {

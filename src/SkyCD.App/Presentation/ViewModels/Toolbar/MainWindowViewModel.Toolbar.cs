@@ -29,7 +29,7 @@ public partial class MainWindowViewModel
     private readonly List<string> bottomToolbarIds = [];
     private readonly Dictionary<string, ToolbarPositionDocument> toolbarPositions = new(StringComparer.OrdinalIgnoreCase);
 
-    internal FileToolbar BuiltInFileToolbar => catalogActionScope.Resolve<FileToolbar>();
+    internal IBuiltInToolbar BuiltInFileToolbar => catalogActionScope.Resolve<FileToolbar>();
 
     public IReadOnlyList<RegisteredToolbar> PluginToolbars =>
         (catalogFeatures?.GetToolbars() ?? [])

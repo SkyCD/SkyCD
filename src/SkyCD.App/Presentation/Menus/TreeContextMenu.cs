@@ -11,9 +11,9 @@ using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
 
 namespace SkyCD.Presentation.Menus;
 
-internal sealed class TreeContextMenu(MainWindowViewModel catalogViewModel)
+internal sealed class TreeContextMenu(MainWindowViewModel catalogViewModel) : ICatalogContextMenu
 {
-    internal IReadOnlyList<MainMenuItemViewModel> Build()
+    public IReadOnlyList<MainMenuItemViewModel> Build()
     {
         return NormalizeMenuSeparators(
         [
