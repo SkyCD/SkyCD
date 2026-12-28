@@ -2,12 +2,10 @@ using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
-using SkyCD.Core.Diagnostics;
 using SkyCD.App.PluginHost;
 using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Core.Localization;
-using SkyCD.Plugin.Host.Modal;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -203,7 +201,6 @@ public partial class MainWindow
             {
                 newCatalog = MainWindowViewModel.CreateNewCatalog(window.repositoryManager, vm.MenuActionServices);
                 newCatalog.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
-                newCatalog.RefreshPluginModalServices(ServiceProvider.Resolve<ModalExtensionManager>());
                 App.RefreshMediaServices(newCatalog);
                 newCatalog.RefreshMetadataWorkflow(ServiceProvider.Resolve<MediaExtensionManager>());
                 newCatalog.RefreshContentFilterServices(ServiceProvider.Resolve<ContentFilterExtensionManager>());
@@ -404,8 +401,7 @@ public partial class MainWindow
             }
             catch (Exception ex) when (!saveAs && ex is UnsupportedFileFormatException or FileFormatReadOnlyException)
             {
-                window.logger.LogWarning("Catalog save format is unavailable: {Details}",
-                    DiagnosticSecretMasker.Sanitize(ex.ToString()));
+                window.logger.LogWarning(ex, "Catalog save format is unavailable.");
                 var chooseNewFormat = await QuestionDialog.AskAsync(
                     LocalizationService.Current.Get(TextKeys.SaveCatalog),
                     LocalizationService.Current.Get(TextKeys.FailedToSaveCatalogFormatUnavailable),
@@ -419,7 +415,7 @@ public partial class MainWindow
             }
             catch (CatalogSaveStagingException ex)
             {
-                window.logger.LogError("Catalog save failed: {Details}", DiagnosticSecretMasker.Sanitize(ex.ToString()));
+                window.logger.LogError(ex, "Catalog save failed.");
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(
                     TextKeys.FailedToSaveCatalogStaging, ex.DirectoryPath));
                 if (!saveAs)
@@ -431,7 +427,7 @@ public partial class MainWindow
             }
             catch (CatalogSaveIOException ex)
             {
-                window.logger.LogError("Catalog save failed: {Details}", DiagnosticSecretMasker.Sanitize(ex.ToString()));
+                window.logger.LogError(ex, "Catalog save failed.");
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(
                     OperatingSystem.IsWindows()
                         ? TextKeys.FailedToSaveCatalogAccessDenied
@@ -446,7 +442,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                window.logger.LogError("Catalog save failed: {Details}", DiagnosticSecretMasker.Sanitize(ex.ToString()));
+                window.logger.LogError(ex, "Catalog save failed.");
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToSaveCatalog,
                     DescribeCatalogFileFailure(ex) ?? LocalizationService.Current.DescribeException(ex)));
                 return false;
@@ -645,7 +641,6 @@ public partial class MainWindow
                         return new MainWindowViewModel(window.repositoryManager, vm.MenuActionServices);
                     }, progress);
                 reloadedViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
-                reloadedViewModel.RefreshPluginModalServices(ServiceProvider.Resolve<ModalExtensionManager>());
                 reloadedViewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());
                 App.RefreshMediaServices(reloadedViewModel);
                 var options = window.LoadAppOptions();
@@ -694,8 +689,7 @@ public partial class MainWindow
             }
             catch (Exception exception)
             {
-                window.logger.LogError("Catalog open failed ({Extension}): {Details}",
-                    extension, DiagnosticSecretMasker.Sanitize(exception.ToString()));
+                window.logger.LogError(exception, "Catalog open failed ({Extension}).", extension);
                 throw;
             }
             finally

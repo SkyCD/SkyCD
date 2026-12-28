@@ -1,4 +1,3 @@
-using SkyCD.Core.Diagnostics;
 using SkyCD.Core.Localization;
 using SkyCD.Presentation.Localization;
 using System;
@@ -531,7 +530,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
             {
                 loggedStage = report.StageName;
                 logger.LogInformation("Catalog add {OperationId} entered stage {Stage}.",
-                    operationId, DiagnosticSecretMasker.Sanitize(report.StageName));
+                    operationId, report.StageName);
             }
 
             pendingReport = MergePendingReport(pendingReport, report);

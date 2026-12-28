@@ -28,7 +28,7 @@ public sealed class OptionsDragPreviewTests
         const string label = "Durchsuchbare Katalogeinträge anzeigen";
         using var vm = new OptionsDialogViewModel(["English"]);
         var toolbar = new ToolbarCustomizationViewModel(
-            [new ToolbarCommandDescriptor { Id = "search", Label = label, Category = "Catalog", Command = new RelayCommand(() => { }) }],
+            [new ToolbarConfiguratorItem { Id = "search", Label = label, Category = "Catalog" }],
             [ToolbarItemDocument.Separator()]);
         vm.SetToolbarCustomization([new ToolbarCustomizationTarget("main", "Main", toolbar)], "main");
         var window = ShowOptions(vm, "toolbar", dark);

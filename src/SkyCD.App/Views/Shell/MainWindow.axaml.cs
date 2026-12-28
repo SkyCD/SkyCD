@@ -1,8 +1,8 @@
 using NuGet.Versioning;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
-using SkyCD.Core.Diagnostics;
 using SkyCD.Core.Media;
+using SkyCD.Logging;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

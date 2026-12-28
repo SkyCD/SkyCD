@@ -1,3 +1,4 @@
+using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -79,11 +80,12 @@ public sealed class CatalogFindTests
     {
         using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(Documents);
 
-        catalog.ToggleQuickFilterCommand.Execute(null);
+        var toggle = catalog.ToolbarCommands().Single(button => button.Button.CommandId == FindCatalogItemsCommand.Id).Command;
+        toggle.Execute(null);
         Assert.True(catalog.IsQuickFilterOpen);
 
         catalog.QuickFindQuery = "sunset";
-        catalog.ToggleQuickFilterCommand.Execute(null);
+        toggle.Execute(null);
         Assert.False(catalog.IsQuickFilterOpen);
         Assert.Equal(string.Empty, catalog.QuickFindQuery);
         Assert.False(catalog.SearchWholeCatalog);

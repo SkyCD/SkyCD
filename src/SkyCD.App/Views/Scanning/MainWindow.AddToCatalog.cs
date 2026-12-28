@@ -1,4 +1,4 @@
-using SkyCD.Core.Diagnostics;
+using SkyCD.Logging;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 
 using System;

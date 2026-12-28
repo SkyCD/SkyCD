@@ -86,12 +86,6 @@ public sealed class MenuExtensionManager
         }
     }
 
-    internal MenuExtensionManager WithCapabilities(IEnumerable<IMenuPluginCapability> additionalCapabilities)
-    {
-        var combined = capabilities.Union<IMenuPluginCapability>(additionalCapabilities, ReferenceEqualityComparer.Instance).ToArray();
-        return combined.Length == capabilities.Count ? this : new(combined, logger, translateException);
-    }
-
     public MenuExtensionManager Refresh() => new(capabilities, logger, translateException);
 
     public IReadOnlyList<IPositionedMenuItem> GetMenuContributions(string? location = null) =>

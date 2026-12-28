@@ -1,3 +1,6 @@
+using SkyCD.Presentation.UserInterfaceCommands.View;
+using SkyCD.Presentation.UserInterfaceCommands.File;
+using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using System.Linq;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
@@ -17,11 +20,11 @@ public class ToolbarToggleStateTests
 
         var commands = vm.ToolbarCommands();
 
-        var statusBar = Assert.Single(commands, command => command.Id == ToolbarCommandIds.StatusBar);
-        var details = Assert.Single(commands, command => command.Id == ToolbarCommandIds.ViewDetails);
-        var tiles = Assert.Single(commands, command => command.Id == ToolbarCommandIds.ViewTiles);
-        var find = Assert.Single(commands, command => command.Id == ToolbarCommandIds.Find);
-        var newCatalog = Assert.Single(commands, command => command.Id == ToolbarCommandIds.NewCatalog);
+        var statusBar = Assert.Single(commands, command => command.Button.CommandId == ToggleStatusBarCommand.Id);
+        var details = Assert.Single(commands, command => command.Button.CommandId == ShowDetailsViewCommand.Id);
+        var tiles = Assert.Single(commands, command => command.Button.CommandId == ShowTilesCommand.Id);
+        var find = Assert.Single(commands, command => command.Button.CommandId == FindCatalogItemsCommand.Id);
+        var newCatalog = Assert.Single(commands, command => command.Button.CommandId == NewCatalogCommand.Id);
 
         Assert.True(statusBar.IsToggle);
         Assert.True(statusBar.IsChecked);
@@ -42,18 +45,18 @@ public class ToolbarToggleStateTests
         var raised = 0;
         vm.ToolbarStateChanged += (_, _) => raised++;
 
-        var find = vm.ToolbarCommands().Single(command => command.Id == ToolbarCommandIds.Find);
+        var find = vm.ToolbarCommands().Single(command => command.Button.CommandId == FindCatalogItemsCommand.Id);
         Assert.False(find.IsChecked);
 
         vm.FindCatalogCommand.Execute(null);
 
         Assert.True(vm.IsQuickFilterOpen);
-        Assert.True(vm.ToolbarCommands().Single(command => command.Id == ToolbarCommandIds.Find).IsChecked);
+        Assert.True(vm.ToolbarCommands().Single(command => command.Button.CommandId == FindCatalogItemsCommand.Id).IsChecked);
         Assert.Equal(1, raised);
 
         vm.CloseQuickFilterCommand.Execute(null);
 
-        Assert.False(vm.ToolbarCommands().Single(command => command.Id == ToolbarCommandIds.Find).IsChecked);
+        Assert.False(vm.ToolbarCommands().Single(command => command.Button.CommandId == FindCatalogItemsCommand.Id).IsChecked);
         Assert.Equal(2, raised);
     }
 
@@ -67,12 +70,12 @@ public class ToolbarToggleStateTests
 
         var commands = vm.ToolbarCommands();
 
-        Assert.False(commands.Single(command => command.Id == ToolbarCommandIds.StatusBar).IsChecked);
-        Assert.True(commands.Single(command => command.Id == ToolbarCommandIds.ViewTiles).IsChecked);
-        Assert.False(commands.Single(command => command.Id == ToolbarCommandIds.ViewDetails).IsChecked);
+        Assert.False(commands.Single(command => command.Button.CommandId == ToggleStatusBarCommand.Id).IsChecked);
+        Assert.True(commands.Single(command => command.Button.CommandId == ShowTilesCommand.Id).IsChecked);
+        Assert.False(commands.Single(command => command.Button.CommandId == ShowDetailsViewCommand.Id).IsChecked);
         Assert.Single(
             commands,
-            command => command.Id.StartsWith("view-", System.StringComparison.Ordinal) && command.IsChecked);
+            command => command.IsToggle && command.IsChecked);
     }
 
     [Fact]

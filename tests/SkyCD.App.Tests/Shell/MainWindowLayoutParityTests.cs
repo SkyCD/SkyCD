@@ -1,3 +1,4 @@
+using SkyCD.Presentation.UserInterfaceCommands.File;
 using System.Linq;
 using SkyCD.Presentation.Icons;
 using SkyCD.Presentation.ViewModels;
@@ -69,12 +70,12 @@ public class MainWindowLayoutParityTests
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
         using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var toolbarCommands = catalog.ToolbarCommands().ToDictionary(command => command.Id);
+        var toolbarCommands = catalog.ToolbarCommands().ToDictionary(command => command.Button.CommandId);
 
         // Issue #933 replaced the three legacy PNGs with project-owned vector glyphs for every command.
-        Assert.Same(BuiltInToolbarArtwork.NewCatalog, toolbarCommands[ToolbarCommandIds.NewCatalog].Icon);
-        Assert.Same(BuiltInToolbarArtwork.OpenCatalog, toolbarCommands[ToolbarCommandIds.OpenCatalog].Icon);
-        Assert.Same(BuiltInToolbarArtwork.SaveCatalog, toolbarCommands[ToolbarCommandIds.SaveCatalog].Icon);
+        Assert.Same(BuiltInToolbarArtwork.NewCatalog, toolbarCommands[NewCatalogCommand.Id].Button.Icon);
+        Assert.Same(BuiltInToolbarArtwork.OpenCatalog, toolbarCommands[OpenCatalogCommand.Id].Button.Icon);
+        Assert.Same(BuiltInToolbarArtwork.SaveCatalog, toolbarCommands[SaveCatalogCommand.Id].Button.Icon);
 
         // Ensure 68-DIP minwidth override and wide padding were removed from the view
         Assert.DoesNotContain("MinWidth=\"68\"", xaml, StringComparison.Ordinal);
@@ -110,10 +111,10 @@ public class MainWindowLayoutParityTests
         var appCode = ReadRepoFile("src", "SkyCD.App", "Views", "Toolbar", "MainWindow.Toolbar.cs");
 
         // Issue #1004: a toggle changed from the menu or a shortcut updates the rendered button in place.
-        Assert.Contains("IsToggle = descriptor.IsToggle", appCode, StringComparison.Ordinal);
-        Assert.Contains("IsChecked = descriptor.IsChecked", appCode, StringComparison.Ordinal);
+        Assert.Contains("IsToggle = binding.IsToggle", appCode, StringComparison.Ordinal);
+        Assert.Contains("IsChecked = binding.IsChecked", appCode, StringComparison.Ordinal);
         Assert.Contains("subscribedViewModel.ToolbarStateChanged += OnToolbarStateChanged;", wiring, StringComparison.Ordinal);
-        Assert.Contains("MainToolbar.SetCheckedState(command.Id, command.IsChecked);", appCode, StringComparison.Ordinal);
+        Assert.Contains("MainToolbar.SetCheckedState(command.Button.CommandId, command.IsChecked);", appCode, StringComparison.Ordinal);
     }
 
     private static string ReadRepoFile(params string[] parts)
