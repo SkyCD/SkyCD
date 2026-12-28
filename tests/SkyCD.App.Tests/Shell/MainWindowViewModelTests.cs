@@ -20,6 +20,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.MenuItems.Edit;
 using SkyCD.Presentation.MenuItems.View;
+using SkyCD.Presentation.Menus;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
@@ -2248,13 +2249,15 @@ public class MainWindowViewModelTests
         vm.SelectedTreeNode = target;
         vm.SelectedBrowserItems = Array.Empty<CatalogDocument>();
         vm.ActivePane = ActivePane.Browser;
-        var manager = new MenuExtensionManager(rename
-            ? RenameMenuItem.Create(vm)
-            : DeleteCatalogItemsCommand.Create(vm));
+        var manager = new MenuExtensionManager([new BuiltInMenu(vm)]);
+        Assert.IsType<DeleteCatalogItemsCommand>(Assert.Single(manager.GetMenuContributions(IBuiltInMenuItem.Edit)));
         var catalog = new CatalogItemCollection([]);
-        var contributions = manager.GetContextMenuContributions();
+        var contributions = manager.GetContextMenuContributions()
+            .Where(item => rename ? item is RenameMenuItem : item is DeleteCatalogItemsCommand)
+            .ToArray();
         var browserItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Browser);
         var treeItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Tree);
+        Assert.False(treeItem is IMenuPluginCapability);
 
         Assert.False(await manager.IsEnabledAsync(browserItem, catalog, []));
         Assert.True(await manager.IsEnabledAsync(treeItem, catalog, []));

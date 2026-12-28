@@ -11,13 +11,12 @@ using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
-using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
 using SkyCD.Presentation.MenuItems;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
-internal sealed class DeleteCatalogItemsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel) : IContextualMenuItem, IUserInterfaceCommand, IBuiltInToolbarButton, IMenuPluginCapability
+internal sealed class DeleteCatalogItemsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel) : IContextualMenuItem, IUserInterfaceCommand, IBuiltInToolbarButton
 {
     internal enum Placement
     {
@@ -35,7 +34,6 @@ internal sealed class DeleteCatalogItemsCommand(ILocalizationService localizer, 
         Placement.Tree => "skycd.delete.tree",
         _ => ToolbarCommandIds.DeleteItem
     };
-    public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => placement == Placement.Edit ? [] : [this];
     public string? Description => localizer.Get("core.menu.commands.delete_item");
     public byte[] Icon => BuiltInToolbarArtwork.DeleteItem;
     public string InputGesture => "Delete";
@@ -45,7 +43,6 @@ internal sealed class DeleteCatalogItemsCommand(ILocalizationService localizer, 
         Placement.Tree => IBuiltInMenuItem.Tree,
         _ => IBuiltInMenuItem.Edit
     };
-    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => placement == Placement.Edit ? [this] : [];
     public int Order => 20;
     public object? Parameter => placement switch
     {
@@ -79,13 +76,6 @@ internal sealed class DeleteCatalogItemsCommand(ILocalizationService localizer, 
         placement = targetPlacement;
         return this;
     }
-
-    internal static IReadOnlyCollection<IMenuPluginCapability> Create(MainWindowViewModel catalogViewModel) =>
-    [
-        catalogViewModel.ResolveMenuAction<DeleteCatalogItemsCommand>().AtPlacement(Placement.Edit),
-        catalogViewModel.ResolveMenuAction<DeleteCatalogItemsCommand>().AtPlacement(Placement.Browser),
-        catalogViewModel.ResolveMenuAction<DeleteCatalogItemsCommand>().AtPlacement(Placement.Tree)
-    ];
 
     internal async Task DeleteSelectionAsync(object? parameter)
     {

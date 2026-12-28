@@ -14,6 +14,7 @@ using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MenuItems;
+using SkyCD.Presentation.Menus;
 using SkyCD.Presentation.MenuItems.Edit;
 using SkyCD.Presentation.MenuItems.File;
 using SkyCD.Presentation.MenuItems.Help;
@@ -34,7 +35,6 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class MainWindowViewModel
 {
     private const string EditSearchMenuLocation = "Edit.Search";
-    private IReadOnlyList<IMenuPluginCapability>? builtInMenuCapabilities;
 
     private readonly IResolverContext catalogActionScope;
     internal IResolverContext MenuActionServices { get; }
@@ -50,11 +50,7 @@ public partial class MainWindowViewModel
         catalogActionScope.Resolve<TAction>();
 
     private MenuExtensionManager RegisterBuiltInMenuActions(MenuExtensionManager manager) =>
-        manager.WithCapabilities(builtInMenuCapabilities ??=
-        [
-            ..RenameMenuItem.Create(this),
-            ..DeleteCatalogItemsCommand.Create(this)
-        ]);
+        manager.WithCapabilities([catalogActionScope.Resolve<BuiltInMenu>()]);
 
     private readonly ConditionalWeakTable<IBuiltInMenuItem, IAsyncRelayCommand> builtInMenuCommands = new();
 

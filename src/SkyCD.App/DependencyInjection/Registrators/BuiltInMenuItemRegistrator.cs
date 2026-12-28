@@ -2,6 +2,7 @@ using SkyCD.Presentation.Toolbars;
 using System.Linq;
 using DryIoc;
 using SkyCD.Presentation.MenuItems;
+using SkyCD.Presentation.Menus;
 
 namespace SkyCD.App.DependencyInjection.Registrators;
 
@@ -9,6 +10,7 @@ internal static class BuiltInMenuItemRegistrator
 {
     internal static void RegisterServices(IRegistrator registrator)
     {
+        registrator.Register<BuiltInMenu>(Reuse.Scoped);
         var contract = typeof(IBuiltInMenuItem);
         foreach (var action in contract.Assembly.GetTypes()
                      .Where(type => type.IsClass && !type.IsAbstract && contract.IsAssignableFrom(type)))
