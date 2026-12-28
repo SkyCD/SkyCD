@@ -1,6 +1,5 @@
 using NuGet.Versioning;
 using System.Reflection;
-using SkyCD.Core.Diagnostics;
 using SkyCD.App.DependencyInjection;
 using System;
 using System.Collections.Generic;
