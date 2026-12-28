@@ -28,7 +28,8 @@ public sealed class BuiltInToolbarTests
         Assert.Equal(menu.CommandId, add.CommandId);
         Assert.Equal(menu.Title, add.Title);
         Assert.Equal(menu.Description, add.Description);
-        Assert.Empty(menu.Icon);
+        Assert.Same(menu.Icon, add.Icon);
+        Assert.Null(Assert.Single(first.EditMenuItems, item => ReferenceEquals(item.BuiltInItem, shared)).Icon);
         Assert.NotEmpty(add.Icon);
         Assert.DoesNotContain(toolbar.Buttons, button => button.CommandId == "skycd.about");
         var addCommand = Assert.IsAssignableFrom<IAsyncRelayCommand>(

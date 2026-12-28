@@ -15,6 +15,8 @@ internal abstract class BuiltInMenuToolbarAction(
     string toolbarCategoryKey, byte[] artwork)
     : BuiltInMenuItem(commandId, titleKey, location, localizer), IUserInterfaceCommand, IBuiltInToolbarButton
 {
+    public override byte[] Icon => artwork;
+    public virtual bool ShowIconInMenu => false;
     protected virtual bool ToolbarChecked => false;
     protected virtual bool ToolbarToggle => false;
 
@@ -22,8 +24,6 @@ internal abstract class BuiltInMenuToolbarAction(
     string IBuiltInToolbarButton.Category => MnemonicText.Strip(Localizer.Get(toolbarCategoryKey));
     bool IBuiltInToolbarButton.IsChecked => ToolbarChecked;
     bool IBuiltInToolbarButton.IsToggle => ToolbarToggle;
-    byte[] IToolbarButton.Icon => artwork;
-    byte[] IUserInterfaceCommand.ToolbarIcon => artwork;
 
     Task IToolbarButton.ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken) => ExecuteFromToolbarAsync(catalog, selection, cancellationToken);

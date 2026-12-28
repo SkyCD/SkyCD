@@ -42,7 +42,7 @@ internal static class BuiltInMenuItemPresentation
         Key = item.Key,
         Header = item.Title,
         Description = item.Description,
-        Icon = item.DisplayIcon ?? (item.Icon is { Length: > 0 } artwork ? artwork : null),
+        Icon = item.DisplayIcon ?? (item.ShowIconInMenu && item.Icon is { Length: > 0 } artwork ? artwork : null),
         BuiltInItem = item,
         Command = catalogViewModel.GetBuiltInMenuCommand(item),
         CommandParameter = item.Parameter,

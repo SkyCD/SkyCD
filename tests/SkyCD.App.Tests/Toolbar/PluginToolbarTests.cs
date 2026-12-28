@@ -206,6 +206,8 @@ public sealed class PluginToolbarTests
         var menu = Assert.Single(vm.FileMenuItems, item => item.Key == $"file_plugin_{toolbar.Id}");
         var command = Assert.IsAssignableFrom<IAsyncRelayCommand>(toolbar.Command);
 
+        Assert.Null(menu.Icon);
+        Assert.NotEmpty(Assert.IsType<byte[]>(toolbar.Icon));
         Assert.True(menu.IsVisible);
         Assert.True(toolbar.IsVisible);
         Assert.True(menu.IsEnabled);
@@ -339,8 +341,9 @@ public sealed class PluginToolbarTests
         public bool IsActivated { get; set; }
         public string Location => "File";
         public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [this];
+        public bool ShowIconInMenu => false;
         public string Title => "Shared command";
-        public byte[] ToolbarIcon => ToolbarOnlyFeature.Artwork;
+        public byte[] Icon => ToolbarOnlyFeature.Artwork;
         public IReadOnlyList<IToolbar> Toolbars => [new TestToolbar("shared", "Shared", 0, [this])];
         public bool Visible { get; set; } = true;
 

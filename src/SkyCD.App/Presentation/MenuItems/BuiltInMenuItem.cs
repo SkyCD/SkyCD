@@ -17,7 +17,7 @@ internal abstract class BuiltInMenuItem(string commandId, string titleKey, strin
     public virtual object? DisplayIcon => null;
     public virtual bool Enabled => true;
     public virtual string? HotKey => InputGesture;
-    public byte[] Icon => [];
+    public virtual byte[] Icon => [];
     public virtual string? InputGesture => null;
     public virtual string? Key => null;
     public virtual string Location => location;
