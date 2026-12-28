@@ -123,24 +123,24 @@ public partial class AboutWindow : Window
         }
     }
 
-    private void OnCpuLoadChanged(object? sender, MetricReading<double?> reading)
+    private void OnCpuLoadChanged(object? sender, CpuLoad reading)
     {
         Dispatcher.UIThread.Post(() =>
         {
             if (IsSystemInfoSampling)
             {
-                subscribedViewModel?.ApplyCpuLoad(CachedCpuLoadSampler.Metrics.LatestCpuLoad?.Value);
+                subscribedViewModel?.ApplyCpuLoad(CachedCpuLoadSampler.Metrics.LatestCpuLoad?.Fraction);
             }
         });
     }
 
-    private void OnMemoryUsageChanged(object? sender, MetricReading<MemoryUsage> reading)
+    private void OnMemoryUsageChanged(object? sender, MemoryUsage reading)
     {
         Dispatcher.UIThread.Post(() =>
         {
             if (IsSystemInfoSampling)
             {
-                subscribedViewModel?.ApplyMemoryUsage(CachedCpuLoadSampler.Metrics.LatestMemoryUsage?.Value ?? default);
+                subscribedViewModel?.ApplyMemoryUsage(CachedCpuLoadSampler.Metrics.LatestMemoryUsage);
             }
         });
     }
@@ -167,8 +167,8 @@ public partial class AboutWindow : Window
 
         if (shouldSample)
         {
-            subscribedViewModel?.ApplyCpuLoad(CachedCpuLoadSampler.Metrics.LatestCpuLoad?.Value);
-            subscribedViewModel?.ApplyMemoryUsage(CachedCpuLoadSampler.Metrics.LatestMemoryUsage?.Value ?? default);
+            subscribedViewModel?.ApplyCpuLoad(CachedCpuLoadSampler.Metrics.LatestCpuLoad?.Fraction);
+            subscribedViewModel?.ApplyMemoryUsage(CachedCpuLoadSampler.Metrics.LatestMemoryUsage);
             subscribedViewModel?.RefreshProcessInfo();
         }
     }

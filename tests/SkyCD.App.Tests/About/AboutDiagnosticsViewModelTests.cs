@@ -67,13 +67,13 @@ public sealed class AboutDiagnosticsViewModelTests
         Assert.Equal(unavailable, vm.SystemMemoryUsage);
 
         vm.ApplyCpuLoad(0.25);
-        vm.ApplyMemoryUsage(new MemoryUsage(1024, 2048));
+        vm.ApplyMemoryUsage(new MemoryUsage(DateTimeOffset.UtcNow, 1024, 2048));
         Assert.Equal(25, vm.CpuPercent);
         Assert.Equal(50, vm.MemoryPercent);
         Assert.NotEqual(unavailable, vm.SystemMemoryUsage);
 
         vm.ApplyCpuLoad(null);
-        vm.ApplyMemoryUsage(default);
+        vm.ApplyMemoryUsage(null);
         Assert.Equal(unavailable, vm.CpuUsage);
         Assert.Equal(unavailable, vm.SystemMemoryUsage);
     }

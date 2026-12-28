@@ -121,7 +121,7 @@ public partial class AboutDialogViewModel : ObservableObject
         currentProcess = process ?? Process.GetCurrentProcess();
         RefreshStaticGroups();
         ApplyCpuLoad(null);
-        ApplyMemoryUsage(default);
+        ApplyMemoryUsage(null);
         RefreshProcessInfo();
     }
 
@@ -207,12 +207,12 @@ public partial class AboutDialogViewModel : ObservableObject
         CpuUsage = load is null ? unavailableText : $"{CpuPercent:0.0} %";
     }
 
-    internal void ApplyMemoryUsage(MemoryUsage memory)
+    internal void ApplyMemoryUsage(MemoryUsage? memory)
     {
         MemoryPercent = memory is { UsedBytes: { } used, TotalBytes: > 0 }
             ? Math.Clamp((double)used / memory.TotalBytes.Value * 100, 0, 100)
             : 0;
-        SystemMemoryUsage = memory.UsedBytes is { } bytes
+        SystemMemoryUsage = memory?.UsedBytes is { } bytes
             ? SizeFormatting.FormatAboutDialogBytes(bytes)
             : unavailableText;
     }
