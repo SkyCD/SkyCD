@@ -209,8 +209,8 @@ public partial class AboutDialogViewModel : ObservableObject
 
     internal void ApplyMemoryUsage(MemoryUsage? memory)
     {
-        MemoryPercent = memory is { UsedBytes: { } used, TotalBytes: > 0 }
-            ? Math.Clamp((double)used / memory.TotalBytes.Value * 100, 0, 100)
+        MemoryPercent = memory is { TotalBytes: > 0 }
+            ? Math.Clamp((double)memory.UsedBytes / memory.TotalBytes * 100, 0, 100)
             : 0;
         SystemMemoryUsage = memory?.UsedBytes is { } bytes
             ? SizeFormatting.FormatAboutDialogBytes(bytes)

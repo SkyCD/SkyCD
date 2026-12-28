@@ -34,7 +34,7 @@ public partial class AboutWindow : Window
     {
         this.openLink = openLink;
         InitializeComponent();
-        processInfoTimer.Tick += (_, _) => subscribedViewModel?.RefreshProcessInfo();
+        processInfoTimer.Tick += OnProcessInfoTick;
         DataContextChanged += OnDataContextChanged;
         Opened += OnOpened;
         Closed += OnClosed;
@@ -123,7 +123,7 @@ public partial class AboutWindow : Window
         }
     }
 
-    private void OnCpuLoadChanged(object? sender, CpuLoad reading)
+    private void OnCpuLoadChanged(object? sender, CpuLoadChangedEventArgs e)
     {
         Dispatcher.UIThread.Post(() =>
         {
@@ -134,7 +134,16 @@ public partial class AboutWindow : Window
         });
     }
 
-    private void OnMemoryUsageChanged(object? sender, MemoryUsage reading)
+    private void OnProcessInfoTick(object? sender, EventArgs e)
+    {
+        subscribedViewModel?.RefreshProcessInfo();
+        if (CachedCpuLoadSampler.Metrics.LatestMemoryUsage is null)
+        {
+            subscribedViewModel?.ApplyMemoryUsage(null);
+        }
+    }
+
+    private void OnMemoryUsageChanged(object? sender, MemoryUsageChangedEventArgs e)
     {
         Dispatcher.UIThread.Post(() =>
         {
