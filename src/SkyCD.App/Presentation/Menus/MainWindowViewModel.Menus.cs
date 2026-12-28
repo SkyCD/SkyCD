@@ -56,24 +56,27 @@ public partial class MainWindowViewModel
     private bool CanExecuteBuiltInAction(Type actionType) =>
         !isDisposed && !runningBuiltInActions.Contains(actionType);
 
-    internal Task ExecuteBuiltInMenuItemAsync(IBuiltInMenuItem item, CancellationToken cancellationToken) =>
-        ExecuteBuiltInActionAsync(item.GetType(), () => item.CanExecuteInMenu, item.IsEnabledAsync,
-            item.ExecuteAsync, cancellationToken);
+    private MenuCatalogSnapshot CreateBuiltInCommandCatalog() => new(() =>
+        (catalogRepository is not null ? catalogRepository.GetAll() : inMemoryCatalogEntries ?? [])
+        .Select(entry => ToCatalogItem(entry)).ToArray(), CurrentCatalogFormatId);
 
-    private async Task ExecuteBuiltInActionAsync(Type actionType, Func<bool> canExecute,
+    internal Task ExecuteBuiltInMenuItemAsync(IBuiltInMenuItem item, CancellationToken cancellationToken) =>
+        item.CanExecuteInMenu
+            ? ExecuteBuiltInActionAsync(item.GetType(), item.IsEnabledAsync, item.ExecuteAsync, cancellationToken)
+            : Task.CompletedTask;
+
+    private async Task ExecuteBuiltInActionAsync(Type actionType,
         Func<ICatalog, IReadOnlyCollection<CatalogItem>, Task<bool>> isEnabledAsync,
         Func<ICatalog, IReadOnlyCollection<CatalogItem>, CancellationToken, Task> executeAsync,
         CancellationToken cancellationToken)
     {
-        if (!CanExecuteBuiltInAction(actionType) || !canExecute())
+        if (!CanExecuteBuiltInAction(actionType))
         {
             return;
         }
 
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, builtInActionLifetime.Token);
-        using var catalog = new MenuCatalogSnapshot(() =>
-            (catalogRepository is not null ? catalogRepository.GetAll() : inMemoryCatalogEntries ?? [])
-            .Select(entry => ToCatalogItem(entry)).ToArray(), CurrentCatalogFormatId);
+        using var catalog = CreateBuiltInCommandCatalog();
         runningBuiltInActions.Add(actionType);
         try
         {

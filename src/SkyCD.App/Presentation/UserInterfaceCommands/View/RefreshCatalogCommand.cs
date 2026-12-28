@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
 using System;
 using System.Collections.Generic;
@@ -12,9 +13,10 @@ using SkyCD.Presentation.Menus;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
+[ToolbarCategory(AppUiKeys.ToolsMenu)]
 internal sealed class RefreshCatalogCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Refresh, TextKeys.Refresh, "View", localizer,
-        AppUiKeys.ToolsMenu, BuiltInToolbarArtwork.Refresh), IContextualMenuItem
+        BuiltInToolbarArtwork.Refresh), IContextualMenuItem
 {
     private object? activeRefreshProgress;
     private bool mainMenu;

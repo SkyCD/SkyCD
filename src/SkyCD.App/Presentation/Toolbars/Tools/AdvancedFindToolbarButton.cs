@@ -9,22 +9,25 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI.Modal;
+using SkyCD.SDK.UI.Toolbars;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.Toolbars.Tools;
 
+[ToolbarCategory(AppUiKeys.ToolsMenu)]
 internal sealed class AdvancedFindToolbarButton(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInToolbarButton(ToolbarCommandIds.AdvancedFind, AppUiKeys.ToolsMenu, TextKeys.AdvancedFind,
-        BuiltInToolbarArtwork.AdvancedFind, localizer)
+    : IToolbarButton
 {
     private const string ModalId = "skycd.advanced-search";
 
     private ModalExtensionManager? modalExtensions;
 
-    public override string? Description => Localizer.Get("core.menu.commands.advanced_find");
-    public override bool CanExecute => modalExtensions is not null;
+    public string CommandId => ToolbarCommandIds.AdvancedFind;
+    public string? Description => localizer.Get("core.menu.commands.advanced_find");
+    public byte[] Icon => BuiltInToolbarArtwork.AdvancedFind;
+    public string Title => localizer.Get(TextKeys.AdvancedFind);
 
-    public override async Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
+    public async Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -37,12 +40,12 @@ internal sealed class AdvancedFindToolbarButton(ILocalizationService localizer, 
             Timeout.InfiniteTimeSpan, cancellationToken);
         if (!result.Success && !result.Canceled)
         {
-            catalogViewModel.StatusText = Localizer.Format(TextKeys.AdvancedFindFailed, result.Error ?? string.Empty);
+            catalogViewModel.StatusText = localizer.Format(TextKeys.AdvancedFindFailed, result.Error ?? string.Empty);
         }
     }
 
-    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
-        Task.FromResult(CanExecute);
+    public Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(modalExtensions is not null);
 
     internal void UpdateModalServices(ModalExtensionManager manager) =>
         modalExtensions = manager.GetModalRegistrations().Any(modal => modal.ModalId == ModalId) ? manager : null;

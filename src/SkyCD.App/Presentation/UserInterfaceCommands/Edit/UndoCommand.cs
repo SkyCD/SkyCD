@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
 using System.Linq;
 using SkyCD.Documents;
@@ -13,9 +14,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
+[ToolbarCategory(AppUiKeys.EditMenu)]
 internal sealed class UndoCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Undo, TextKeys.Undo, "Edit", localizer,
-        AppUiKeys.EditMenu, BuiltInToolbarArtwork.Undo)
+        BuiltInToolbarArtwork.Undo)
 {
     public override bool CanExecuteInMenu => catalogViewModel.CanUndo;
     public override string? Description => Localizer.Get("core.menu.commands.undo");

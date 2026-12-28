@@ -17,7 +17,7 @@ public partial class MainWindowViewModel
     {
         var advancedFind = ResolveToolbarButton<AdvancedFindToolbarButton>();
         advancedFind.UpdateModalServices(manager);
-        GetBuiltInToolbarCommand(advancedFind).NotifyCanExecuteChanged();
+        NotifyBuiltInToolbarCommands();
     }
 
     internal bool SelectCatalogItem(string id)

@@ -1,3 +1,5 @@
+using SkyCD.SDK.UI.Menu;
+using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
 using System.Collections.Generic;
 using System.Threading;
@@ -10,16 +12,15 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
+[ToolbarCategory(AppUiKeys.ViewMenu)]
 internal sealed class ToggleStatusBarCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.StatusBar, TextKeys.StatusBar, "View", localizer,
-        AppUiKeys.ViewMenu, BuiltInToolbarArtwork.StatusBar)
+        BuiltInToolbarArtwork.StatusBar), IToggleableMenuItem
 {
     public override string? Description => Localizer.Get("core.menu.commands.status_bar");
-    public override object? DisplayIcon => catalogViewModel.IsStatusBarVisible ? '✓' : '\u00A0';
+    public override object? DisplayIcon => IsActivated ? '✓' : '\u00A0';
+    public bool IsActivated => catalogViewModel.IsStatusBarVisible;
     public override string? Key => "statusbar";
-
-    protected override bool ToolbarChecked => catalogViewModel.IsStatusBarVisible;
-    protected override bool ToolbarToggle => true;
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)

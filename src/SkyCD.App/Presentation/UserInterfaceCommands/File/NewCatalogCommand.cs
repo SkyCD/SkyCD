@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
 using System;
 using System.Collections.Generic;
@@ -11,9 +12,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.File;
 
+[ToolbarCategory(AppUiKeys.FileMenu)]
 internal sealed class NewCatalogCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.NewCatalog, TextKeys.New, "File", localizer,
-        AppUiKeys.FileMenu, BuiltInToolbarArtwork.NewCatalog)
+        BuiltInToolbarArtwork.NewCatalog)
 {
     internal event EventHandler? Requested;
 

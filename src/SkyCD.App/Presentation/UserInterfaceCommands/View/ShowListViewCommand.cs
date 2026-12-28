@@ -1,3 +1,5 @@
+using SkyCD.SDK.UI.Menu;
+using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
 using System.Collections.Generic;
 using System.Threading;
@@ -12,17 +14,16 @@ using SkyCD.Presentation.Menus.View;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
+[ToolbarCategory(AppUiKeys.ViewMenu)]
 internal sealed class ShowListViewCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.ViewList, TextKeys.List, "View", localizer,
-        AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewList)
+        BuiltInToolbarArtwork.ViewList), IToggleableMenuItem
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
-    public override object? DisplayIcon => catalogViewModel.IsListViewChecked ? '✓' : '\u00A0';
+    public override object? DisplayIcon => IsActivated ? '✓' : '\u00A0';
+    public bool IsActivated => catalogViewModel.IsListViewChecked;
     public override string? Key => "view_list";
     public override object? Parameter => "List";
-
-    protected override bool ToolbarChecked => catalogViewModel.IsListViewChecked;
-    protected override bool ToolbarToggle => true;
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)

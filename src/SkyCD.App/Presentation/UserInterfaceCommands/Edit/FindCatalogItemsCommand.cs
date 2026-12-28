@@ -1,3 +1,6 @@
+using SkyCD.SDK.UI.Toolbars;
+using SkyCD.SDK.UI.Menu;
+using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
 using System;
 using System.Collections.Generic;
@@ -11,19 +14,18 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
+[ToolbarCategory(AppUiKeys.ToolsMenu)]
 internal sealed class FindCatalogItemsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Find, TextKeys.Find, "Edit", localizer,
-        AppUiKeys.ToolsMenu, BuiltInToolbarArtwork.Find)
+        BuiltInToolbarArtwork.Find), IToggleableMenuItem, IToolbarButton
 {
     internal event EventHandler? Requested;
 
     public override string? Description => Localizer.Get("core.menu.commands.find");
-    public override object? DisplayIcon => catalogViewModel.IsQuickFilterOpen ? '✓' : '\u00A0';
+    public override object? DisplayIcon => IsActivated ? '✓' : '\u00A0';
     public override string? InputGesture => "Ctrl+F";
+    public bool IsActivated => catalogViewModel.IsQuickFilterOpen;
     public override string? Key => "edit_find";
-
-    protected override bool ToolbarChecked => catalogViewModel.IsQuickFilterOpen;
-    protected override bool ToolbarToggle => true;
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -37,7 +39,7 @@ internal sealed class FindCatalogItemsCommand(ILocalizationService localizer, Ma
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
 
-    protected override Task ExecuteFromToolbarAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
+    Task IToolbarButton.ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

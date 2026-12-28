@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
 using System;
 using System.Collections.Generic;
@@ -11,9 +12,10 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
+[ToolbarCategory(AppUiKeys.EditMenu)]
 internal sealed class AddCatalogItemCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.AddItem, TextKeys.Add, "Edit", localizer,
-        AppUiKeys.EditMenu, BuiltInToolbarArtwork.AddItem)
+        BuiltInToolbarArtwork.AddItem)
 {
     internal event EventHandler? Requested;
 
