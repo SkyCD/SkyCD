@@ -207,7 +207,7 @@ public partial class AboutDialogViewModel : ObservableObject
         CpuUsage = load is null ? unavailableText : $"{CpuPercent:0.0} %";
     }
 
-    internal void ApplyMemoryUsage(MemoryUsage? memory)
+    internal void ApplyMemoryUsage(MemoryUsageChangedEventArgs? memory)
     {
         MemoryPercent = memory is { TotalBytes: > 0 }
             ? Math.Clamp((double)memory.UsedBytes / memory.TotalBytes * 100, 0, 100)

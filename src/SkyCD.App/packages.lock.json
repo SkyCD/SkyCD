@@ -239,7 +239,7 @@
         "type": "Direct",
         "requested": "[1.0.0, 1.0.0]",
         "resolved": "1.0.0",
-        "contentHash": "+gDaKMvk3RlfwsAvABsysQYQvLZag5I+5UsPdfZVDHCKrzsGVsJEDec/d+QuJ+9TIUmMcasygbGSkwMU76fnog==",
+        "contentHash": "BKkjIEcooLxcEKTy40WYnDEipyCJz+hW31nvIYSd6MgS9jahHvzqVoOARSlzPpByxFxrLpTKDVPck1hM8b3PQw==",
         "dependencies": {
           "PerformanceStatistics": "2.2.1"
         }

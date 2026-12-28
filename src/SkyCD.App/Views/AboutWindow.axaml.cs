@@ -34,7 +34,7 @@ public partial class AboutWindow : Window
     {
         this.openLink = openLink;
         InitializeComponent();
-        processInfoTimer.Tick += OnProcessInfoTick;
+        processInfoTimer.Tick += (_, _) => subscribedViewModel?.RefreshProcessInfo();
         DataContextChanged += OnDataContextChanged;
         Opened += OnOpened;
         Closed += OnClosed;
@@ -129,18 +129,9 @@ public partial class AboutWindow : Window
         {
             if (IsSystemInfoSampling)
             {
-                subscribedViewModel?.ApplyCpuLoad(CachedCpuLoadSampler.Metrics.LatestCpuLoad?.Fraction);
+                subscribedViewModel?.ApplyCpuLoad(CachedCpuLoadSampler.ReadCpuLoad());
             }
         });
-    }
-
-    private void OnProcessInfoTick(object? sender, EventArgs e)
-    {
-        subscribedViewModel?.RefreshProcessInfo();
-        if (CachedCpuLoadSampler.Metrics.LatestMemoryUsage is null)
-        {
-            subscribedViewModel?.ApplyMemoryUsage(null);
-        }
     }
 
     private void OnMemoryUsageChanged(object? sender, MemoryUsageChangedEventArgs e)
@@ -149,7 +140,7 @@ public partial class AboutWindow : Window
         {
             if (IsSystemInfoSampling)
             {
-                subscribedViewModel?.ApplyMemoryUsage(CachedCpuLoadSampler.Metrics.LatestMemoryUsage);
+                subscribedViewModel?.ApplyMemoryUsage(CachedCpuLoadSampler.ReadMemoryUsage());
             }
         });
     }
@@ -176,8 +167,8 @@ public partial class AboutWindow : Window
 
         if (shouldSample)
         {
-            subscribedViewModel?.ApplyCpuLoad(CachedCpuLoadSampler.Metrics.LatestCpuLoad?.Fraction);
-            subscribedViewModel?.ApplyMemoryUsage(CachedCpuLoadSampler.Metrics.LatestMemoryUsage);
+            subscribedViewModel?.ApplyCpuLoad(CachedCpuLoadSampler.ReadCpuLoad());
+            subscribedViewModel?.ApplyMemoryUsage(CachedCpuLoadSampler.ReadMemoryUsage());
             subscribedViewModel?.RefreshProcessInfo();
         }
     }
