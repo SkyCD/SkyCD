@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.Menu;
 
 namespace SkyCD.Presentation.MenuItems;
@@ -35,14 +36,19 @@ internal interface IContextualMenuItem : IBuiltInMenuItem
 {
 }
 
-internal static class BuiltInMenuItemPresentation
+internal static class MenuItemPresentation
 {
+    internal static byte[]? GetMenuArtwork(this IMenuItem item) =>
+        item is not IUserInterfaceCommand { ShowIconInMenu: false } && item.Icon is { Length: > 0 } artwork
+            ? artwork
+            : null;
+
     internal static MainMenuItemViewModel ToMenuItem(this IBuiltInMenuItem item, MainWindowViewModel catalogViewModel) => new()
     {
         Key = item.Key,
         Header = item.Title,
         Description = item.Description,
-        Icon = item.DisplayIcon ?? (item.ShowIconInMenu && item.Icon is { Length: > 0 } artwork ? artwork : null),
+        Icon = item.DisplayIcon ?? item.GetMenuArtwork(),
         BuiltInItem = item,
         Command = catalogViewModel.GetBuiltInMenuCommand(item),
         CommandParameter = item.Parameter,

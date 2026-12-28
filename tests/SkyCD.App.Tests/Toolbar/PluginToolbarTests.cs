@@ -206,6 +206,9 @@ public sealed class PluginToolbarTests
         var menu = Assert.Single(vm.FileMenuItems, item => item.Key == $"file_plugin_{toolbar.Id}");
         var command = Assert.IsAssignableFrom<IAsyncRelayCommand>(toolbar.Command);
 
+        var menuOnly = Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_menu-only");
+        Assert.Same(toolbar.Icon, menuOnly.Icon);
+
         Assert.Null(menu.Icon);
         Assert.NotEmpty(Assert.IsType<byte[]>(toolbar.Icon));
         Assert.True(menu.IsVisible);
@@ -340,7 +343,11 @@ public sealed class PluginToolbarTests
         public int Executions { get; private set; }
         public bool IsActivated { get; set; }
         public string Location => "File";
-        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [this];
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions =>
+        [
+            this,
+            new TestMenuItem("menu-only", "Menu only", "File") { Icon = ToolbarOnlyFeature.Artwork }
+        ];
         public bool ShowIconInMenu => false;
         public string Title => "Shared command";
         public byte[] Icon => ToolbarOnlyFeature.Artwork;

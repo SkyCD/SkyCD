@@ -363,7 +363,7 @@ public partial class MainWindowViewModel
                 Key = fileMenu ? FilePluginMenuKey(contribution.CommandId) : contribution.CommandId,
                 Header = contribution.Title,
                 Description = contribution.Description,
-                Icon = contribution.ShowIconInMenu && contribution.Icon is { Length: > 0 } artwork ? artwork : null,
+                Icon = contribution.GetMenuArtwork(),
                 PluginItem = contribution,
                 FromContextMenu = fromContextMenu,
                 ToggleType = contribution is IToggleableMenuItem ? MenuItemToggleType.CheckBox : MenuItemToggleType.None,
