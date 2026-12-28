@@ -1,3 +1,4 @@
+using PluginCompatibilityEvaluator = SkyCD.Runtime.PluginMarketplace.Discovery.PluginCompatibilityEvaluator;
 using NuGet.Versioning;
 
 using System;

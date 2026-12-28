@@ -1,10 +1,11 @@
+using SkyCD.Runtime.PluginMarketplace;
+using SkyCD.Plugin.Runtime.Hosting;
 using NuGet.Versioning;
 using System;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 using DryIoc;
-using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Database.CouchbaseLite;
@@ -49,8 +50,8 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
         var options = repository.GetOrCreateAppOptions();
         options.PluginPath = destination;
         repository.Save(AppOptionsDocument.DocumentId, options);
-        var installer = new ConfiguredPluginInstaller(repository, new NuGetVersion(3, 0, 0),
-            NullLogger<PluginInstallService>.Instance);
+        using var marketplace = new PluginMarketplaceFactory(new PluginRuntimeProfile(new NuGetVersion(3, 0, 0))).Create();
+        var installer = marketplace.CreateConfiguredInstaller(new AppPluginInstallRootSource(repository));
 
         // An invalid version stops the package before any network request.
         var result = await installer.StageInstallAsync(new PluginPackageRequest(
@@ -83,8 +84,8 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
         options.PluginPath = string.Join(Path.PathSeparator, pluginRoot, legacyRoot,
             Path.Combine(pluginRoot, "."));
         repository.Save(AppOptionsDocument.DocumentId, options);
-        var installer = new ConfiguredPluginInstaller(repository, new NuGetVersion(3, 0, 0),
-            NullLogger<PluginInstallService>.Instance);
+        using var marketplace = new PluginMarketplaceFactory(new PluginRuntimeProfile(new NuGetVersion(3, 0, 0))).Create();
+        var installer = marketplace.CreateConfiguredInstaller(new AppPluginInstallRootSource(repository));
 
         Assert.Equal([pluginRoot, legacyRoot], installer.GetPluginRoots());
     }
@@ -100,8 +101,8 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
         var options = repository.GetOrCreateAppOptions();
         options.PluginPath = pluginRoot;
         repository.Save(AppOptionsDocument.DocumentId, options);
-        var installer = new ConfiguredPluginInstaller(repository, new NuGetVersion(3, 0, 0),
-            NullLogger<PluginInstallService>.Instance);
+        using var marketplace = new PluginMarketplaceFactory(new PluginRuntimeProfile(new NuGetVersion(3, 0, 0))).Create();
+        var installer = marketplace.CreateConfiguredInstaller(new AppPluginInstallRootSource(repository));
         var folder = Path.Combine(pluginRoot, "abeMeda");
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, "Abe.dll"), "manual");
@@ -150,8 +151,8 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
         var options = repository.GetOrCreateAppOptions();
         options.PluginPath = string.Join(Path.PathSeparator, firstPath, secondPath);
         repository.Save(AppOptionsDocument.DocumentId, options);
-        var installer = new ConfiguredPluginInstaller(repository, hostVersion,
-            NullLogger<PluginInstallService>.Instance);
+        using var marketplace = new PluginMarketplaceFactory(new PluginRuntimeProfile(hostVersion)).Create();
+        var installer = marketplace.CreateConfiguredInstaller(new AppPluginInstallRootSource(repository));
         Assert.Equal(PluginInstallOperationStatus.Installed, installer.GetInstallState(pluginId).Status);
 
         options.PluginPath = string.Join(Path.PathSeparator, secondPath, firstPath, Path.Combine(firstPath, "."));

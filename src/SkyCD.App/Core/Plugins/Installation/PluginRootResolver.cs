@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using NuGet.Versioning;
-using SkyCD.Runtime.PluginMarketplace.Installation;
 
 using FsPath = SkyCD.IO.FileSystem.Path;
 
@@ -18,59 +17,26 @@ public static class PluginRootResolver
     /// <summary>Overrides local application data for the catalog plugin root, staging area and receipts.</summary>
     public const string PluginStateDirectoryEnvironmentVariable = "SKYCD_PLUGIN_STATE_DIRECTORY";
 
-    /// <summary>
-    /// Catalog plugin root and hidden staging root defaults. Staging lives in the local application data state
-    /// folder and never below the plugin root, so assembly discovery cannot see downloaded packages.
-    /// </summary>
-    public static PluginInstallLayout CreatePluginInstallLayout(NuGetVersion? hostVersion = null)
+    internal static string GetStateRoot()
     {
         var stateRoot = Environment.GetEnvironmentVariable(PluginStateDirectoryEnvironmentVariable);
-        if (string.IsNullOrWhiteSpace(stateRoot))
-        {
-            stateRoot = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SkyCD",
-                "plugin-state");
-        }
-
-        var stagingVersion = hostVersion?.Version.ToString(3) ?? "0.0.0";
-        return new PluginInstallLayout(
-            Path.Combine(stateRoot, "plugins"),
-            Path.Combine(stateRoot, "staging", stagingVersion));
+        return string.IsNullOrWhiteSpace(stateRoot)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "plugin-state")
+            : Path.GetFullPath(stateRoot);
     }
 
-    /// <summary>The legacy Marketplace plugin root derived from the shared plugin install layout.</summary>
-    public static string LegacyMarketplaceRoot =>
-        CreatePluginInstallLayout().PluginRoot;
+    /// <summary>The default marketplace installation directory.</summary>
+    public static string LegacyMarketplaceRoot => Path.Combine(GetStateRoot(), "plugins");
+
+    /// <summary>Stage outside discovery and preserve the numeric version folder across prereleases.</summary>
+    public static string GetStagingRoot(NuGetVersion hostVersion) =>
+        Path.Combine(GetStateRoot(), "staging", hostVersion.Version.ToString(3));
 
     /// <summary>
     /// Splits a configured path list into normalized absolute roots, preserving order and removing duplicates.
     /// </summary>
     public static IReadOnlyList<string> SplitConfiguredRoots(string? configuredPath) =>
         FsPath.SplitPathList(configuredPath);
-
-    /// <summary>
-    /// All roots a configured install or discovery pass searches: the configured folders (or the host default
-    /// when none is configured) followed by the legacy Marketplace root.
-    /// </summary>
-    public static IReadOnlyList<string> ResolveRoots(string? configuredPath, string defaultRoot,
-        bool includeMissingLegacyRoot = true)
-    {
-        var roots = new List<string>(SplitConfiguredRoots(configuredPath));
-        if (roots.Count == 0)
-        {
-            roots.Add(FsPath.NormalizeAbsolute(defaultRoot));
-        }
-
-        var legacy = FsPath.NormalizeAbsolute(LegacyMarketplaceRoot);
-        if ((includeMissingLegacyRoot || Directory.Exists(legacy)) &&
-            !ContainsRoot(roots, legacy))
-        {
-            roots.Add(legacy);
-        }
-
-        return roots;
-    }
 
     /// <summary>
     /// Returns a discovery path string with the existing legacy Marketplace root appended once, after

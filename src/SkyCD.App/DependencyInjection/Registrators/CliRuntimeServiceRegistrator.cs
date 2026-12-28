@@ -1,9 +1,7 @@
-using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
 using DryIoc;
 using SkyCD.Cli;
-using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
@@ -19,10 +17,10 @@ public sealed class CliRuntimeServiceRegistrator
     {
         ArgumentNullException.ThrowIfNull(registrator);
 
-        registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
-            (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),
-            resolver.Resolve<NuGetVersion>(),
-            resolver.Resolve<ILogger<PluginInstallService>>()), Reuse.Singleton);
+        registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => resolver
+            .Resolve<SkyCD.Runtime.PluginMarketplace.PluginMarketplaceInstance>()
+            .CreateConfiguredInstaller(new AppPluginInstallRootSource(
+                (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>())), Reuse.Singleton);
         registrator.Register<CliContributionRegistry>(Reuse.Singleton,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterInstance<IReadOnlyCollection<DiscoveredPlugin>>([],

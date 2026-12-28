@@ -37,7 +37,7 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Hosting;
-using PackageAssemblyAttributes = SkyCD.Runtime.PluginMarketplace.Installation.PluginAssemblyAttributes;
+using PackageDiscoveryFactory = SkyCD.Runtime.PluginMarketplace.Factories.DiscoveredPluginFactory;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Plugin.Runtime.Managers;
 
@@ -45,6 +45,7 @@ namespace SkyCD.Plugin.Runtime.Factories;
 
 public sealed class DiscoveredPluginFactory
 {
+    private readonly PackageDiscoveryFactory discovery;
     public static IPluginIconResolver HeadlessIconResolver { get; } = new HeadlessResolver();
 
     public static IUserInterfaceService HeadlessUserInterfaceService { get; } = new HeadlessUiService();
@@ -191,8 +192,10 @@ public sealed class DiscoveredPluginFactory
         Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager>? resolveRuntimeService = null,
         Func<IConsoleCommandService?>? resolveCliCommandService = null,
         Func<IMimeTypeCollection>? resolveMimeTypeCollection = null,
-        Func<IActionLogCollection>? resolveActionLogCollection = null)
+        Func<IActionLogCollection>? resolveActionLogCollection = null,
+        PackageDiscoveryFactory? discovery = null)
     {
+        this.discovery = discovery ?? new PackageDiscoveryFactory(PluginRuntimeProfile.Default);
         this.resolveCliCommandService = resolveCliCommandService;
         this.resolveMimeTypeCollection = resolveMimeTypeCollection;
         this.resolveActionLogCollection = resolveActionLogCollection;
@@ -220,7 +223,7 @@ public sealed class DiscoveredPluginFactory
 
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)
     {
-        var metadata = ResolveAssemblyMetadata(assembly)
+        var metadata = discovery.ReadMetadata(assembly)
                        ?? throw new PluginAssemblyIdentityException(assembly.FullName ??
                                                                     assembly.GetName().Name ?? "unknown");
 
@@ -236,13 +239,13 @@ public sealed class DiscoveredPluginFactory
                                                                  assembly.GetName().Name ?? "unknown");
         }
 
+        var author = NormalizeAuthor(assembly.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company,
+            metadata.Name, metadata.Id);
         return new DiscoveredPlugin
         {
             Id = metadata.Id,
             Name = metadata.Name,
-            Author = string.IsNullOrWhiteSpace(metadata.AuthorName)
-                ? null
-                : new PluginAuthorDocument { Name = metadata.AuthorName, Url = metadata.AuthorUrl },
+            Author = new PluginAuthorDocument { Name = author, Url = ResolveAuthorUrl(assembly) },
             ProjectUrl = metadata.ProjectUrl,
             Version = metadata.Version,
             MinHostVersion = metadata.MinHostVersion,
@@ -252,11 +255,8 @@ public sealed class DiscoveredPluginFactory
             Icon = PluginIconResolver.Resolve(assembly),
             IconFrames = PluginIconResolver.ReadFrames(assembly),
             FileName = metadata.FileName,
-            AssemblyLocation = assembly.Location,
-            RequiredPluginIds = assembly.GetCustomAttributes<RequiredPluginAttribute>()
-                .Select(attribute => attribute.PluginId)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray(),
+            AssemblyLocation = metadata.AssemblyLocation,
+            RequiredPluginIds = metadata.RequiredPluginIds,
             ReplacedPluginIds = ReadReplacedPluginIds(assembly),
             Capabilities = capabilities,
             BackgroundTasks = backgroundTasks.Values.ToArray(),
@@ -335,10 +335,11 @@ public sealed class DiscoveredPluginFactory
         List<EmbeddedTranslationCatalog> translationCatalogs, Dictionary<string, object> namedServices,
         Dictionary<Type, IBackgroundTask> backgroundTasks, IPluginServiceContainer dependencyServices)
     {
-        Type[] types;
+        IReadOnlyList<Type> orderedTypes;
         try
         {
-            types = assembly.GetTypes();
+            orderedTypes = discovery.FindContributionTypes(assembly, type =>
+                IsBackgroundTaskType(type) || (type.IsClass && type.IsDefined(typeof(NamedServiceAttribute), inherit: false)));
         }
         catch (Exception exception)
         {
@@ -359,7 +360,6 @@ public sealed class DiscoveredPluginFactory
             }
         }
         var translationNamespace = TranslationNamespace.FromAssemblyName(identity.AssemblyName, pluginId);
-        var orderedTypes = types.OrderBy(type => type.FullName, StringComparer.Ordinal).ToArray();
         foreach (var type in orderedTypes.Where(IsBackgroundTaskType))
         {
             try
@@ -508,69 +508,6 @@ public sealed class DiscoveredPluginFactory
         }
     }
 
-    private static (string Id, string Name, string AuthorName, string? AuthorUrl, string? ProjectUrl, System.Version
-        Version, NuGetVersion MinHostVersion, NuGetVersion? MaxHostVersion, string Description, string FileName)?
-        ResolveAssemblyMetadata(Assembly assembly)
-    {
-        var assemblyName = assembly.GetName();
-        var assemblySimpleName = assemblyName.Name;
-        if (string.IsNullOrWhiteSpace(assemblySimpleName))
-        {
-            return null;
-        }
-
-        var fileBacked = TryReadFileBackedIdentity(assembly);
-        var id = fileBacked?.PluginId
-            ?? assembly.GetCustomAttribute<PluginIdAttribute>()?.Id
-            ?? assemblySimpleName;
-        var name = assembly.GetCustomAttribute<AssemblyTitleAttribute>()?.Title ?? assemblySimpleName;
-        var authorName = NormalizeAuthor(assembly.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company, name, id);
-        var authorUrl = ResolveAuthorUrl(assembly);
-        var projectUrl = ResolveProjectUrl(assembly);
-        var version = assemblyName.Version ?? new Version(1, 0, 0, 0);
-        var minHostVersion = PluginCompatibilityEvaluator.TryParseBound(fileBacked?.MinHostVersion)
-            ?? PluginCompatibilityEvaluator.TryParseBound(
-                assembly.GetCustomAttribute<MinHostVersionAttribute>()?.Version)
-            ?? PluginCompatibilityEvaluator.DefaultMinHostVersion;
-        var maxHostVersion = PluginCompatibilityEvaluator.TryParseBound(fileBacked?.MaxHostVersion)
-            ?? PluginCompatibilityEvaluator.TryParseBound(
-                assembly.GetCustomAttribute<MaxHostVersionAttribute>()?.Version);
-        var description = assembly.GetCustomAttribute<AssemblyDescriptionAttribute>()?.Description ?? string.Empty;
-        var fileName = Path.GetFileName(assembly.Location);
-        return (id, name, authorName, authorUrl, projectUrl, version, minHostVersion, maxHostVersion, description,
-            fileName);
-    }
-
-    /// <summary>
-    /// Reads raw identity attributes from the assembly file without touching loaded metadata.
-    /// Returns <c>null</c> when the file is missing or unreadable; the caller falls back to reflection.
-    /// </summary>
-    private static PackageAssemblyAttributes? TryReadFileBackedIdentity(Assembly assembly)
-    {
-        var location = assembly.Location;
-        if (string.IsNullOrWhiteSpace(location) || !File.Exists(location))
-        {
-            return null;
-        }
-
-        try
-        {
-            return PackageAssemblyAttributes.TryRead(location, PluginRuntimeProfile.Options);
-        }
-        catch (BadImageFormatException)
-        {
-            return null;
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
     private static string NormalizeAuthor(string? candidate, string pluginName, string pluginId)
     {
         if (string.IsNullOrWhiteSpace(candidate))
@@ -604,24 +541,6 @@ public sealed class DiscoveredPluginFactory
         return Uri.TryCreate(rawValue, UriKind.Absolute, out _) ? rawValue : null;
     }
 
-    private static string? ResolveProjectUrl(Assembly assembly)
-    {
-        var attributes = assembly.GetCustomAttributes<AssemblyMetadataAttribute>();
-        var rawValue =
-            attributes.FirstOrDefault(static item =>
-                string.Equals(item.Key, "PackageProjectUrl", StringComparison.OrdinalIgnoreCase))?.Value
-            ?? attributes.FirstOrDefault(static item =>
-                string.Equals(item.Key, "ProjectUrl", StringComparison.OrdinalIgnoreCase))?.Value
-            ?? attributes.FirstOrDefault(static item =>
-                string.Equals(item.Key, "RepositoryUrl", StringComparison.OrdinalIgnoreCase))?.Value;
-
-        if (string.IsNullOrWhiteSpace(rawValue))
-        {
-            return null;
-        }
-
-        return Uri.TryCreate(rawValue, UriKind.Absolute, out _) ? rawValue : null;
-    }
     private sealed class HeadlessResolver : IPluginIconResolver
     {
         public object ResolveEmoji(string emoji) => throw new PluginIconResolutionException(emoji);

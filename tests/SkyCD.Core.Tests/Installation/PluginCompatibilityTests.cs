@@ -1,3 +1,4 @@
+using PluginCompatibilityEvaluator = SkyCD.Runtime.PluginMarketplace.Discovery.PluginCompatibilityEvaluator;
 using NuGet.Versioning;
 using System;
 using System.IO;
@@ -15,24 +16,24 @@ public sealed class PluginCompatibilityTests
     [Fact]
     public void Evaluator_AcceptsHostInsideStringBounds()
     {
-        Assert.True(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(3, 5, 0), "3.0.0", "4.0.0"));
-        Assert.False(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(2, 9, 9), "3.0.0", "4.0.0"));
-        Assert.False(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(4, 0, 1), "3.0.0", "4.0.0"));
+        Assert.True(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(3, 5, 0), "3.0.0", "4.0.0", PluginRuntimeProfile.DefaultMinHostVersion));
+        Assert.False(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(2, 9, 9), "3.0.0", "4.0.0", PluginRuntimeProfile.DefaultMinHostVersion));
+        Assert.False(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(4, 0, 1), "3.0.0", "4.0.0", PluginRuntimeProfile.DefaultMinHostVersion));
     }
 
     [Fact]
     public void Evaluator_TreatsUnparsableBoundsAsAbsent()
     {
-        Assert.True(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(3, 5, 0), "not-a-version", null));
-        Assert.True(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(9, 9, 9), null, "not-a-version"));
-        Assert.True(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(3, 0, 0), null, null));
+        Assert.True(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(3, 5, 0), "not-a-version", null, PluginRuntimeProfile.DefaultMinHostVersion));
+        Assert.True(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(9, 9, 9), null, "not-a-version", PluginRuntimeProfile.DefaultMinHostVersion));
+        Assert.True(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(3, 0, 0), null, null, PluginRuntimeProfile.DefaultMinHostVersion));
     }
 
     [Fact]
     public void Evaluator_FallsBackToDefaultMinWhenMinIsAbsent()
     {
-        Assert.False(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(2, 9, 9), null, null));
-        Assert.Equal(new NuGetVersion(3, 0, 0), PluginCompatibilityEvaluator.DefaultMinHostVersion);
+        Assert.False(PluginCompatibilityEvaluator.IsCompatibleWithBounds(new NuGetVersion(2, 9, 9), null, null, PluginRuntimeProfile.DefaultMinHostVersion));
+        Assert.Equal(new NuGetVersion(3, 0, 0), PluginRuntimeProfile.DefaultMinHostVersion);
         Assert.Null(PluginCompatibilityEvaluator.TryParseBound("  "));
         Assert.Null(PluginCompatibilityEvaluator.TryParseBound("bogus"));
         Assert.Equal(new NuGetVersion(3, 0, 0), PluginCompatibilityEvaluator.TryParseBound(" 3.0.0 "));
@@ -78,7 +79,7 @@ public sealed class PluginCompatibilityTests
     [Fact]
     public void Reader_ReadsSliceIdentityWithoutLoading()
     {
-        var attributes = PluginAssemblyAttributes.TryRead(SlicePath("Slice.dll"), PluginRuntimeProfile.Options);
+        var attributes = PluginAssemblyAttributes.TryRead(SlicePath("Slice.dll"), PluginRuntimeProfile.Default);
 
         Assert.NotNull(attributes);
         Assert.Equal("SkyCD.Plugin.SlipSlice", attributes.AssemblyName);
@@ -91,7 +92,7 @@ public sealed class PluginCompatibilityTests
     [Fact]
     public void Reader_ReadsMissingMaxAsAbsent()
     {
-        var attributes = PluginAssemblyAttributes.TryRead(SlicePath("ForeignSlice.dll"), PluginRuntimeProfile.Options);
+        var attributes = PluginAssemblyAttributes.TryRead(SlicePath("ForeignSlice.dll"), PluginRuntimeProfile.Default);
 
         Assert.NotNull(attributes);
         Assert.Equal("skycd.plugin.foreign-slice", attributes.PluginId);
@@ -103,7 +104,7 @@ public sealed class PluginCompatibilityTests
     public void Reader_ReturnsNullPluginIdForNonPluginAssembly()
     {
         var sdkPath = typeof(SkyCD.SDK.Attributes.PluginIdAttribute).Assembly.Location;
-        var attributes = PluginAssemblyAttributes.TryRead(sdkPath, PluginRuntimeProfile.Options);
+        var attributes = PluginAssemblyAttributes.TryRead(sdkPath, PluginRuntimeProfile.Default);
 
         Assert.NotNull(attributes);
         Assert.Null(attributes.PluginId);

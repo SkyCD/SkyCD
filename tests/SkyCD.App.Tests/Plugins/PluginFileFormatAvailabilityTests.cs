@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
@@ -48,7 +50,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         databaseManager.Connect("default", workspace.CreateDirectory("plugin-state"));
         var repositories = new RepositoryManager(databaseManager);
         pluginManager = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(), repositories.For<PluginDocument>());
         var configurationStore = new PluginConfiguration.PluginConfigurationStore(repositories.For<PluginConfigurationDocument>());
         // The synchronizer refreshes the global plugin services, so register this test's managers there.

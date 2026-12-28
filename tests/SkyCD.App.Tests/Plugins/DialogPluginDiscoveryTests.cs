@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using System.IO;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Plugin.Host.SettingsFixture;
@@ -16,7 +18,7 @@ public sealed class DialogPluginDiscoveryTests
         var assemblyPath = typeof(FixtureConfigurationCapability).Assembly.Location;
         File.Copy(assemblyPath, workspace.GetPath(Path.GetFileName(assemblyPath)));
 
-        var assemblies = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance)
+        var assemblies = new AssembliesListFactory(PluginRuntimeProfile.Default)
             .BuildFromPaths([workspace.Root]);
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assert.Single(assemblies));
 

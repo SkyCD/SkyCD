@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using NuGet.Versioning;
 
 using System.Linq;
@@ -61,7 +63,7 @@ public class PluginManagerTests : IDisposable
         var logger = new TestLogger<PluginManager>();
         var discovery = new PluginManager(
             logger,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(),
             CreatePluginRepository());
         discovery.Discover(root, NuGetVersion.Parse(hostVersion));
@@ -113,7 +115,7 @@ public class PluginManagerTests : IDisposable
 
         var manager = new PluginManager(
             NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(),
             CreatePluginRepository());
         manager.Discover(root, new NuGetVersion(3, 0, 0));
@@ -137,7 +139,7 @@ public class PluginManagerTests : IDisposable
         File.Copy(loggingAssemblyPath, Path.Combine(root, Path.GetFileName(loggingAssemblyPath)));
         var manager = new PluginManager(
             NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
             new DiscoveredPluginFactory(loggerFactory: factory),
             CreatePluginRepository());
 

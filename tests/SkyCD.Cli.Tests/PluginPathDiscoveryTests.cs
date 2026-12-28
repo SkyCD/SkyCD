@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Runtime.Hosting;
+using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using System;
 using System.IO;
 using System.Linq;
@@ -38,7 +40,7 @@ public sealed class PluginPathDiscoveryTests
         var pluginPath = CliHost.ResolveInstalledPluginPath(buildDirectory);
 
         Assert.Equal(workspace.GetPath("Plugins"), pluginPath);
-        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var factory = new AssembliesListFactory(PluginRuntimeProfile.Default);
         var discoveredAssembly = Assert.Single(factory.BuildFromPaths([pluginPath!]));
         try
         {
