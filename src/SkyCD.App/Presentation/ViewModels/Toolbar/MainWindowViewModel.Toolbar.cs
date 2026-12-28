@@ -1,19 +1,17 @@
-using SkyCD.Presentation.MenuItems;
-using SkyCD.Presentation.MenuItems.View;
-using SkyCD.Presentation.Icons;
-using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
-using Avalonia.Controls;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.Input;
+using DryIoc;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Catalog;
-
+using SkyCD.Presentation.MenuItems;
+using SkyCD.Presentation.MenuItems.View;
+using SkyCD.Presentation.Toolbars;
 using SkyCD.SDK.UI.Toolbars;
-using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -21,7 +19,8 @@ public partial class MainWindowViewModel
 {
     private IReadOnlyList<ToolbarItemDocument> toolbarEntries = ToolbarLayout.CreateDefault();
 
-    public const string FileToolbarId = "file";
+    public const string FileToolbarId = FileToolbar.ToolbarId;
+    private readonly Dictionary<BuiltInToolbarButton, IAsyncRelayCommand> builtInToolbarCommands = [];
     private readonly Dictionary<string, List<ToolbarItemDocument>> pluginToolbarLayouts = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<ToolbarButtonState> toolbarPluginCommands = [];
     private string? selectedToolbarId;
@@ -29,6 +28,8 @@ public partial class MainWindowViewModel
     private readonly List<string> topToolbarIds = [];
     private readonly List<string> bottomToolbarIds = [];
     private readonly Dictionary<string, ToolbarPositionDocument> toolbarPositions = new(StringComparer.OrdinalIgnoreCase);
+
+    internal FileToolbar BuiltInFileToolbar => catalogActionScope.Resolve<FileToolbar>();
 
     public IReadOnlyList<RegisteredToolbar> PluginToolbars =>
         (catalogFeatures?.GetToolbars() ?? [])
@@ -53,7 +54,7 @@ public partial class MainWindowViewModel
 
         return
         [
-            Target(FileToolbarId, ToolbarCategory(AppUiKeys.FileMenu), ToolbarLayout.CreateDefault()),
+            Target(FileToolbarId, BuiltInFileToolbar.Title, ToolbarLayout.CreateDefault()),
             .. PluginToolbars.DistinctBy(toolbar => toolbar.Id, StringComparer.OrdinalIgnoreCase)
                 .Select(toolbar => Target(toolbar.Id, toolbar.Title, PluginDefaultLayout(toolbar)))
         ];
@@ -103,7 +104,7 @@ public partial class MainWindowViewModel
 
         return
         [
-            Item(FileToolbarId, ToolbarCategory(AppUiKeys.FileMenu)),
+            Item(FileToolbarId, BuiltInFileToolbar.Title),
             .. PluginToolbars.Select(toolbar => Item(toolbar.Id, toolbar.Title))
         ];
     }
@@ -239,7 +240,7 @@ public partial class MainWindowViewModel
         IReadOnlyList<string>? visibleIds = null, IReadOnlyList<string>? topIds = null, IReadOnlyList<string>? bottomIds = null,
         IReadOnlyList<ToolbarPositionDocument>? positions = null)
     {
-        toolbarEntries = ToolbarLayout.Normalize(layout, ToolbarCommandIds.All);
+        toolbarEntries = ToolbarLayout.Normalize(layout, BuiltInFileToolbar.Buttons.Select(button => button.CommandId).ToArray());
         selectedToolbarId = toolbarId;
         visibleToolbarIds.Clear();
         visibleToolbarIds.UnionWith(visibleIds ?? [ActiveToolbarId]);
@@ -297,7 +298,7 @@ public partial class MainWindowViewModel
         }
         else if (StringComparer.OrdinalIgnoreCase.Equals(id, FileToolbarId))
         {
-            toolbarEntries = ToolbarLayout.Normalize(layout, ToolbarCommandIds.All);
+            toolbarEntries = ToolbarLayout.Normalize(layout, BuiltInFileToolbar.Buttons.Select(button => button.CommandId).ToArray());
         }
     }
 
@@ -310,7 +311,10 @@ public partial class MainWindowViewModel
         GetToolbarCommands(ActiveToolbarId, trackSelection);
 
     public IReadOnlyList<ToolbarCommandDescriptor> GetToolbarCommands(string id, bool trackSelection = false) =>
-        FindPluginToolbar(id) is { } toolbar ? BuildPluginToolbarCommands(toolbar, trackSelection) : FileToolbarCommands();
+        FindPluginToolbar(id) is { } toolbar
+            ? BuildPluginToolbarCommands(toolbar, trackSelection)
+            : BuiltInFileToolbar.Buttons.Select(button => DescribeToolbarButton(button, button.Category,
+                GetBuiltInToolbarCommand(button), button.IsToggle, button.IsChecked)).ToArray();
 
     private IReadOnlyList<ToolbarCommandDescriptor> BuildPluginToolbarCommands(RegisteredToolbar toolbar, bool trackSelection)
     {
@@ -327,78 +331,54 @@ public partial class MainWindowViewModel
             }
             _ = RefreshToolbarButtonStateAsync(state);
 
-            return new ToolbarCommandDescriptor
-            {
-                Id = button.CommandId,
-                Category = toolbar.Title,
-                Label = button.Title,
-                Description = button.Description,
-                Icon = button.Icon,
-                Command = command
-            };
+            return DescribeToolbarButton(button, toolbar.Title, command);
         }).ToArray();
     }
 
-    private IReadOnlyList<ToolbarCommandDescriptor> FileToolbarCommands()
-    {
-        var file = ToolbarCategory(AppUiKeys.FileMenu);
-        var edit = ToolbarCategory(AppUiKeys.EditMenu);
-        var view = ToolbarCategory(AppUiKeys.ViewMenu);
-        var tools = ToolbarCategory(AppUiKeys.ToolsMenu);
-        return
-        [
-            Descriptor(ToolbarCommandIds.NewCatalog, file, TextKeys.New, NewCatalogCommand, icon: BuiltInToolbarArtwork.NewCatalog),
-            Descriptor(ToolbarCommandIds.OpenCatalog, file, TextKeys.Open, OpenCatalogCommand, icon: BuiltInToolbarArtwork.OpenCatalog),
-            Descriptor(ToolbarCommandIds.SaveCatalog, file, TextKeys.Save, SaveCatalogCommand, icon: BuiltInToolbarArtwork.SaveCatalog),
-            Descriptor(ToolbarCommandIds.SaveCatalogAs, file, TextKeys.SaveAs, SaveCatalogAsCommand, icon: BuiltInToolbarArtwork.SaveCatalogAs),
-            Descriptor(ToolbarCommandIds.Undo, edit, TextKeys.Undo, UndoCommand, icon: BuiltInToolbarArtwork.Undo),
-            Descriptor(ToolbarCommandIds.Redo, edit, TextKeys.Redo, RedoCommand, icon: BuiltInToolbarArtwork.Redo),
-            Descriptor(ToolbarCommandIds.AddItem, edit, TextKeys.Add, AddItemCommand, icon: BuiltInToolbarArtwork.AddItem),
-            Descriptor(ToolbarCommandIds.DeleteItem, edit, TextKeys.Delete, DeleteItemCommand, icon: BuiltInToolbarArtwork.DeleteItem),
-            Descriptor(ToolbarCommandIds.Properties, edit, TextKeys.Properties, OpenPropertiesCommand, icon: BuiltInToolbarArtwork.Properties),
-            Descriptor(ToolbarCommandIds.ViewTiles, view, TextKeys.Tiles, SetViewModeCommand, "Tiles", BuiltInToolbarArtwork.ViewTiles,
-                isToggle: true, isChecked: IsTilesViewChecked),
-            Descriptor(ToolbarCommandIds.ViewSmallIcons, view, TextKeys.SmallIcons2, SetViewModeCommand, "SmallIcons", BuiltInToolbarArtwork.ViewSmallIcons,
-                isToggle: true, isChecked: IsSmallIconsViewChecked),
-            Descriptor(ToolbarCommandIds.ViewLargeIcons, view, TextKeys.LargeIconsMenu, SetViewModeCommand, "LargeIcons", BuiltInToolbarArtwork.ViewLargeIcons,
-                isToggle: true, isChecked: IsLargeIconsViewChecked),
-            Descriptor(ToolbarCommandIds.ViewList, view, TextKeys.List, SetViewModeCommand, "List", BuiltInToolbarArtwork.ViewList,
-                isToggle: true, isChecked: IsListViewChecked),
-            Descriptor(ToolbarCommandIds.ViewDetails, view, TextKeys.Details, SetViewModeCommand, "Details", BuiltInToolbarArtwork.ViewDetails,
-                isToggle: true, isChecked: IsDetailsViewChecked),
-            Descriptor(ToolbarCommandIds.StatusBar, view, TextKeys.StatusBar, ToggleStatusBarCommand, icon: BuiltInToolbarArtwork.StatusBar,
-                isToggle: true, isChecked: IsStatusBarVisible),
-            Descriptor(ToolbarCommandIds.Refresh, tools, TextKeys.Refresh, RefreshCommand, icon: BuiltInToolbarArtwork.Refresh),
-            Descriptor(ToolbarCommandIds.Find, tools, TextKeys.Find, ToggleQuickFilterCommand, icon: BuiltInToolbarArtwork.Find,
-                isToggle: true, isChecked: IsQuickFilterOpen),
-            Descriptor(ToolbarCommandIds.AdvancedFind, tools, TextKeys.AdvancedFind, AdvancedFindCatalogCommand, icon: BuiltInToolbarArtwork.AdvancedFind),
-            Descriptor(ToolbarCommandIds.Options, tools, AppUiKeys.Options, OpenOptionsCommand, icon: BuiltInToolbarArtwork.Options),
-        ];
-    }
-
-    private static ToolbarCommandDescriptor Descriptor(
-        string id,
-        string category,
-        string labelKey,
-        System.Windows.Input.ICommand command,
-        object? parameter = null,
-        byte[]? icon = null,
-        bool isToggle = false,
-        bool isChecked = false)
-    {
-        return new ToolbarCommandDescriptor
+    private static ToolbarCommandDescriptor DescribeToolbarButton(IToolbarButton button, string category,
+        IAsyncRelayCommand command, bool isToggle = false, bool isChecked = false) => new()
         {
-            Id = id,
+            Id = button.CommandId,
             Category = category,
-            Label = LocalizationService.Current.Get(labelKey),
-            Icon = icon,
+            Label = button.Title,
+            Description = button.Description,
+            Icon = button.Icon,
             Command = command,
-            CommandParameter = parameter,
             IsToggle = isToggle,
             IsChecked = isChecked
         };
+
+    private IAsyncRelayCommand GetBuiltInToolbarCommand(BuiltInToolbarButton button)
+    {
+        if (!builtInToolbarCommands.TryGetValue(button, out var command))
+        {
+            command = new AsyncRelayCommand(token => ExecuteBuiltInActionAsync(button.ExecutionType,
+                    () => button.CanExecute, button.IsEnabledAsync, button.ExecuteAsync, token),
+                () => CanExecuteBuiltInAction(button.ExecutionType) && button.CanExecute);
+            builtInToolbarCommands.Add(button, command);
+        }
+
+        return command;
     }
 
-    private static string ToolbarCategory(string menuKey) =>
-        MnemonicText.Strip(LocalizationService.Current.Get(menuKey));
+    private void NotifyBuiltInToolbarCommands()
+    {
+        foreach (var command in builtInToolbarCommands.Values.ToArray())
+        {
+            command.NotifyCanExecuteChanged();
+        }
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is nameof(IsOpenEnabled) or nameof(IsSaveEnabled) or nameof(IsSaveAsEnabled)
+            or nameof(IsDeleteEnabled) or nameof(IsPropertiesEnabled))
+        {
+            NotifyBuiltInToolbarCommands();
+        }
+    }
+
+    private TButton ResolveToolbarButton<TButton>() where TButton : BuiltInToolbarButton =>
+        catalogActionScope.Resolve<TButton>();
 }

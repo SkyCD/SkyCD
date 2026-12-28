@@ -2102,6 +2102,7 @@ public class MainWindowViewModelTests
     {
         using var host = new Container();
         BuiltInMenuActionRegistrator.RegisterServices(host);
+        BuiltInToolbarRegistrator.RegisterServices(host);
         using var container = host.CreateChild();
         var localizer = new LocalizationService(languageDirectory: string.Empty);
         localizer.Register("core.common", _ => "new: Create a catalog from the test container");
@@ -2125,6 +2126,7 @@ public class MainWindowViewModelTests
         services.RegisterDelegate<MainWindowViewModel>(_ =>
             throw new InvalidOperationException("Menu actions must resolve the catalog from their scope."));
         BuiltInMenuActionRegistrator.RegisterServices(services);
+        BuiltInToolbarRegistrator.RegisterServices(services);
 
         using var first = MainWindowViewModel.CreateForInMemoryCatalog([], services);
         using var second = MainWindowViewModel.CreateForInMemoryCatalog([], services);

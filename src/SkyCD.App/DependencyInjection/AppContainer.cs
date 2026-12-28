@@ -16,6 +16,7 @@ internal static class AppContainer
         new PluginServiceRegistrator().RegisterServices(container);
         LocalizationServiceRegistrator.RegisterServices(container);
         BuiltInMenuActionRegistrator.RegisterServices(container);
+        BuiltInToolbarRegistrator.RegisterServices(container);
         // Avalonia bindings read LocalizationService.Current, so load the catalogs during host startup.
         container.Resolve<ILocalizationService>();
         return container;

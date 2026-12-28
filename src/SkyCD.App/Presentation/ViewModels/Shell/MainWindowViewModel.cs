@@ -380,7 +380,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.propertyValueLocalizer =
             propertyValueLocalizer ?? throw new ArgumentNullException(nameof(propertyValueLocalizer));
         MenuActionServices = menuActionServices;
-        menuActionScope = OpenMenuActionScope(MenuActionServices);
+        catalogActionScope = OpenCatalogActionScope(MenuActionServices);
         this.menuExtensionManager = RegisterBuiltInMenuActions(menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager)));
         this.shouldSeedDefaultCatalog = shouldSeedDefaultCatalog;
 
@@ -817,7 +817,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IResolverContext? menuActionServices = null)
     {
         MenuActionServices = menuActionServices ?? ServiceProvider.HostContainer;
-        menuActionScope = OpenMenuActionScope(MenuActionServices);
+        catalogActionScope = OpenCatalogActionScope(MenuActionServices);
         inMemoryCatalogEntries = catalogEntries?.ToList() ?? throw new ArgumentNullException(nameof(catalogEntries));
         this.propertyValueLocalizer = propertyValueLocalizer ?? new PropertyValueLocalizer();
         this.menuExtensionManager = RegisterBuiltInMenuActions(menuExtensionManager ?? CreateEmptyMenuExtensionManager());
@@ -876,8 +876,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         StopTransientStatusTimer();
         pluginCommandCancellation?.Cancel();
         RefreshCommand.Cancel();
-        builtInMenuLifetime.Cancel();
-        builtInMenuLifetime.Dispose();
+        builtInActionLifetime.Cancel();
+        builtInActionLifetime.Dispose();
         metadataLifetime.Cancel();
         captureMetadataDrain.Stop();
         sizeMaintenanceLifetime.Cancel();
@@ -906,7 +906,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         mediaPreviewImages.Dispose();
-        menuActionScope.Dispose();
+        catalogActionScope.Dispose();
 
         GC.SuppressFinalize(this);
     }
@@ -1599,9 +1599,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CanRedo = UndoManager?.CanRedo ?? false;
     }
 
-    partial void OnCanUndoChanged(bool value) => NotifyBuiltInMenuCommands();
+    partial void OnCanUndoChanged(bool value) => NotifyBuiltInActionCommands();
 
-    partial void OnCanRedoChanged(bool value) => NotifyBuiltInMenuCommands();
+    partial void OnCanRedoChanged(bool value) => NotifyBuiltInActionCommands();
 
     internal void NotifyLiveSourceFoldersChanged() => openCatalogState?.NotifyLiveSourceFoldersChanged();
 
@@ -3636,7 +3636,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(IsDeleteEnabled));
         DeleteItemCommand.NotifyCanExecuteChanged();
-        NotifyBuiltInMenuCommands();
+        NotifyBuiltInActionCommands();
     }
 
     private sealed class DeletionProgressReporter(MainWindowViewModel viewModel) : IProgress<int>

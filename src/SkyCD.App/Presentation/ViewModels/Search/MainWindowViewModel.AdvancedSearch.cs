@@ -1,49 +1,23 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Modal;
-using SkyCD.Presentation.Localization;
-using SkyCD.SDK.UI.Modal;
-using SkyCD.UI.Localization;
+using SkyCD.Presentation.Toolbars.Tools;
 
 namespace SkyCD.Presentation.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    private const string AdvancedSearchModalId = "skycd.advanced-search";
-    private ModalExtensionManager? modalExtensions;
-    private bool canAdvancedFindCatalog;
+    public IAsyncRelayCommand AdvancedFindCatalogCommand =>
+        GetBuiltInToolbarCommand(ResolveToolbarButton<AdvancedFindToolbarButton>());
 
     public void RefreshPluginModalServices(ModalExtensionManager manager)
     {
-        modalExtensions = manager;
-        canAdvancedFindCatalog = manager.GetModalRegistrations().Any(
-            modal => modal.ModalId == AdvancedSearchModalId);
-        AdvancedFindCatalogCommand.NotifyCanExecuteChanged();
-    }
-
-    private bool CanAdvancedFindCatalog() => canAdvancedFindCatalog;
-
-    [RelayCommand(CanExecute = nameof(CanAdvancedFindCatalog))]
-    private async Task AdvancedFindCatalogAsync()
-    {
-        if (!canAdvancedFindCatalog || modalExtensions is not { } manager)
-        {
-            return;
-        }
-
-        var result = await manager.OpenAsync(new ModalOpenRequest
-        {
-            ModalId = AdvancedSearchModalId
-        }, Timeout.InfiniteTimeSpan);
-        if (!result.Success && !result.Canceled)
-        {
-            StatusText = LocalizationService.Current.Format(TextKeys.AdvancedFindFailed, result.Error ?? string.Empty);
-        }
+        var advancedFind = ResolveToolbarButton<AdvancedFindToolbarButton>();
+        advancedFind.UpdateModalServices(manager);
+        GetBuiltInToolbarCommand(advancedFind).NotifyCanExecuteChanged();
     }
 
     internal bool SelectCatalogItem(string id)
