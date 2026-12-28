@@ -17,7 +17,7 @@ using Avalonia.Controls;
 namespace SkyCD.Presentation.MenuItems.Sources;
 
 internal sealed class KeepUpdatedMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.keep-updated", AppUiKeys.InternetSourceKeepUpdated, localizer), IContextualMenuItem
+    : BuiltInMenuItem("skycd.keep-updated", AppUiKeys.InternetSourceKeepUpdated, "skycd.tree", localizer), IContextualMenuItem
 {
     private string? descriptionKey;
     private string folderId = string.Empty;

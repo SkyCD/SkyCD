@@ -11,7 +11,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Help;
 
 internal sealed class AboutMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.about", TextKeys.About, localizer)
+    : BuiltInMenuItem("skycd.about", TextKeys.About, "Help", localizer)
 {
     internal event EventHandler? Requested;
 

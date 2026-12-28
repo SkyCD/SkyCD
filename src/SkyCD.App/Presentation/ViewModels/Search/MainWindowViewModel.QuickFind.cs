@@ -9,7 +9,7 @@ using SkyCD.Core.Localization;
 using SkyCD.Documents;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
-using SkyCD.Presentation.Toolbars.Tools;
+using SkyCD.Presentation.MenuItems.Edit;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -64,7 +64,7 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>Toolbar Find: closes an open quick-find bar, otherwise opens it like <c>Ctrl+F</c>.</summary>
-    public IAsyncRelayCommand ToggleQuickFilterCommand => GetBuiltInToolbarCommand(ResolveToolbarButton<FindToolbarButton>());
+    public IAsyncRelayCommand ToggleQuickFilterCommand => GetBuiltInToolbarCommand(ResolveMenuAction<FindMenuAction>());
 
     private bool CanOpenQuickFindResult() => SelectedQuickFindResult is not null;
 

@@ -11,7 +11,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.File;
 
 internal sealed class ExportCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.export-catalog", TextKeys.ExportFileMenu, localizer)
+    : BuiltInMenuItem("skycd.export-catalog", TextKeys.ExportFileMenu, "File", localizer)
 {
     internal event EventHandler? Requested;
 

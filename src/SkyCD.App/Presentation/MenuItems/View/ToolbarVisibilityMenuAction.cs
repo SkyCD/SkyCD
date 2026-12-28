@@ -12,7 +12,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class ToolbarVisibilityMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.toolbar-visibility", string.Empty, localizer), IContextualMenuItem
+    : BuiltInMenuItem("skycd.toolbar-visibility", string.Empty, "View.Toolbars", localizer), IContextualMenuItem
 {
     private bool isChecked;
     private Toolbar? toolbar;

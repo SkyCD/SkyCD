@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Icons;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,12 +12,16 @@ using SkyCD.UI.Controls.Lists;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class ListViewMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.list-view", TextKeys.List, localizer)
+    : BuiltInMenuToolbarAction("skycd.list-view", TextKeys.List, "View", localizer,
+        ToolbarCommandIds.ViewList, AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewList)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override object? DisplayIcon => catalogViewModel.IsListViewChecked ? '✓' : '\u00A0';
     public override string? Key => "view_list";
     public override object? Parameter => "List";
+
+    protected override bool ToolbarChecked => catalogViewModel.IsListViewChecked;
+    protected override bool ToolbarToggle => true;
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)

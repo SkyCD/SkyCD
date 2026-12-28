@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class CutMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.cut", TextKeys.CutMenu, localizer)
+    : BuiltInMenuItem("skycd.cut", TextKeys.CutMenu, "skycd.tree", localizer)
 {
     public override bool CanExecuteInMenu => catalogViewModel.IsCutEnabled;
     public override string? Description => Localizer.Get("core.menu.commands.cut");

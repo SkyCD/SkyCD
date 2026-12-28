@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Sources;
 
 internal sealed class LiveSourceDestinationMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.live-source-destination", AppUiKeys.LiveSourceDestination, localizer), IContextualMenuItem
+    : BuiltInMenuItem("skycd.live-source-destination", AppUiKeys.LiveSourceDestination, "skycd.tree", localizer), IContextualMenuItem
 {
     private string folderId = string.Empty;
 

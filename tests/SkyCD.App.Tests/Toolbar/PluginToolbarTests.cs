@@ -274,9 +274,11 @@ public sealed class PluginToolbarTests
                 new TestToolbarButton(CommandId, "Action")
                 {
                     Description = "Run the media action from the toolbar",
+                    Icon = ToolbarOnlyFeature.Artwork,
                     Enabled = (_, selection) => Task.FromResult(selection.Count > 0 && selection.All(entry => entry.Kind == CatalogItemKind.Media)),
                     Execute = (_, _, _) => { Executions++; return Task.CompletedTask; }
-                }
+                },
+                new TestToolbarButton("iconless", "Missing icon")
             ])
         ];
     }

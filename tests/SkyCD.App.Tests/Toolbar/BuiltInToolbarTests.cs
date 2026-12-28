@@ -3,7 +3,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.MenuItems.Edit;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.UI;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.SDK.UI.Toolbars;
 using Xunit;
 
@@ -18,6 +21,11 @@ public sealed class BuiltInToolbarTests
         using var second = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         IToolbar toolbar = first.BuiltInFileToolbar;
         var add = Assert.Single(toolbar.Buttons, button => button.CommandId == ToolbarCommandIds.AddItem);
+        var shared = Assert.IsAssignableFrom<IUserInterfaceCommand>(add);
+        Assert.Same(first.ResolveMenuAction<AddMenuAction>(), shared);
+        Assert.Empty(((IMenuItem)shared).Icon);
+        Assert.NotEmpty(add.Icon);
+        Assert.DoesNotContain(toolbar.Buttons, button => button.CommandId == "skycd.about");
         var addCommand = Assert.IsAssignableFrom<IAsyncRelayCommand>(
             first.ToolbarCommands().Single(button => button.Id == add.CommandId).Command);
         using var catalog = new MenuCatalogSnapshot(() => [], null);

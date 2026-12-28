@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class PasteMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.paste", TextKeys.Paste, localizer)
+    : BuiltInMenuItem("skycd.paste", TextKeys.Paste, "skycd.tree", localizer)
 {
     public override bool CanExecuteInMenu => catalogViewModel.IsPasteEnabled;
     public override string? Description => Localizer.Get("core.menu.commands.paste");

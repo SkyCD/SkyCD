@@ -8,7 +8,7 @@ using SkyCD.SDK.UI.Menu;
 
 namespace SkyCD.Presentation.MenuItems;
 
-internal interface IBuiltInMenuItem : IMenuItem
+internal interface IBuiltInMenuItem : IPositionedMenuItem
 {
     internal const string Edit = "Edit";
     internal const string Browser = "skycd.browser";
@@ -42,7 +42,7 @@ internal static class BuiltInMenuItemPresentation
         Key = item.Key,
         Header = item.Title,
         Description = item.Description,
-        Icon = item.DisplayIcon,
+        Icon = item.DisplayIcon ?? (item.Icon is { Length: > 0 } artwork ? artwork : null),
         BuiltInItem = item,
         Command = catalogViewModel.GetBuiltInMenuCommand(item),
         CommandParameter = item.Parameter,

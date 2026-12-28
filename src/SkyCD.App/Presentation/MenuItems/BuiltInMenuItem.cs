@@ -8,7 +8,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems;
 
-internal abstract class BuiltInMenuItem(string commandId, string titleKey, ILocalizationService localizer) : IBuiltInMenuItem
+internal abstract class BuiltInMenuItem(string commandId, string titleKey, string location, ILocalizationService localizer) : IBuiltInMenuItem
 {
     public virtual bool CanExecuteInMenu => true;
     public virtual bool Checked => false;
@@ -20,6 +20,7 @@ internal abstract class BuiltInMenuItem(string commandId, string titleKey, ILoca
     public byte[] Icon => [];
     public virtual string? InputGesture => null;
     public virtual string? Key => null;
+    public virtual string Location => location;
     public virtual object? Parameter => null;
     public virtual string Title => Localizer.Get(titleKey);
     public virtual MenuItemToggleType ToggleType => MenuItemToggleType.None;

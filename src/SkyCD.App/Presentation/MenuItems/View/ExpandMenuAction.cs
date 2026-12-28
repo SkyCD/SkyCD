@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class ExpandMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.expand", TextKeys.Expand, localizer)
+    : BuiltInMenuItem("skycd.expand", TextKeys.Expand, "skycd.tree", localizer)
 {
     public override bool CanExecuteInMenu => catalogViewModel.CanExpandSelection("tree");
     public override string? Description => Localizer.Get("core.menu.commands.expand");

@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class CollapseMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.collapse", TextKeys.Collapse, localizer)
+    : BuiltInMenuItem("skycd.collapse", TextKeys.Collapse, "skycd.tree", localizer)
 {
     public override bool CanExecuteInMenu => catalogViewModel.CanCollapseSelection("tree");
     public override string? Description => Localizer.Get("core.menu.commands.collapse");

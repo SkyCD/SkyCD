@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Icons;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,11 +11,15 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class StatusBarMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.status-bar", TextKeys.StatusBar, localizer)
+    : BuiltInMenuToolbarAction("skycd.status-bar", TextKeys.StatusBar, "View", localizer,
+        ToolbarCommandIds.StatusBar, AppUiKeys.ViewMenu, BuiltInToolbarArtwork.StatusBar)
 {
     public override string? Description => Localizer.Get("core.menu.commands.status_bar");
     public override object? DisplayIcon => catalogViewModel.IsStatusBarVisible ? '✓' : '\u00A0';
     public override string? Key => "statusbar";
+
+    protected override bool ToolbarChecked => catalogViewModel.IsStatusBarVisible;
+    protected override bool ToolbarToggle => true;
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Icons;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -11,7 +12,8 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Tools;
 
 internal sealed class OptionsMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.options", TextKeys.Options, localizer)
+    : BuiltInMenuToolbarAction("skycd.options", TextKeys.Options, "Tools", localizer,
+        ToolbarCommandIds.Options, AppUiKeys.ToolsMenu, BuiltInToolbarArtwork.Options, AppUiKeys.Options)
 {
     internal event EventHandler<OptionsDialogRequestedEventArgs>? Requested;
 

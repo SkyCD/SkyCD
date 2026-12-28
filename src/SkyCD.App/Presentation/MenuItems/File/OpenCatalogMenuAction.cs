@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Icons;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -11,7 +12,8 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.File;
 
 internal sealed class OpenCatalogMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.open-catalog", TextKeys.Open, localizer)
+    : BuiltInMenuToolbarAction("skycd.open-catalog", TextKeys.Open, "File", localizer,
+        ToolbarCommandIds.OpenCatalog, AppUiKeys.FileMenu, BuiltInToolbarArtwork.OpenCatalog)
 {
     internal event EventHandler? Requested;
 

@@ -12,7 +12,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Help;
 
 internal class ProjectWebsiteMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.project-website", TextKeys.ProjectWebsiteInSourceForgeNET, localizer)
+    : BuiltInMenuItem("skycd.project-website", TextKeys.ProjectWebsiteInSourceForgeNET, "Help", localizer)
 {
     internal const string ProjectWebsiteUrl = "https://sourceforge.net/projects/skycd/";
 

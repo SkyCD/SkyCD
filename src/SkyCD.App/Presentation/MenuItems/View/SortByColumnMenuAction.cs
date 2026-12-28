@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class SortByColumnMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.sort-by-column", string.Empty, localizer), IContextualMenuItem
+    : BuiltInMenuItem("skycd.sort-by-column", string.Empty, "View.Arrange", localizer), IContextualMenuItem
 {
     private DetailsColumnDefinition? column;
     private bool isChecked;

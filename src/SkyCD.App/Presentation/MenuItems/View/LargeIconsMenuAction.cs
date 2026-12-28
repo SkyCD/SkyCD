@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Icons;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,12 +12,16 @@ using SkyCD.UI.Controls.Lists;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class LargeIconsMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.large-icons", TextKeys.LargeIconsMenu, localizer)
+    : BuiltInMenuToolbarAction("skycd.large-icons", TextKeys.LargeIconsMenu, "View", localizer,
+        ToolbarCommandIds.ViewLargeIcons, AppUiKeys.ViewMenu, BuiltInToolbarArtwork.ViewLargeIcons)
 {
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override object? DisplayIcon => catalogViewModel.IsLargeIconsViewChecked ? '✓' : '\u00A0';
     public override string? Key => "view_large";
     public override object? Parameter => "LargeIcons";
+
+    protected override bool ToolbarChecked => catalogViewModel.IsLargeIconsViewChecked;
+    protected override bool ToolbarToggle => true;
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)

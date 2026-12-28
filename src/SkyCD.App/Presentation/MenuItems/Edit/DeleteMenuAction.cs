@@ -1,3 +1,7 @@
+using SkyCD.Presentation.Icons;
+using SkyCD.Presentation.Toolbars;
+using SkyCD.SDK.UI;
+using SkyCD.SDK.UI.Toolbars;
 using System;
 using System.Linq;
 using SkyCD.Documents;
@@ -13,7 +17,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems.Edit;
 
-internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel) : IContextualMenuItem, IPositionedMenuItem, IMenuPluginCapability
+internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel) : IContextualMenuItem, IUserInterfaceCommand, IBuiltInToolbarButton, IMenuPluginCapability
 {
     internal enum Placement
     {
@@ -33,7 +37,6 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
     };
     public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => placement == Placement.Edit ? [] : [this];
     public string? Description => localizer.Get("core.menu.commands.delete_item");
-    public byte[] Icon => [];
     public string InputGesture => "Delete";
     public string Location => placement switch
     {
@@ -50,6 +53,13 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
         _ => null
     };
     public string Title => localizer.Get(TextKeys.Delete);
+
+    bool IBuiltInToolbarButton.CanExecute => CanExecuteInMenu;
+    string IBuiltInToolbarButton.Category => MnemonicText.Strip(localizer.Get(AppUiKeys.EditMenu));
+    string IToolbarButton.CommandId => ToolbarCommandIds.DeleteItem;
+    byte[] IMenuItem.Icon => [];
+    byte[] IToolbarButton.Icon => BuiltInToolbarArtwork.DeleteItem;
+    byte[] IUserInterfaceCommand.ToolbarIcon => BuiltInToolbarArtwork.DeleteItem;
 
     public Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken) => ExecuteAsync(catalog, cancellationToken);

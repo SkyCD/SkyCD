@@ -13,7 +13,7 @@ internal static class BuiltInToolbarRegistrator
         foreach (var button in contract.Assembly.GetTypes()
                      .Where(type => type.IsClass && !type.IsAbstract && contract.IsAssignableFrom(type)))
         {
-            registrator.RegisterMany([contract, button], button, Reuse.Scoped);
+            registrator.RegisterMany([typeof(IBuiltInToolbarButton), button], button, Reuse.Scoped);
         }
     }
 }

@@ -11,7 +11,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.File;
 
 internal sealed class ExitMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.exit", TextKeys.Exit, localizer)
+    : BuiltInMenuItem("skycd.exit", TextKeys.Exit, "File", localizer)
 {
     internal event EventHandler? Requested;
 

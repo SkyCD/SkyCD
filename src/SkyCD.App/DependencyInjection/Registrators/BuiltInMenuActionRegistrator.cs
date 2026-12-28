@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Toolbars;
 using System.Linq;
 using DryIoc;
 using SkyCD.Presentation.MenuItems;
@@ -13,7 +14,14 @@ internal static class BuiltInMenuActionRegistrator
                      .Where(type => type.IsClass && !type.IsAbstract && contract.IsAssignableFrom(type)))
         {
             var reuse = typeof(IContextualMenuItem).IsAssignableFrom(action) ? Reuse.Transient : Reuse.Scoped;
-            registrator.Register(action, reuse);
+            if (typeof(IBuiltInToolbarButton).IsAssignableFrom(action))
+            {
+                registrator.RegisterMany([typeof(IBuiltInToolbarButton), action], action, reuse);
+            }
+            else
+            {
+                registrator.Register(action, reuse);
+            }
         }
     }
 }

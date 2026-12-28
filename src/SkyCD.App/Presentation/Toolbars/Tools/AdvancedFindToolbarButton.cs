@@ -22,7 +22,7 @@ internal sealed class AdvancedFindToolbarButton(ILocalizationService localizer, 
     private ModalExtensionManager? modalExtensions;
 
     public override string? Description => Localizer.Get("core.menu.commands.advanced_find");
-    internal override bool CanExecute => modalExtensions is not null;
+    public override bool CanExecute => modalExtensions is not null;
 
     public override async Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)

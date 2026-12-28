@@ -11,7 +11,7 @@ using Avalonia.Controls;
 namespace SkyCD.Presentation.MenuItems.View;
 
 internal sealed class DetailsColumnVisibilityMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.details-column-visibility", string.Empty, localizer), IContextualMenuItem
+    : BuiltInMenuItem("skycd.details-column-visibility", string.Empty, "skycd.details-header", localizer), IContextualMenuItem
 {
     private DetailsColumnDefinition? definition;
 

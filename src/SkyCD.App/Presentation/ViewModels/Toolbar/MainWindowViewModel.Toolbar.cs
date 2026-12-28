@@ -20,7 +20,7 @@ public partial class MainWindowViewModel
     private IReadOnlyList<ToolbarItemDocument> toolbarEntries = ToolbarLayout.CreateDefault();
 
     public const string FileToolbarId = FileToolbar.ToolbarId;
-    private readonly Dictionary<BuiltInToolbarButton, IAsyncRelayCommand> builtInToolbarCommands = [];
+    private readonly Dictionary<IBuiltInToolbarButton, IAsyncRelayCommand> builtInToolbarCommands = [];
     private readonly Dictionary<string, List<ToolbarItemDocument>> pluginToolbarLayouts = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<ToolbarButtonState> toolbarPluginCommands = [];
     private string? selectedToolbarId;
@@ -348,13 +348,13 @@ public partial class MainWindowViewModel
             IsChecked = isChecked
         };
 
-    private IAsyncRelayCommand GetBuiltInToolbarCommand(BuiltInToolbarButton button)
+    private IAsyncRelayCommand GetBuiltInToolbarCommand(IBuiltInToolbarButton button)
     {
         if (!builtInToolbarCommands.TryGetValue(button, out var command))
         {
-            command = new AsyncRelayCommand(token => ExecuteBuiltInActionAsync(button.ExecutionType,
+            command = new AsyncRelayCommand(token => ExecuteBuiltInActionAsync(button.GetType(),
                     () => button.CanExecute, button.IsEnabledAsync, button.ExecuteAsync, token),
-                () => CanExecuteBuiltInAction(button.ExecutionType) && button.CanExecute);
+                () => CanExecuteBuiltInAction(button.GetType()) && button.CanExecute);
             builtInToolbarCommands.Add(button, command);
         }
 
@@ -379,6 +379,6 @@ public partial class MainWindowViewModel
         }
     }
 
-    private TButton ResolveToolbarButton<TButton>() where TButton : BuiltInToolbarButton =>
+    private TButton ResolveToolbarButton<TButton>() where TButton : IBuiltInToolbarButton =>
         catalogActionScope.Resolve<TButton>();
 }

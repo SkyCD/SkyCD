@@ -11,7 +11,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class OpenFromOriginalLocationMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.open-from-original-location", AppUiKeys.OpenFromOriginalLocation, localizer), IContextualMenuItem
+    : BuiltInMenuItem("skycd.open-from-original-location", AppUiKeys.OpenFromOriginalLocation, "skycd.browser", localizer), IContextualMenuItem
 {
     private ActivePane pane;
 

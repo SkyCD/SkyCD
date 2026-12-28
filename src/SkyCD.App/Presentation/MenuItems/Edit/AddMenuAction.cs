@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Icons;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -11,7 +12,8 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class AddMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.add", TextKeys.Add, localizer)
+    : BuiltInMenuToolbarAction("skycd.add", TextKeys.Add, "Edit", localizer,
+        ToolbarCommandIds.AddItem, AppUiKeys.EditMenu, BuiltInToolbarArtwork.AddItem)
 {
     internal event EventHandler? Requested;
 

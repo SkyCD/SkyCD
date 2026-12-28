@@ -15,7 +15,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Tools;
 
 internal sealed class FillMissingDataMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.fill-missing-data", AppUiKeys.FillMissingData, localizer)
+    : BuiltInMenuItem("skycd.fill-missing-data", AppUiKeys.FillMissingData, "Tools", localizer)
 {
     internal event Action<CatalogDocument[], MissingDataEditor, CatalogMetadataWorkflow?>? Requested;
 

@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.MenuItems.Edit;
 
 internal sealed class CopyMenuAction(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.copy", TextKeys.Copy, localizer)
+    : BuiltInMenuItem("skycd.copy", TextKeys.Copy, "skycd.tree", localizer)
 {
     public override bool CanExecuteInMenu => catalogViewModel.CanCopy("tree");
     public override string? Description => Localizer.Get("core.menu.commands.copy");
