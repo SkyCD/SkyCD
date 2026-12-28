@@ -60,7 +60,7 @@ public partial class MainWindowViewModel
 
     [RelayCommand]
     private Task ToggleInternetSourceRefresh(string id) =>
-        ResolveMenuAction<KeepUpdatedMenuAction>().ToggleInternetAsync(id);
+        ResolveMenuAction<KeepSourceUpdatedMenuItem>().ToggleInternetAsync(id);
 
     internal CatalogDocument? GetLiveInternetSyncFolder(string id) =>
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } folder &&

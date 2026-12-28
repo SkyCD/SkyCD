@@ -10,16 +10,16 @@ public partial class MainWindowViewModel
 {
     public event Action<CatalogDocument[], MissingDataEditor, CatalogMetadataWorkflow?>? FillMissingDataRequested
     {
-        add => ResolveMenuAction<FillMissingDataMenuAction>().Requested += value;
-        remove => ResolveMenuAction<FillMissingDataMenuAction>().Requested -= value;
+        add => ResolveMenuAction<FillMissingDataMenuItem>().Requested += value;
+        remove => ResolveMenuAction<FillMissingDataMenuItem>().Requested -= value;
     }
 
     internal CatalogMetadataWorkflow? CatalogMetadataWorkflow => catalogMetadataWorkflow;
 
-    private bool CanFillMissingData() => ResolveMenuAction<FillMissingDataMenuAction>().CanExecuteInMenu;
+    private bool CanFillMissingData() => ResolveMenuAction<FillMissingDataMenuItem>().CanExecuteInMenu;
 
     [RelayCommand(CanExecute = nameof(CanFillMissingData))]
-    private void FillMissingData() => ResolveMenuAction<FillMissingDataMenuAction>().OpenMissingDataEditor();
+    private void FillMissingData() => ResolveMenuAction<FillMissingDataMenuItem>().OpenMissingDataEditor();
 
     public void RefreshMissingData() => RefreshBrowserItemsForSelection(preserveViewport: true);
 }

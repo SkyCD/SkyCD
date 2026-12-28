@@ -4,11 +4,12 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.UI;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MenuItems;
 
-internal abstract class BuiltInMenuItem(string commandId, string titleKey, string location, ILocalizationService localizer) : IBuiltInMenuItem
+internal abstract class BuiltInMenuItem(string commandId, string titleKey, string location, ILocalizationService localizer) : IBuiltInMenuItem, IUserInterfaceCommand
 {
     public virtual bool CanExecuteInMenu => true;
     public virtual bool Checked => false;

@@ -201,55 +201,55 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public event EventHandler? AddToListRequested
     {
-        add => ResolveMenuAction<AddMenuAction>().Requested += value;
-        remove => ResolveMenuAction<AddMenuAction>().Requested -= value;
+        add => ResolveMenuAction<AddCatalogItemCommand>().Requested += value;
+        remove => ResolveMenuAction<AddCatalogItemCommand>().Requested -= value;
     }
     public event EventHandler? NewCatalogRequested
     {
-        add => ResolveMenuAction<NewCatalogMenuAction>().Requested += value;
-        remove => ResolveMenuAction<NewCatalogMenuAction>().Requested -= value;
+        add => ResolveMenuAction<NewCatalogCommand>().Requested += value;
+        remove => ResolveMenuAction<NewCatalogCommand>().Requested -= value;
     }
     public event EventHandler? OpenCatalogRequested
     {
-        add => ResolveMenuAction<OpenCatalogMenuAction>().Requested += value;
-        remove => ResolveMenuAction<OpenCatalogMenuAction>().Requested -= value;
+        add => ResolveMenuAction<OpenCatalogCommand>().Requested += value;
+        remove => ResolveMenuAction<OpenCatalogCommand>().Requested -= value;
     }
     public event EventHandler? SaveCatalogAsRequested
     {
-        add => ResolveMenuAction<SaveCatalogAsMenuAction>().Requested += value;
-        remove => ResolveMenuAction<SaveCatalogAsMenuAction>().Requested -= value;
+        add => ResolveMenuAction<SaveCatalogAsCommand>().Requested += value;
+        remove => ResolveMenuAction<SaveCatalogAsCommand>().Requested -= value;
     }
     public event EventHandler? SaveCatalogRequested
     {
-        add => ResolveMenuAction<SaveCatalogMenuAction>().Requested += value;
-        remove => ResolveMenuAction<SaveCatalogMenuAction>().Requested -= value;
+        add => ResolveMenuAction<SaveCatalogCommand>().Requested += value;
+        remove => ResolveMenuAction<SaveCatalogCommand>().Requested -= value;
     }
     public event EventHandler? ExportCatalogRequested
     {
-        add => ResolveMenuAction<ExportCatalogMenuAction>().Requested += value;
-        remove => ResolveMenuAction<ExportCatalogMenuAction>().Requested -= value;
+        add => ResolveMenuAction<ExportCatalogMenuItem>().Requested += value;
+        remove => ResolveMenuAction<ExportCatalogMenuItem>().Requested -= value;
     }
     public event EventHandler? AboutRequested
     {
-        add => ResolveMenuAction<AboutMenuAction>().Requested += value;
-        remove => ResolveMenuAction<AboutMenuAction>().Requested -= value;
+        add => ResolveMenuAction<AboutSkyCdMenuItem>().Requested += value;
+        remove => ResolveMenuAction<AboutSkyCdMenuItem>().Requested -= value;
     }
     public event EventHandler? FindCatalogRequested
     {
-        add => ResolveMenuAction<FindMenuAction>().Requested += value;
-        remove => ResolveMenuAction<FindMenuAction>().Requested -= value;
+        add => ResolveMenuAction<FindCatalogItemsCommand>().Requested += value;
+        remove => ResolveMenuAction<FindCatalogItemsCommand>().Requested -= value;
     }
     public event EventHandler<OptionsDialogRequestedEventArgs>? OptionsRequested
     {
-        add => ResolveMenuAction<OptionsMenuAction>().Requested += value;
-        remove => ResolveMenuAction<OptionsMenuAction>().Requested -= value;
+        add => ResolveMenuAction<OpenOptionsCommand>().Requested += value;
+        remove => ResolveMenuAction<OpenOptionsCommand>().Requested -= value;
     }
     public event EventHandler? DetailsColumnsChanged;
     public event EventHandler<PropertiesDialogRequestedEventArgs>? PropertiesRequested;
     public event EventHandler? ExitRequested
     {
-        add => ResolveMenuAction<ExitMenuAction>().Requested += value;
-        remove => ResolveMenuAction<ExitMenuAction>().Requested -= value;
+        add => ResolveMenuAction<ExitMenuItem>().Requested += value;
+        remove => ResolveMenuAction<ExitMenuItem>().Requested -= value;
     }
     public event EventHandler? FocusBrowserRequested;
     public event EventHandler? FocusTreeRequested;
@@ -613,7 +613,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (folderId is not null)
         {
-            ResolveMenuAction<KeepUpdatedMenuAction>().ToggleCapture(folderId);
+            ResolveMenuAction<KeepSourceUpdatedMenuItem>().ToggleCapture(folderId);
         }
     }
 
@@ -1351,7 +1351,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool IsCutEnabled => SelectedBrowserItem is not null;
 
-    public IAsyncRelayCommand FindCatalogCommand => GetBuiltInMenuCommand(ResolveMenuAction<FindMenuAction>());
+    public IAsyncRelayCommand FindCatalogCommand => GetBuiltInMenuCommand(ResolveMenuAction<FindCatalogItemsCommand>());
 
     public CatalogFindDialogViewModel CreateCatalogFindDialogViewModel() =>
         new(GetAllCatalogEntries(), NavigateToFindResult);
@@ -1432,7 +1432,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void NewCatalog() => ResolveMenuAction<NewCatalogMenuAction>().StartNewCatalog();
+    private void NewCatalog() => ResolveMenuAction<NewCatalogCommand>().StartNewCatalog();
 
     public void CompleteNewCatalog()
     {
@@ -1472,7 +1472,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsOpenEnabled))]
-    private void OpenCatalog() => ResolveMenuAction<OpenCatalogMenuAction>().OpenCatalog();
+    private void OpenCatalog() => ResolveMenuAction<OpenCatalogCommand>().OpenCatalog();
 
     public string BeginCatalogLoad()
     {
@@ -1514,7 +1514,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsSaveEnabled))]
-    private void SaveCatalog() => ResolveMenuAction<SaveCatalogMenuAction>().SaveCatalog();
+    private void SaveCatalog() => ResolveMenuAction<SaveCatalogCommand>().SaveCatalog();
 
     public void CompleteSaveCatalog(string filePath, string? formatId = null)
     {
@@ -1535,7 +1535,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IsDirtyDocument = false;
     }
 
-    public IAsyncRelayCommand SaveCatalogAsCommand => GetBuiltInMenuCommand(ResolveMenuAction<SaveCatalogAsMenuAction>());
+    public IAsyncRelayCommand SaveCatalogAsCommand => GetBuiltInMenuCommand(ResolveMenuAction<SaveCatalogAsCommand>());
 
     public void CompleteSaveCatalogAs(string filePath, string? formatId = null)
     {
@@ -1556,13 +1556,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IsDirtyDocument = false;
     }
 
-    public IAsyncRelayCommand ExportCatalogCommand => GetBuiltInMenuCommand(ResolveMenuAction<ExportCatalogMenuAction>());
+    public IAsyncRelayCommand ExportCatalogCommand => GetBuiltInMenuCommand(ResolveMenuAction<ExportCatalogMenuItem>());
 
     [RelayCommand(CanExecute = nameof(IsPropertiesEnabled))]
     private void OpenProperties() => ShowProperties(null);
 
     private void ShowProperties(string? initialDetailsTabKey) =>
-        ResolveMenuAction<PropertiesMenuAction>().ShowProperties(initialDetailsTabKey);
+        ResolveMenuAction<ShowItemPropertiesCommand>().ShowProperties(initialDetailsTabKey);
 
     internal void PreparePropertiesDialog(PropertiesDialogViewModel dialog, string? selectedId, bool isTreeProperties)
     {
@@ -1581,7 +1581,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     internal void RequestPropertiesDialog(PropertiesDialogRequestedEventArgs request) =>
         PropertiesRequested?.Invoke(this, request);
 
-    public IAsyncRelayCommand ExitApplicationCommand => GetBuiltInMenuCommand(ResolveMenuAction<ExitMenuAction>());
+    public IAsyncRelayCommand ExitApplicationCommand => GetBuiltInMenuCommand(ResolveMenuAction<ExitMenuItem>());
 
     internal void MarkCatalogEdited(bool isUndoRecorded)
     {
@@ -1614,10 +1614,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanUndo))]
-    private Task Undo() => ResolveMenuAction<UndoMenuAction>().UndoLastEditAsync();
+    private Task Undo() => ResolveMenuAction<UndoCommand>().UndoLastEditAsync();
 
     [RelayCommand(CanExecute = nameof(CanRedo))]
-    private Task Redo() => ResolveMenuAction<RedoMenuAction>().RedoLastEditAsync();
+    private Task Redo() => ResolveMenuAction<RedoCommand>().RedoLastEditAsync();
 
     internal void RestoreHistorySelection(IReadOnlySet<string> selectedIds)
     {
@@ -1642,7 +1642,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         UpdateUndoRedoState();
     }
 
-    public IAsyncRelayCommand AddItemCommand => GetBuiltInMenuCommand(ResolveMenuAction<AddMenuAction>());
+    public IAsyncRelayCommand AddItemCommand => GetBuiltInMenuCommand(ResolveMenuAction<AddCatalogItemCommand>());
 
     public CatalogDocument AddTitleOnlyMedia(string? mediaName, string? parentId)
     {
@@ -2124,7 +2124,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [RelayCommand(CanExecute = nameof(CanDeleteItem))]
     private Task DeleteItemAsync(object? parameter = null) =>
-        ResolveMenuAction<DeleteMenuAction>().DeleteSelectionAsync(parameter);
+        ResolveMenuAction<DeleteCatalogItemsCommand>().DeleteSelectionAsync(parameter);
 
 
 
@@ -2487,7 +2487,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     public bool CanRenameItem(object? parameter = null) =>
-        RenameMenuAction.CanRename(this, ResolveTargetPane(parameter));
+        RenameMenuItem.CanRename(this, ResolveTargetPane(parameter));
 
     /// <summary>Inline rename is offered only when exactly one browser item is selected.</summary>
     public bool CanRenameBrowserItem(CatalogDocument? item)
@@ -2503,7 +2503,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [RelayCommand(CanExecute = nameof(CanRenameItem))]
     private void RenameItem(object? parameter = null) =>
-        ResolveMenuAction<RenameMenuAction>().ForPane(ResolveTargetPane(parameter)).BeginRename();
+        ResolveMenuAction<RenameMenuItem>().ForPane(ResolveTargetPane(parameter)).BeginRename();
 
     /// <summary>
     /// Swaps the node's tree label for an inline editor. The label itself is not touched until the
@@ -2873,21 +2873,21 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void OpenOptions() => ResolveMenuAction<OptionsMenuAction>().ShowOptions();
+    private void OpenOptions() => ResolveMenuAction<OpenOptionsCommand>().ShowOptions();
 
     [RelayCommand]
     private void OpenDetailsColumnsOptions() =>
-        ResolveMenuAction<OptionsMenuAction>().ShowOptions(OptionsDialogViewModel.DetailsColumnsCategoryId);
+        ResolveMenuAction<OpenOptionsCommand>().ShowOptions(OptionsDialogViewModel.DetailsColumnsCategoryId);
 
     public OptionsDialogRequestedEventArgs CreateOptionsRequest(string? preselectCategoryId) =>
-        ResolveMenuAction<OptionsMenuAction>().CreateRequest(preselectCategoryId);
+        ResolveMenuAction<OpenOptionsCommand>().CreateRequest(preselectCategoryId);
 
     [RelayCommand]
     private void ToggleDetailsColumn(string? columnId)
     {
         if (DetailsColumnsCatalog.Find(columnId) is { } definition)
         {
-            ResolveMenuAction<DetailsColumnVisibilityMenuAction>().ForColumn(definition).ToggleColumnVisibility();
+            ResolveMenuAction<DetailsColumnVisibilityMenuItem>().ForColumn(definition).ToggleColumnVisibility();
         }
     }
 
@@ -2981,9 +2981,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return false;
     }
 
-    public const string ProjectWebsiteUrl = ProjectWebsiteMenuAction.ProjectWebsiteUrl;
+    public const string ProjectWebsiteUrl = ProjectWebsiteMenuItem.ProjectWebsiteUrl;
 
-    public const string ProjectAreaUrl = GitHubMenuAction.GitHubProjectUrl;
+    public const string ProjectAreaUrl = GitHubProjectMenuItem.GitHubProjectUrl;
 
     /// <summary>Launches an external link through the shared validated path; replaceable in tests.</summary>
     public Func<string?, Action<ProcessStartInfo>, bool> ExternalLinkOpener { get; set; } =
@@ -2992,18 +2992,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>Receives external-link failure details for the app log; wired by the host view.</summary>
     public Action<string>? ExternalLinkFailureLog { get; set; }
 
-    public IAsyncRelayCommand OpenProjectWebsiteCommand => GetBuiltInMenuCommand(ResolveMenuAction<ProjectWebsiteMenuAction>());
+    public IAsyncRelayCommand OpenProjectWebsiteCommand => GetBuiltInMenuCommand(ResolveMenuAction<ProjectWebsiteMenuItem>());
 
-    public IAsyncRelayCommand OpenGithubAreaCommand => GetBuiltInMenuCommand(ResolveMenuAction<GitHubMenuAction>());
+    public IAsyncRelayCommand OpenGithubAreaCommand => GetBuiltInMenuCommand(ResolveMenuAction<GitHubProjectMenuItem>());
 
     [RelayCommand]
-    private void OpenAbout() => ResolveMenuAction<AboutMenuAction>().ShowAbout();
+    private void OpenAbout() => ResolveMenuAction<AboutSkyCdMenuItem>().ShowAbout();
 
     [RelayCommand(CanExecute = nameof(CanExpandSelection))]
-    private void ExpandSelection(string? context) => ResolveMenuAction<ExpandMenuAction>().ExpandFolder(context);
+    private void ExpandSelection(string? context) => ResolveMenuAction<ExpandFolderMenuItem>().ExpandFolder(context);
 
     [RelayCommand(CanExecute = nameof(CanCollapseSelection))]
-    private void CollapseSelection(string? context) => ResolveMenuAction<CollapseMenuAction>().CollapseFolder(context);
+    private void CollapseSelection(string? context) => ResolveMenuAction<CollapseFolderMenuItem>().CollapseFolder(context);
 
     [RelayCommand]
     private void SetViewMode(string modeKey)
@@ -3016,7 +3016,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void SetSortMode(string sortKey) =>
-        SortByColumnMenuAction.Apply(this, sortKey, toggleDirection: false, LocalizationService.Current);
+        SortByColumnMenuItem.Apply(this, sortKey, toggleDirection: false, LocalizationService.Current);
 
     /// <summary>
     /// Sorts by the clicked details column: a click on the active column flips the direction, while a
@@ -3024,9 +3024,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// </summary>
     [RelayCommand]
     private void SortByColumn(string? columnId) =>
-        SortByColumnMenuAction.Apply(this, columnId, toggleDirection: true, LocalizationService.Current);
+        SortByColumnMenuItem.Apply(this, columnId, toggleDirection: true, LocalizationService.Current);
 
-    public IAsyncRelayCommand ToggleStatusBarCommand => GetBuiltInMenuCommand(ResolveMenuAction<StatusBarMenuAction>());
+    public IAsyncRelayCommand ToggleStatusBarCommand => GetBuiltInMenuCommand(ResolveMenuAction<ToggleStatusBarCommand>());
 
     private CatalogServiceHost? catalogSourceHost;
     internal CatalogServiceHost? CatalogSourceHost => catalogSourceHost;
@@ -3034,10 +3034,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private Task RefreshAsync(CancellationToken cancellationToken) =>
-        ResolveMenuAction<RefreshMenuAction>().RefreshCatalogAsync(cancellationToken);
+        ResolveMenuAction<RefreshCatalogCommand>().RefreshCatalogAsync(cancellationToken);
 
     [RelayCommand(CanExecute = nameof(CanCopy))]
-    private void Copy(object? parameter) => ResolveMenuAction<CopyMenuAction>().CopySelectionToClipboard(parameter);
+    private void Copy(object? parameter) => ResolveMenuAction<CopyMenuItem>().CopySelectionToClipboard(parameter);
 
     internal bool CanCopy(object? parameter) => GetCopyTarget(parameter) is not null;
 
@@ -3046,7 +3046,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? GetSelectedTreeDocument()
             : SelectedBrowserItem;
 
-    public IAsyncRelayCommand PasteCommand => GetBuiltInMenuCommand(ResolveMenuAction<PasteMenuAction>());
+    public IAsyncRelayCommand PasteCommand => GetBuiltInMenuCommand(ResolveMenuAction<PasteMenuItem>());
 
     [RelayCommand(CanExecute = nameof(CanNavigateToFolder))]
     private void NavigateToFolder()
@@ -3092,11 +3092,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsCutEnabled))]
-    private void Cut() => ResolveMenuAction<CutMenuAction>().CutSelectionToClipboard();
+    private void Cut() => ResolveMenuAction<CutMenuItem>().CutSelectionToClipboard();
 
     [RelayCommand(CanExecute = nameof(IsDeleteEnabled))]
     private void ApplyBrowserItemStatus(string? statusName) =>
-        ResolveMenuAction<ApplyStatusMenuAction>().ForStatus(new ApplyStatusMenuAction.Status(statusName, null, true)).ApplyStatus();
+        ResolveMenuAction<ApplyStatusMenuItem>().ForStatus(new ApplyStatusMenuItem.Status(statusName, null, true)).ApplyStatus();
 
     internal StatusVariantDocument? FindStatusVariant(string? name) =>
         statusVariants.FirstOrDefault(variant => string.Equals(variant.Name, name, StringComparison.OrdinalIgnoreCase));

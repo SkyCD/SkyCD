@@ -64,7 +64,7 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>Toolbar Find: closes an open quick-find bar, otherwise opens it like <c>Ctrl+F</c>.</summary>
-    public IAsyncRelayCommand ToggleQuickFilterCommand => GetBuiltInToolbarCommand(ResolveMenuAction<FindMenuAction>());
+    public IAsyncRelayCommand ToggleQuickFilterCommand => GetBuiltInToolbarCommand(ResolveMenuAction<FindCatalogItemsCommand>());
 
     private bool CanOpenQuickFindResult() => SelectedQuickFindResult is not null;
 

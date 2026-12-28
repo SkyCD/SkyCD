@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.MenuItems.Edit;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI;
@@ -16,6 +17,16 @@ namespace SkyCD.App.Tests;
 public sealed class BuiltInToolbarTests
 {
     [Fact]
+    public void BuiltInMenuItems_ImplementTheSharedSdkContract()
+    {
+        var menuItemTypes = typeof(IBuiltInMenuItem).Assembly.GetTypes()
+            .Where(type => type.IsClass && !type.IsAbstract && typeof(IBuiltInMenuItem).IsAssignableFrom(type));
+
+        Assert.NotEmpty(menuItemTypes);
+        Assert.All(menuItemTypes, type => Assert.True(typeof(IUserInterfaceCommand).IsAssignableFrom(type), type.FullName));
+    }
+
+    [Fact]
     public async Task ToolbarButtons_UseTheSdkContractAndStayInTheirCatalogScope()
     {
         using var first = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
@@ -23,7 +34,7 @@ public sealed class BuiltInToolbarTests
         IToolbar toolbar = first.BuiltInFileToolbar;
         var add = Assert.Single(toolbar.Buttons, button => button.CommandId == ToolbarCommandIds.AddItem);
         var shared = Assert.IsAssignableFrom<IUserInterfaceCommand>(add);
-        Assert.Same(first.ResolveMenuAction<AddMenuAction>(), shared);
+        Assert.Same(first.ResolveMenuAction<AddCatalogItemCommand>(), shared);
         var menu = (IMenuItem)shared;
         Assert.Equal(menu.CommandId, add.CommandId);
         Assert.Equal(menu.Title, add.Title);

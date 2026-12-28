@@ -22,7 +22,7 @@ public partial class MainWindowViewModel
 
     [RelayCommand(CanExecute = nameof(CanOpenFromOriginalLocation))]
     private void OpenFromOriginalLocation(object? parameter) =>
-        ResolveMenuAction<OpenFromOriginalLocationMenuAction>().ForPane(ResolveTargetPane(parameter)).OpenOriginalLocation();
+        ResolveMenuAction<OpenFromOriginalLocationMenuItem>().ForPane(ResolveTargetPane(parameter)).OpenOriginalLocation();
 
     // Menu construction evaluates this command, so it must not read the catalog: resolution is deferred
     // to execution, where a missing or remote source is handled by the source-path dialog.

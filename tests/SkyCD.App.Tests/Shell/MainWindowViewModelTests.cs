@@ -2101,7 +2101,7 @@ public class MainWindowViewModelTests
     public void BuiltInMenuActionsUseLocalizationFromTheirContainer()
     {
         using var host = new Container();
-        BuiltInMenuActionRegistrator.RegisterServices(host);
+        BuiltInMenuItemRegistrator.RegisterServices(host);
         BuiltInToolbarRegistrator.RegisterServices(host);
         using var container = host.CreateChild();
         var localizer = new LocalizationService(languageDirectory: string.Empty);
@@ -2125,7 +2125,7 @@ public class MainWindowViewModelTests
         services.RegisterInstance<ILocalizationService>(new LocalizationService(languageDirectory: string.Empty));
         services.RegisterDelegate<MainWindowViewModel>(_ =>
             throw new InvalidOperationException("Menu actions must resolve the catalog from their scope."));
-        BuiltInMenuActionRegistrator.RegisterServices(services);
+        BuiltInMenuItemRegistrator.RegisterServices(services);
         BuiltInToolbarRegistrator.RegisterServices(services);
 
         using var first = MainWindowViewModel.CreateForInMemoryCatalog([], services);
@@ -2148,9 +2148,9 @@ public class MainWindowViewModelTests
 
         Assert.Equal(1, firstRequests);
         Assert.Equal(1, secondRequests);
-        Assert.Same(first.ResolveMenuAction<AddMenuAction>(), first.ResolveMenuAction<AddMenuAction>());
-        var browserRename = first.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Browser);
-        var treeRename = first.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Tree);
+        Assert.Same(first.ResolveMenuAction<AddCatalogItemCommand>(), first.ResolveMenuAction<AddCatalogItemCommand>());
+        var browserRename = first.ResolveMenuAction<RenameMenuItem>().ForPane(ActivePane.Browser);
+        var treeRename = first.ResolveMenuAction<RenameMenuItem>().ForPane(ActivePane.Tree);
         Assert.Equal("list", browserRename.Parameter);
         Assert.Equal("tree", treeRename.Parameter);
 
@@ -2248,8 +2248,8 @@ public class MainWindowViewModelTests
         vm.SelectedBrowserItems = Array.Empty<CatalogDocument>();
         vm.ActivePane = ActivePane.Browser;
         var manager = new MenuExtensionManager(rename
-            ? RenameMenuAction.Create(vm)
-            : DeleteMenuAction.Create(vm));
+            ? RenameMenuItem.Create(vm)
+            : DeleteCatalogItemsCommand.Create(vm));
         var catalog = new CatalogItemCollection([]);
         var contributions = manager.GetContextMenuContributions();
         var browserItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Browser);
@@ -2279,8 +2279,8 @@ public class MainWindowViewModelTests
         var catalog = new CatalogItemCollection([]);
         var name = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.NameId)!;
         var size = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.SizeId)!;
-        IMenuItem visibility = vm.ResolveMenuAction<DetailsColumnVisibilityMenuAction>().ForColumn(name);
-        IMenuItem sort = vm.ResolveMenuAction<SortByColumnMenuAction>().ForColumn(size, vm.IsSortBySizeChecked);
+        IMenuItem visibility = vm.ResolveMenuAction<DetailsColumnVisibilityMenuItem>().ForColumn(name);
+        IMenuItem sort = vm.ResolveMenuAction<SortByColumnMenuItem>().ForColumn(size, vm.IsSortBySizeChecked);
 
         Assert.False(await visibility.IsEnabledAsync(catalog));
         await visibility.ExecuteAsync(catalog, CancellationToken.None);
