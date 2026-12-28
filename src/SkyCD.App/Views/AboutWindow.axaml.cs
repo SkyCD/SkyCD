@@ -21,6 +21,7 @@ public partial class AboutWindow : Window
 
     private const string AuthorContactUrl = "mailto:skycd@mekdrop.name";
     private readonly Action<string> openLink;
+    private readonly DispatcherTimer processInfoTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private CancellationTokenSource? informationRequest;
 
     private AboutDialogViewModel? subscribedViewModel;
@@ -32,6 +33,7 @@ public partial class AboutWindow : Window
     {
         this.openLink = openLink;
         InitializeComponent();
+        processInfoTimer.Tick += (_, _) => subscribedViewModel?.RefreshProcessInfo();
         DataContextChanged += OnDataContextChanged;
         Opened += OnOpened;
         Closed += OnClosed;
@@ -105,7 +107,7 @@ public partial class AboutWindow : Window
         var cancellationToken = informationRequest.Token;
         try
         {
-            var snapshot = await CachedCpuLoadSampler.Metrics.RequestSystemInformationAsync(cancellationToken);
+            var snapshot = await SystemInformationReader.ReadAsync(cancellationToken);
             if (!cancellationToken.IsCancellationRequested)
             {
                 vm.ApplySystemInformation(snapshot);
@@ -117,14 +119,24 @@ public partial class AboutWindow : Window
         }
     }
 
-    private void OnMetricsSample(object? sender, SystemMetricsSample sample)
+    private void OnCpuLoadChanged(object? sender, double? load)
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (IsSystemInfoSampling && CachedCpuLoadSampler.Metrics.LatestSample is { } latest)
+            if (IsSystemInfoSampling)
             {
-                subscribedViewModel?.ApplyMetrics(latest);
-                subscribedViewModel?.RefreshProcessInfo();
+                subscribedViewModel?.ApplyCpuLoad(CachedCpuLoadSampler.Metrics.LatestSample?.CpuLoad);
+            }
+        });
+    }
+
+    private void OnMemoryUsageChanged(object? sender, MemoryUsage usage)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (IsSystemInfoSampling)
+            {
+                subscribedViewModel?.ApplyMemoryUsage(CachedCpuLoadSampler.Metrics.LatestSample?.Memory ?? default);
             }
         });
     }
@@ -137,17 +149,23 @@ public partial class AboutWindow : Window
             IsSystemInfoSampling = shouldSample;
             if (shouldSample)
             {
-                CachedCpuLoadSampler.Metrics.SamplePublished += OnMetricsSample;
+                CachedCpuLoadSampler.Metrics.CpuLoadChanged += OnCpuLoadChanged;
+                CachedCpuLoadSampler.Metrics.MemoryUsageChanged += OnMemoryUsageChanged;
+                processInfoTimer.Start();
             }
             else
             {
-                CachedCpuLoadSampler.Metrics.SamplePublished -= OnMetricsSample;
+                CachedCpuLoadSampler.Metrics.CpuLoadChanged -= OnCpuLoadChanged;
+                CachedCpuLoadSampler.Metrics.MemoryUsageChanged -= OnMemoryUsageChanged;
+                processInfoTimer.Stop();
             }
         }
 
         if (shouldSample)
         {
-            subscribedViewModel?.ApplyMetrics(CachedCpuLoadSampler.Metrics.LatestSample);
+            var sample = CachedCpuLoadSampler.Metrics.LatestSample;
+            subscribedViewModel?.ApplyCpuLoad(sample?.CpuLoad);
+            subscribedViewModel?.ApplyMemoryUsage(sample?.Memory ?? default);
             subscribedViewModel?.RefreshProcessInfo();
         }
     }

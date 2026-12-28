@@ -120,7 +120,8 @@ public partial class AboutDialogViewModel : ObservableObject
 
         currentProcess = process ?? Process.GetCurrentProcess();
         RefreshStaticGroups();
-        ApplyMetrics(null);
+        ApplyCpuLoad(null);
+        ApplyMemoryUsage(default);
         RefreshProcessInfo();
     }
 
@@ -200,14 +201,18 @@ public partial class AboutDialogViewModel : ObservableObject
         DialogAccepted = true;
     }
 
-    internal void ApplyMetrics(SystemMetricsSample? sample)
+    internal void ApplyCpuLoad(double? load)
     {
-        CpuPercent = (sample?.CpuLoad ?? 0) * 100;
-        CpuUsage = sample?.CpuLoad is null ? unavailableText : $"{CpuPercent:0.0} %";
-        MemoryPercent = sample is { UsedMemoryBytes: { } used, TotalMemoryBytes: > 0 }
-            ? Math.Clamp((double)used / sample.TotalMemoryBytes.Value * 100, 0, 100)
+        CpuPercent = (load ?? 0) * 100;
+        CpuUsage = load is null ? unavailableText : $"{CpuPercent:0.0} %";
+    }
+
+    internal void ApplyMemoryUsage(MemoryUsage memory)
+    {
+        MemoryPercent = memory is { UsedBytes: { } used, TotalBytes: > 0 }
+            ? Math.Clamp((double)used / memory.TotalBytes.Value * 100, 0, 100)
             : 0;
-        SystemMemoryUsage = sample?.UsedMemoryBytes is { } bytes
+        SystemMemoryUsage = memory.UsedBytes is { } bytes
             ? SizeFormatting.FormatAboutDialogBytes(bytes)
             : unavailableText;
     }
