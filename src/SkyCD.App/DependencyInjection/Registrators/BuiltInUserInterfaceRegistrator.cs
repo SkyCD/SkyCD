@@ -17,9 +17,9 @@ internal static class BuiltInUserInterfaceRegistrator
         foreach (var item in menuItemContract.Assembly.GetTypes().Where(type => type.IsClass && !type.IsAbstract))
         {
             var isToolbarButton = toolbarButtonContract.IsAssignableFrom(item);
-            var isTopLevelMenu = typeof(BuiltInMainMenu).IsAssignableFrom(item);
-            if (!isToolbarButton && !isTopLevelMenu && !menuItemContract.IsAssignableFrom(item)
-                && !typeof(ICatalogContextMenu).IsAssignableFrom(item) && !typeof(IBuiltInToolbar).IsAssignableFrom(item))
+            var isMenuRoot = typeof(BuiltInMenuRoot).IsAssignableFrom(item);
+            if (!isToolbarButton && !isMenuRoot && !menuItemContract.IsAssignableFrom(item)
+                && !typeof(IBuiltInToolbar).IsAssignableFrom(item))
             {
                 continue;
             }
@@ -31,7 +31,7 @@ internal static class BuiltInUserInterfaceRegistrator
                 registrator.RegisterMapping(toolbarButtonContract, item, ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
             }
 
-            if (isTopLevelMenu)
+            if (isMenuRoot)
             {
                 registrator.RegisterMapping(positionedMenuContract, item, ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
             }

@@ -8,7 +8,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.Menus;
 
 internal sealed class ViewMenu(MainWindowViewModel catalogViewModel)
-    : BuiltInMainMenu("View", AppUiKeys.ViewMenu, "core.menu.commands.view_menu", 2)
+    : BuiltInMenuRoot("View", AppUiKeys.ViewMenu, "core.menu.commands.view_menu", 2)
 {
     public override IReadOnlyCollection<IMenuItem> Submenus =>
     [

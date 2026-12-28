@@ -8,7 +8,7 @@ using SkyCD.SDK.UI.Menu;
 namespace SkyCD.Presentation.Menus;
 
 internal sealed class FileMenu(MainWindowViewModel catalogViewModel)
-    : BuiltInMainMenu("File", AppUiKeys.FileMenu, "core.menu.commands.file_menu", 0)
+    : BuiltInMenuRoot("File", AppUiKeys.FileMenu, "core.menu.commands.file_menu", 0)
 {
     public override IReadOnlyCollection<IMenuItem> Submenus =>
     [

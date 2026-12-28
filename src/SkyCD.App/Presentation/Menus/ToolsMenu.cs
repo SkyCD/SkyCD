@@ -7,7 +7,7 @@ using SkyCD.SDK.UI.Menu;
 namespace SkyCD.Presentation.Menus;
 
 internal sealed class ToolsMenu(MainWindowViewModel catalogViewModel)
-    : BuiltInMainMenu("Tools", AppUiKeys.ToolsMenu, "core.menu.commands.tools_menu", 3)
+    : BuiltInMenuRoot("Tools", AppUiKeys.ToolsMenu, "core.menu.commands.tools_menu", 3)
 {
     public override IReadOnlyCollection<IMenuItem> Submenus =>
     [

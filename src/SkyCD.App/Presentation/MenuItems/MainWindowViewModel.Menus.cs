@@ -133,13 +133,13 @@ public partial class MainWindowViewModel
         var menu = catalogActionScope.Resolve<DetailsHeaderMenu>();
         if (detailsHeaderMenuItems.Count == 0)
         {
-            detailsHeaderMenuItems = menu.Build();
+            detailsHeaderMenuItems = BuildMenuRows(menu.Submenus, fromContextMenu: true);
         }
 
         menu.Refresh(detailsHeaderMenuItems);
     }
 
-    internal IEnumerable<MainMenuItemViewModel> BuildSourceMenu(string? folderId)
+    internal IEnumerable<IMenuItem> GetSourceMenuCommands(string? folderId)
     {
         if (folderId is null)
         {
@@ -148,24 +148,25 @@ public partial class MainWindowViewModel
 
         if (FindCatalogDocument(folderId) is { } folder && IsCaptureFolder(folder))
         {
-            yield return Separator();
-            yield return ResolveMenuAction<KeepSourceUpdatedMenuItem>().ForCapture(folder.Id, IsLiveSourceEnabled(folder)).ToMenuItem(this);
+            yield return MenuSeparator.Instance;
+            yield return ResolveMenuAction<KeepSourceUpdatedMenuItem>().ForCapture(folder.Id, IsLiveSourceEnabled(folder));
             if (HasLiveSourceDestination(folder))
             {
-                yield return ResolveMenuAction<LiveSourceDestinationMenuItem>().ForFolder(folder.Id).ToMenuItem(this);
+                yield return ResolveMenuAction<LiveSourceDestinationMenuItem>().ForFolder(folder.Id);
             }
         }
         else if (GetLiveInternetSyncFolder(folderId) is { } internetFolder)
         {
-            yield return Separator();
+            yield return MenuSeparator.Instance;
             yield return ResolveMenuAction<KeepSourceUpdatedMenuItem>().ForInternet(folderId,
-                !HasLockedCatalogProperties && InternetSourceRefreshSettings.IsLiveSyncEnabled(internetFolder)).ToMenuItem(this);
+                !HasLockedCatalogProperties && InternetSourceRefreshSettings.IsLiveSyncEnabled(internetFolder));
         }
     }
 
     private IReadOnlyList<MainMenuItemViewModel> BuildTopMenuItems()
     {
         var menuItems = catalogActionScope.ResolveMany<IPositionedMenuItem>()
+            .Where(menu => string.IsNullOrEmpty(menu.Location))
             .OrderBy(menu => menu.Order)
             .Select(BuildMainMenu)
             .ToList();
@@ -185,7 +186,7 @@ public partial class MainWindowViewModel
         Items = BuildMenuRows(menu.Submenus, menu.CommandId == "File")
     };
 
-    private IReadOnlyList<MainMenuItemViewModel> BuildMenuRows(IEnumerable<IMenuItem> children, bool fileMenu = false)
+    private IReadOnlyList<MainMenuItemViewModel> BuildMenuRows(IEnumerable<IMenuItem> children, bool fileMenu = false, bool fromContextMenu = false)
     {
         var items = new List<MainMenuItemViewModel>();
         foreach (var child in children)
@@ -205,11 +206,11 @@ public partial class MainWindowViewModel
                         Header = group.Title,
                         Description = group.Description,
                         IsEnabled = group.Enabled,
-                        Items = BuildMenuRows(group.Submenus, fileMenu)
+                        Items = BuildMenuRows(group.Submenus, fileMenu, fromContextMenu)
                     });
                     break;
                 default:
-                    items.AddRange(BuildContributedMenuItems([child], false, fileMenu));
+                    items.AddRange(BuildContributedMenuItems([child], fromContextMenu, fileMenu));
                     break;
             }
         }
@@ -345,7 +346,7 @@ public partial class MainWindowViewModel
         SetMenuEnabled(byKey, "file_open", IsOpenEnabled);
         SetMenuEnabled(byKey, "file_save_as", IsSaveAsEnabled);
         SetMenuEnabled(byKey, "file_export", IsExportEnabled);
-        SetMenuItems(byKey, "edit_status", BuildStatusMenuItems());
+        SetMenuItems(byKey, "edit_status", BuildMenuRows(GetStatusMenuCommands()));
     }
 
     private static IEnumerable<MainMenuItemViewModel> FlattenMenuItems(IEnumerable<MainMenuItemViewModel> items)
@@ -415,11 +416,8 @@ public partial class MainWindowViewModel
             .Select(definition => ResolveMenuAction<SortByColumnMenuItem>().ForColumn(definition, IsSortMode(definition.Id)))
             .ToArray();
 
-    internal IReadOnlyList<MainMenuItemViewModel> BuildArrangeByMenuItems() =>
-        BuildMenuRows(GetArrangeMenuCommands());
-
-    private IReadOnlyList<MainMenuItemViewModel> BuildContextMenuItems<TMenu>() where TMenu : ICatalogContextMenu =>
-        AttachContextMenuItems(catalogActionScope.Resolve<TMenu>().Build());
+    private IReadOnlyList<MainMenuItemViewModel> BuildContextMenuItems<TMenu>() where TMenu : BuiltInMenuRoot =>
+        AttachContextMenuItems(BuildMenuRows(catalogActionScope.Resolve<TMenu>().Submenus, fromContextMenu: true));
 
     internal void RefreshFeatureContextMenus()
     {
@@ -473,12 +471,8 @@ public partial class MainWindowViewModel
         }
     }
 
-    internal IReadOnlyList<MainMenuItemViewModel> BuildFeatureMenuGroups() =>
-        BuildContributedMenuItems(menuExtensionManager.GetContextMenuContributions()
-            .Where(item => string.IsNullOrEmpty(item.Location)), true);
-
-    internal IReadOnlyList<MainMenuItemViewModel> BuildStatusMenuItems() =>
-        BuildMenuRows(GetStatusMenuCommands());
+    internal IEnumerable<IPositionedMenuItem> GetRootContextMenuContributions() =>
+        menuExtensionManager.GetContextMenuContributions().Where(item => string.IsNullOrEmpty(item.Location));
 
     internal IReadOnlyList<IMenuItem> GetStatusMenuCommands()
     {

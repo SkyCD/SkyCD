@@ -8,7 +8,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.Menus;
 
 internal sealed class EditMenu(MainWindowViewModel catalogViewModel)
-    : BuiltInMainMenu("Edit", AppUiKeys.EditMenu, "core.menu.commands.edit_menu", 1)
+    : BuiltInMenuRoot("Edit", AppUiKeys.EditMenu, "core.menu.commands.edit_menu", 1)
 {
     internal const string SearchLocation = "Edit.Search";
 

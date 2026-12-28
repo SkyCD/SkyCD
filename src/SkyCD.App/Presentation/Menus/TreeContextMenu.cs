@@ -6,66 +6,54 @@ using SkyCD.Presentation.MenuItems;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.UserInterfaceCommands.View;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
-using static SkyCD.Presentation.MenuItems.MenuItemPresentation;
 
 namespace SkyCD.Presentation.Menus;
 
-internal sealed class TreeContextMenu(MainWindowViewModel catalogViewModel) : ICatalogContextMenu
+internal sealed class TreeContextMenu(MainWindowViewModel catalogViewModel)
+    : BuiltInMenuRoot("skycd.tree.context-menu", location: IBuiltInMenuItem.Tree)
 {
-    public IReadOnlyList<MainMenuItemViewModel> Build()
-    {
-        return NormalizeMenuSeparators(
-        [
-            .. BuildTreeExpansionMenuItems(),
-            new MainMenuItemViewModel
-            {
-                Key = "View",
-                Header = LocalizationService.Current.Get(TextKeys.View),
-                Description = LocalizationService.Current.Get("core.menu.commands.view_menu"),
-                Items =
-                [
-                    catalogViewModel.ResolveMenuAction<ShowSmallIconsCommand>().ToMenuItem(catalogViewModel),
-                    catalogViewModel.ResolveMenuAction<ShowLargeIconsCommand>().ToMenuItem(catalogViewModel),
-                    catalogViewModel.ResolveMenuAction<ShowListViewCommand>().ToMenuItem(catalogViewModel),
-                    catalogViewModel.ResolveMenuAction<ShowDetailsViewCommand>().ToMenuItem(catalogViewModel),
-                    catalogViewModel.ResolveMenuAction<ShowTilesCommand>().ToMenuItem(catalogViewModel)
-                ]
-            },
-            Separator(),
-            new MainMenuItemViewModel
-            {
-                Key = "Arrange",
-                Header = LocalizationService.Current.Get(TextKeys.ArrangeIconsBy2),
-                Description = LocalizationService.Current.Get("core.menu.commands.arrange_menu"),
-                Items = catalogViewModel.BuildArrangeByMenuItems()
-            },
-            catalogViewModel.ResolveMenuAction<RefreshCatalogCommand>().ToMenuItem(catalogViewModel),
-            ..catalogViewModel.BuildSourceMenu(catalogViewModel.SelectedTreeNode?.Key),
-            Separator(),
-            catalogViewModel.ResolveMenuAction<OpenFromOriginalLocationMenuItem>().ForPane(ActivePane.Tree).ToMenuItem(catalogViewModel),
-            Separator(),
-            catalogViewModel.ResolveMenuAction<AddCatalogItemCommand>().ToMenuItem(catalogViewModel),
-            catalogViewModel.ResolveMenuAction<RenameCatalogItemCommand>().ForPane(ActivePane.Tree).ToMenuItem(catalogViewModel),
-            catalogViewModel.ResolveMenuAction<DeleteCatalogItemsCommand>().AtPlacement(DeleteCatalogItemsCommand.Placement.Tree).ToMenuItem(catalogViewModel),
-            Separator(),
-            catalogViewModel.ResolveMenuAction<CopyCatalogItemsCommand>().ToMenuItem(catalogViewModel),
-            catalogViewModel.ResolveMenuAction<PasteCatalogItemsCommand>().ToMenuItem(catalogViewModel),
-            catalogViewModel.ResolveMenuAction<CutCatalogItemsCommand>().ToMenuItem(catalogViewModel),
-            Separator(),
-            ..catalogViewModel.BuildFeatureMenuGroups(),
-            Separator(),
-            catalogViewModel.ResolveMenuAction<ShowItemPropertiesCommand>().ToMenuItem(catalogViewModel)
-        ]);
-    }
+    public override IReadOnlyCollection<IMenuItem> Submenus =>
+    [
+        .. BuildExpansionItems(),
+        new BuiltInMenuGroup("View", LocalizationService.Current.Get(TextKeys.View),
+            LocalizationService.Current.Get("core.menu.commands.view_menu"),
+            [
+                catalogViewModel.ResolveMenuAction<ShowSmallIconsCommand>(),
+                catalogViewModel.ResolveMenuAction<ShowLargeIconsCommand>(),
+                catalogViewModel.ResolveMenuAction<ShowListViewCommand>(),
+                catalogViewModel.ResolveMenuAction<ShowDetailsViewCommand>(),
+                catalogViewModel.ResolveMenuAction<ShowTilesCommand>()
+            ]),
+        MenuSeparator.Instance,
+        new BuiltInMenuGroup("Arrange", LocalizationService.Current.Get(TextKeys.ArrangeIconsBy2),
+            LocalizationService.Current.Get("core.menu.commands.arrange_menu"), catalogViewModel.GetArrangeMenuCommands()),
+        catalogViewModel.ResolveMenuAction<RefreshCatalogCommand>(),
+        .. catalogViewModel.GetSourceMenuCommands(catalogViewModel.SelectedTreeNode?.Key),
+        MenuSeparator.Instance,
+        catalogViewModel.ResolveMenuAction<OpenFromOriginalLocationMenuItem>().ForPane(ActivePane.Tree),
+        MenuSeparator.Instance,
+        catalogViewModel.ResolveMenuAction<AddCatalogItemCommand>(),
+        catalogViewModel.ResolveMenuAction<RenameCatalogItemCommand>().ForPane(ActivePane.Tree),
+        catalogViewModel.ResolveMenuAction<DeleteCatalogItemsCommand>().AtPlacement(DeleteCatalogItemsCommand.Placement.Tree),
+        MenuSeparator.Instance,
+        catalogViewModel.ResolveMenuAction<CopyCatalogItemsCommand>(),
+        catalogViewModel.ResolveMenuAction<PasteCatalogItemsCommand>(),
+        catalogViewModel.ResolveMenuAction<CutCatalogItemsCommand>(),
+        MenuSeparator.Instance,
+        .. catalogViewModel.GetRootContextMenuContributions(),
+        MenuSeparator.Instance,
+        catalogViewModel.ResolveMenuAction<ShowItemPropertiesCommand>()
+    ];
 
-    private IReadOnlyList<MainMenuItemViewModel> BuildTreeExpansionMenuItems() =>
+    private IReadOnlyCollection<IMenuItem> BuildExpansionItems() =>
         catalogViewModel.SelectedTreeNode is { Children.Count: > 0 }
             ?
             [
-                catalogViewModel.ResolveMenuAction<ExpandFolderMenuItem>().ToMenuItem(catalogViewModel),
-                catalogViewModel.ResolveMenuAction<CollapseFolderMenuItem>().ToMenuItem(catalogViewModel),
-                Separator()
+                catalogViewModel.ResolveMenuAction<ExpandFolderMenuItem>(),
+                catalogViewModel.ResolveMenuAction<CollapseFolderMenuItem>(),
+                MenuSeparator.Instance
             ]
             : [];
 }

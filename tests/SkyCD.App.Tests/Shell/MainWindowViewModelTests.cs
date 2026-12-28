@@ -2219,7 +2219,7 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void BuiltInMainMenus_AreDiscoveredInTheirDeclaredOrder()
+    public void BuiltInMenus_ExposeSdkRootsAndPreserveMainMenuOrder()
     {
         using var vm = CreateViewModel();
 
@@ -2228,6 +2228,11 @@ public class MainWindowViewModelTests
         IPositionedMenuItem file = new FileMenu(vm);
         Assert.Empty(file.Location);
         Assert.Contains(file.Submenus, item => item.CommandId == ToolbarCommandIds.SaveCatalog);
+
+        IPositionedMenuItem browserContext = new BrowserContextMenu(vm);
+        Assert.Equal(IBuiltInMenuItem.Browser, browserContext.Location);
+        Assert.Contains(browserContext.Submenus, item => item.CommandId == "skycd.rename.browser");
+        Assert.Contains(browserContext.Submenus, item => item.CommandId == "skycd.delete.browser");
     }
 
     [Fact]

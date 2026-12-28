@@ -8,7 +8,7 @@ using SkyCD.SDK.UI.Menu;
 namespace SkyCD.Presentation.Menus;
 
 internal sealed class HelpMenu(MainWindowViewModel catalogViewModel)
-    : BuiltInMainMenu("Help", AppUiKeys.HelpMenu, "core.menu.commands.help_menu", 4)
+    : BuiltInMenuRoot("Help", AppUiKeys.HelpMenu, "core.menu.commands.help_menu", 4)
 {
     public override IReadOnlyCollection<IMenuItem> Submenus =>
     [
