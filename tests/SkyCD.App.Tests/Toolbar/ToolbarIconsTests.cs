@@ -1,3 +1,4 @@
+using SkyCD.Presentation.UserInterfaceCommands.File;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -29,17 +30,17 @@ public sealed class ToolbarIconsTests
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var commands = vm.ToolbarCommands();
 
-        Assert.Equal(ToolbarCommandIds.All.Order(), commands.Select(command => command.Id).Order());
+        Assert.Equal(vm.BuiltInFileToolbar.Buttons.Select(button => button.CommandId).Order(), commands.Select(command => command.Button.CommandId).Order());
         Assert.All(commands, command =>
         {
-            Assert.NotNull(command.Icon);
-            Assert.NotEmpty(command.Icon);
-            Assert.NotNull(IconArtworkResolver.TryResolveImage(command.Icon));
+            Assert.NotNull(command.Button.Icon);
+            Assert.NotEmpty(command.Button.Icon);
+            Assert.NotNull(IconArtworkResolver.TryResolveImage(command.Button.Icon));
         });
-        Assert.Equal(commands.Count, commands.Select(command => Convert.ToBase64String(command.Icon!)).Distinct().Count());
+        Assert.Equal(commands.Count, commands.Select(command => Convert.ToBase64String(command.Button.Icon!)).Distinct().Count());
         foreach (var command in vm.ToolbarCommands())
         {
-            Assert.Same(commands.Single(previous => previous.Id == command.Id).Icon, command.Icon);
+            Assert.Same(commands.Single(previous => previous.Button.CommandId == command.Button.CommandId).Button.Icon, command.Button.Icon);
         }
     }
 
@@ -48,13 +49,13 @@ public sealed class ToolbarIconsTests
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var commands = vm.ToolbarCommands();
-        var dialog = new ToolbarCustomizationViewModel(commands, ToolbarLayout.CreateDefault(),
-            iconResolver: IconArtworkResolver.TryResolveImage);
+        var dialog = new ToolbarCustomizationViewModel(
+            vm.CreateToolbarChoices(vm.BuiltInFileToolbar, IconArtworkResolver.TryResolveImage), ToolbarLayout.CreateDefault());
 
         Assert.All(dialog.AvailableButtons, item =>
         {
-            var command = commands.Single(command => command.Id == item.Id);
-            Assert.Same(IconArtworkResolver.TryResolveImage(command.Icon), item.Icon);
+            var command = commands.Single(command => command.Button.CommandId == item.Id);
+            Assert.Same(IconArtworkResolver.TryResolveImage(command.Button.Icon), item.Icon);
             Assert.NotNull(item.Icon);
         });
         Assert.All(dialog.ConfiguredButtons.Where(item => !item.IsSeparator), item => Assert.NotNull(item.Icon));
@@ -67,17 +68,17 @@ public sealed class ToolbarIconsTests
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var commands = vm.ToolbarCommands();
         var requested = new List<byte[]?>();
-        var dialog = new ToolbarCustomizationViewModel(commands, ToolbarLayout.CreateDefault(),
-            iconResolver: artwork =>
+        var dialog = new ToolbarCustomizationViewModel(
+            vm.CreateToolbarChoices(vm.BuiltInFileToolbar, artwork =>
             {
                 requested.Add(artwork);
                 return IconArtworkResolver.TryResolveImage(artwork);
-            });
+            }), ToolbarLayout.CreateDefault());
 
         Assert.Equal(commands.Count, requested.Count);
         for (var index = 0; index < commands.Count; index++)
         {
-            Assert.Same(commands[index].Icon, requested[index]);
+            Assert.Same(commands[index].Button.Icon, requested[index]);
         }
         Assert.All(dialog.AvailableButtons, item => Assert.IsAssignableFrom<IImage>(item.Icon));
         Assert.Null(Assert.Single(dialog.ConfiguredButtons, item => item.IsSeparator).Icon);
@@ -91,20 +92,20 @@ public sealed class ToolbarIconsTests
             ActiveToolbarId = MainWindowViewModel.FileToolbarId,
             Toolbar =
             [
-                ToolbarItemDocument.Command(ToolbarCommandIds.NewCatalog),
-                ToolbarItemDocument.Command(ToolbarCommandIds.OpenCatalog),
-                ToolbarItemDocument.Command(ToolbarCommandIds.SaveCatalog)
+                ToolbarItemDocument.Command(NewCatalogCommand.Id),
+                ToolbarItemDocument.Command(OpenCatalogCommand.Id),
+                ToolbarItemDocument.Command(SaveCatalogCommand.Id)
             ]
         };
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         vm.LoadToolbarLayout(options.Toolbar, options.ActiveToolbarId, options.PluginToolbarLayouts,
             options.VisibleToolbarIds, options.TopToolbarIds, options.BottomToolbarIds, options.ToolbarPositions);
 
-        Assert.Equal([ToolbarCommandIds.NewCatalog, ToolbarCommandIds.OpenCatalog, ToolbarCommandIds.SaveCatalog],
+        Assert.Equal([NewCatalogCommand.Id, OpenCatalogCommand.Id, SaveCatalogCommand.Id],
             vm.ToolbarEntries.Select(entry => entry.CommandId));
-        var commands = vm.ToolbarCommands().ToDictionary(command => command.Id, StringComparer.Ordinal);
+        var commands = vm.ToolbarCommands().ToDictionary(command => command.Button.CommandId, StringComparer.Ordinal);
         Assert.All(vm.ToolbarEntries, entry =>
-            Assert.NotNull(IconArtworkResolver.TryResolveImage(commands[entry.CommandId!].Icon)));
+            Assert.NotNull(IconArtworkResolver.TryResolveImage(commands[entry.CommandId!].Button.Icon)));
     }
 
     [Fact]

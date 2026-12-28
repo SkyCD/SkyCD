@@ -1,60 +1,11 @@
+using SkyCD.Presentation.UserInterfaceCommands.Edit;
+using SkyCD.Presentation.UserInterfaceCommands.File;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
 
 namespace SkyCD.Presentation.ViewModels;
-
-/// <summary>
-/// Stable identifiers of the commands the toolbar can host. A persisted layout refers to these ids, so
-/// renaming a command method or moving it between modules never breaks a saved toolbar.
-/// </summary>
-public static class ToolbarCommandIds
-{
-    public const string NewCatalog = "skycd.new-catalog";
-    public const string OpenCatalog = "skycd.open-catalog";
-    public const string SaveCatalog = "skycd.save-catalog";
-    public const string SaveCatalogAs = "skycd.save-catalog-as";
-    public const string Undo = "skycd.undo";
-    public const string Redo = "skycd.redo";
-    public const string AddItem = "skycd.add";
-    public const string DeleteItem = "skycd.delete.edit";
-    public const string Properties = "skycd.properties";
-    public const string ViewTiles = "skycd.tiles";
-    public const string ViewSmallIcons = "skycd.small-icons";
-    public const string ViewLargeIcons = "skycd.large-icons";
-    public const string ViewList = "skycd.list-view";
-    public const string ViewDetails = "skycd.details-view";
-    public const string StatusBar = "skycd.status-bar";
-    public const string Refresh = "skycd.refresh";
-    public const string Find = "skycd.find";
-    public const string AdvancedFind = "advanced-find";
-    public const string Options = "skycd.options";
-
-    /// <summary>Every id a persisted layout may reference.</summary>
-    public static IReadOnlyList<string> All { get; } =
-    [
-        NewCatalog,
-        OpenCatalog,
-        SaveCatalog,
-        SaveCatalogAs,
-        Undo,
-        Redo,
-        AddItem,
-        DeleteItem,
-        Properties,
-        ViewTiles,
-        ViewSmallIcons,
-        ViewLargeIcons,
-        ViewList,
-        ViewDetails,
-        StatusBar,
-        Refresh,
-        Find,
-        AdvancedFind,
-        Options
-    ];
-}
 
 /// <summary>
 /// The toolbar layout contract: which entries are valid, what a fresh install shows and how a saved or
@@ -67,11 +18,11 @@ public static class ToolbarLayout
     /// <summary>The default File toolbar contains New, Open, Save, a separator, and Find.</summary>
     public static IReadOnlyList<ToolbarItemDocument> CreateDefault() =>
     [
-        ToolbarItemDocument.Command(ToolbarCommandIds.NewCatalog),
-        ToolbarItemDocument.Command(ToolbarCommandIds.OpenCatalog),
-        ToolbarItemDocument.Command(ToolbarCommandIds.SaveCatalog),
+        ToolbarItemDocument.Command(NewCatalogCommand.Id),
+        ToolbarItemDocument.Command(OpenCatalogCommand.Id),
+        ToolbarItemDocument.Command(SaveCatalogCommand.Id),
         ToolbarItemDocument.Separator(),
-        ToolbarItemDocument.Command(ToolbarCommandIds.Find)
+        ToolbarItemDocument.Command(FindCatalogItemsCommand.Id)
     ];
 
     /// <summary>

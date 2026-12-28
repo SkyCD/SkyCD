@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Presentation.Localization;
-using SkyCD.Presentation.ViewModels;
+using System.Reflection;
 using SkyCD.SDK.UI.Toolbars;
 using SkyCD.UI.Localization;
 
@@ -14,7 +14,9 @@ internal sealed class FileToolbar(ILocalizationService localizer, IEnumerable<IT
     public string Id => ToolbarId;
     public int Order => 0;
     public string Title => MnemonicText.Strip(localizer.Get(AppUiKeys.FileMenu));
-    public IReadOnlyList<IToolbarButton> Buttons { get; } = ToolbarCommandIds.All
-        .Join(buttons.Where(button => button.Icon is { Length: > 0 }), id => id, button => button.CommandId, (_, button) => button)
+    public IReadOnlyList<IToolbarButton> Buttons { get; } = buttons
+        .Where(button => button.Icon is { Length: > 0 })
+        .OrderBy(button => button.GetType().GetCustomAttribute<ToolbarCategoryAttribute>()?.Order)
+        .ThenBy(button => button.CommandId, System.StringComparer.Ordinal)
         .ToArray();
 }

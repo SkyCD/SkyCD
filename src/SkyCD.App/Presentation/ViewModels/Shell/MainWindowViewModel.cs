@@ -204,58 +204,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     /// <summary>Record deletions between progress reports, so a large subtree keeps the bar moving.</summary>
 
-    public event EventHandler? AddToListRequested
-    {
-        add => ResolveMenuAction<AddCatalogItemCommand>().Requested += value;
-        remove => ResolveMenuAction<AddCatalogItemCommand>().Requested -= value;
-    }
-    public event EventHandler? NewCatalogRequested
-    {
-        add => ResolveMenuAction<NewCatalogCommand>().Requested += value;
-        remove => ResolveMenuAction<NewCatalogCommand>().Requested -= value;
-    }
-    public event EventHandler? OpenCatalogRequested
-    {
-        add => ResolveMenuAction<OpenCatalogCommand>().Requested += value;
-        remove => ResolveMenuAction<OpenCatalogCommand>().Requested -= value;
-    }
-    public event EventHandler? SaveCatalogAsRequested
-    {
-        add => ResolveMenuAction<SaveCatalogAsCommand>().Requested += value;
-        remove => ResolveMenuAction<SaveCatalogAsCommand>().Requested -= value;
-    }
-    public event EventHandler? SaveCatalogRequested
-    {
-        add => ResolveMenuAction<SaveCatalogCommand>().Requested += value;
-        remove => ResolveMenuAction<SaveCatalogCommand>().Requested -= value;
-    }
-    public event EventHandler? ExportCatalogRequested
-    {
-        add => ResolveMenuAction<ExportCatalogCommand>().Requested += value;
-        remove => ResolveMenuAction<ExportCatalogCommand>().Requested -= value;
-    }
-    public event EventHandler? AboutRequested
-    {
-        add => ResolveMenuAction<ShowAboutSkyCdCommand>().Requested += value;
-        remove => ResolveMenuAction<ShowAboutSkyCdCommand>().Requested -= value;
-    }
-    public event EventHandler? FindCatalogRequested
-    {
-        add => ResolveMenuAction<FindCatalogItemsCommand>().Requested += value;
-        remove => ResolveMenuAction<FindCatalogItemsCommand>().Requested -= value;
-    }
-    public event EventHandler<OptionsDialogRequestedEventArgs>? OptionsRequested
-    {
-        add => ResolveMenuAction<OpenOptionsCommand>().Requested += value;
-        remove => ResolveMenuAction<OpenOptionsCommand>().Requested -= value;
-    }
+    public event EventHandler? AddToListRequested;
+    public event EventHandler? NewCatalogRequested;
+    public event EventHandler? OpenCatalogRequested;
+    public event EventHandler? SaveCatalogAsRequested;
+    public event EventHandler? SaveCatalogRequested;
+    public event EventHandler? ExportCatalogRequested;
+    public event EventHandler? AboutRequested;
+    public event EventHandler? FindCatalogRequested;
+    public event EventHandler<OptionsDialogRequestedEventArgs>? OptionsRequested;
     public event EventHandler? DetailsColumnsChanged;
     public event EventHandler<PropertiesDialogRequestedEventArgs>? PropertiesRequested;
-    public event EventHandler? ExitRequested
-    {
-        add => ResolveMenuAction<ExitMenuItem>().Requested += value;
-        remove => ResolveMenuAction<ExitMenuItem>().Requested -= value;
-    }
+    public event EventHandler? ExitRequested;
     public event EventHandler? FocusBrowserRequested;
     public event EventHandler? FocusTreeRequested;
     public event EventHandler? RenameRequested;
@@ -3569,7 +3529,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RenameItemCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         OpenPropertiesCommand.NotifyCanExecuteChanged();
-        OpenFromOriginalLocationCommand.NotifyCanExecuteChanged();
         ExpandSelectionCommand.NotifyCanExecuteChanged();
         CollapseSelectionCommand.NotifyCanExecuteChanged();
         NavigateToFolderCommand.NotifyCanExecuteChanged();
@@ -3703,13 +3662,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         DeleteItemCommand.NotifyCanExecuteChanged();
         RenameItemCommand.NotifyCanExecuteChanged();
         OpenPropertiesCommand.NotifyCanExecuteChanged();
-        OpenFromOriginalLocationCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         CutCommand.NotifyCanExecuteChanged();
         ExpandSelectionCommand.NotifyCanExecuteChanged();
         CollapseSelectionCommand.NotifyCanExecuteChanged();
         RefreshTopMenuState();
-        FillMissingDataCommand.NotifyCanExecuteChanged();
         ApplyBrowserItemStatusCommand.NotifyCanExecuteChanged();
 
         RefreshFeatureContextMenus();
@@ -3743,13 +3700,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             DeleteItemCommand.NotifyCanExecuteChanged();
             RenameItemCommand.NotifyCanExecuteChanged();
             OpenPropertiesCommand.NotifyCanExecuteChanged();
-            OpenFromOriginalLocationCommand.NotifyCanExecuteChanged();
             CopyCommand.NotifyCanExecuteChanged();
             CutCommand.NotifyCanExecuteChanged();
             ExpandSelectionCommand.NotifyCanExecuteChanged();
             CollapseSelectionCommand.NotifyCanExecuteChanged();
             RefreshTopMenuState();
-            FillMissingDataCommand.NotifyCanExecuteChanged();
             ApplyBrowserItemStatusCommand.NotifyCanExecuteChanged();
 
             RefreshFeatureContextMenus();

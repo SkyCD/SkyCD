@@ -1,6 +1,5 @@
 using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
-using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,12 +11,12 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Tools;
 
-[ToolbarCategory(AppUiKeys.ToolsMenu)]
+[ToolbarCategory(AppUiKeys.ToolsMenu, 18)]
 internal sealed class OpenOptionsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Options, TextKeys.Options, "Tools", localizer,
+    : BuiltInMenuAndToolbarCommand(OpenOptionsCommand.Id, TextKeys.Options, "Tools", localizer,
         BuiltInToolbarArtwork.Options)
 {
-    internal event EventHandler<OptionsDialogRequestedEventArgs>? Requested;
+    internal const string Id = "skycd.options";
 
     public override string? Description => Localizer.Get("core.menu.commands.options");
     public override string? InputGesture => "Ctrl+Alt+O";
@@ -48,12 +47,9 @@ internal sealed class OpenOptionsCommand(ILocalizationService localizer, MainWin
 
     internal void ShowOptions(string? preselectCategoryId = null)
     {
-        if (Requested is not { } request)
+        if (!catalogViewModel.RequestOptions(() => CreateRequest(preselectCategoryId)))
         {
             catalogViewModel.StatusText = Localizer.Get(TextKeys.OptionsDialogIsNotImplementedYet);
-            return;
         }
-
-        request(catalogViewModel, CreateRequest(preselectCategoryId));
     }
 }

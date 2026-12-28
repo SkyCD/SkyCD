@@ -1,25 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
-using SkyCD.Plugin.Host.Modal;
-using SkyCD.Presentation.Toolbars.Tools;
 
 namespace SkyCD.Presentation.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    public IAsyncRelayCommand AdvancedFindCatalogCommand =>
-        GetBuiltInToolbarCommand(ResolveToolbarButton<AdvancedFindToolbarButton>());
-
-    public void RefreshPluginModalServices(ModalExtensionManager manager)
-    {
-        var advancedFind = ResolveToolbarButton<AdvancedFindToolbarButton>();
-        advancedFind.UpdateModalServices(manager);
-        NotifyBuiltInToolbarCommands();
-    }
-
     internal bool SelectCatalogItem(string id)
     {
         if (FindCatalogDocument(id) is not { } document)

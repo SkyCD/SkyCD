@@ -30,7 +30,7 @@ public partial class MainWindow
         {
             if (command.IsToggle)
             {
-                MainToolbar.SetCheckedState(command.Id, command.IsChecked);
+                MainToolbar.SetCheckedState(command.Button.CommandId, command.IsChecked);
             }
         }
     }
@@ -94,7 +94,7 @@ public partial class MainWindow
     private void PopulateToolbar(ClassicToolbar toolbar, MainWindowViewModel viewModel, string id)
     {
         var commands = viewModel.GetToolbarCommands(id, trackSelection: true)
-            .ToDictionary(command => command.Id, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(command => command.Button.CommandId, StringComparer.OrdinalIgnoreCase);
         toolbar.Items.Clear();
         foreach (var entry in viewModel.GetToolbarEntries(id))
         {
@@ -104,26 +104,25 @@ public partial class MainWindow
                 continue;
             }
 
-            if (entry.CommandId is not { } commandId || !commands.TryGetValue(commandId, out var descriptor))
+            if (entry.CommandId is not { } commandId || !commands.TryGetValue(commandId, out var binding))
             {
                 continue;
             }
 
             var button = new ClassicToolbarButton
             {
-                CommandId = descriptor.Id,
-                Command = descriptor.Command,
-                CommandParameter = descriptor.CommandParameter,
-                Text = descriptor.Label,
-                Description = descriptor.Description,
-                ImageSrc = IconArtworkResolver.TryResolveImage(descriptor.Icon),
-                IsToggle = descriptor.IsToggle,
-                IsChecked = descriptor.IsChecked
+                CommandId = binding.Button.CommandId,
+                Command = binding.Command,
+                Text = binding.Button.Title,
+                Description = binding.Button.Description,
+                ImageSrc = IconArtworkResolver.TryResolveImage(binding.Button.Icon),
+                IsToggle = binding.IsToggle,
+                IsChecked = binding.IsChecked
             };
-            if (descriptor.IsToggle && !ReferenceEquals(toolbar, MainToolbar))
+            if (binding.IsToggle && !ReferenceEquals(toolbar, MainToolbar))
             {
                 button.Bind(ClassicToolbarButton.IsCheckedProperty,
-                    new Binding(nameof(ToolbarCommandDescriptor.IsChecked)) { Source = descriptor });
+                    new Binding(nameof(ToolbarButtonBinding.IsChecked)) { Source = binding });
             }
 
             toolbar.Items.Add(button);

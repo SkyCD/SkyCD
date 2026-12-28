@@ -9,7 +9,6 @@ using SkyCD.Core.Localization;
 using SkyCD.Documents;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
-using SkyCD.Presentation.UserInterfaceCommands.Edit;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -62,9 +61,6 @@ public partial class MainWindowViewModel
         QuickFindQuery = string.Empty;
         SearchWholeCatalog = false;
     }
-
-    /// <summary>Toolbar Find: closes an open quick-find bar, otherwise opens it like <c>Ctrl+F</c>.</summary>
-    public IAsyncRelayCommand ToggleQuickFilterCommand => GetBuiltInToolbarCommand(ResolveMenuAction<FindCatalogItemsCommand>());
 
     private bool CanOpenQuickFindResult() => SelectedQuickFindResult is not null;
 

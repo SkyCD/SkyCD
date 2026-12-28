@@ -2,11 +2,9 @@ using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
 using SkyCD.Presentation.Sources;
 using SkyCD.UI.Localization;
-using SkyCD.Presentation.Menus.Context;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -19,14 +17,6 @@ public partial class MainWindowViewModel
     /// drive existence checks and the shell launch without touching the real file system.
     /// </summary>
     public OriginalLocationService OriginalLocations { get; set; } = new();
-
-    [RelayCommand(CanExecute = nameof(CanOpenFromOriginalLocation))]
-    private void OpenFromOriginalLocation(object? parameter) =>
-        ResolveMenuAction<OpenFromOriginalLocationMenuItem>().ForPane(ResolveTargetPane(parameter)).OpenOriginalLocation();
-
-    // Menu construction evaluates this command, so it must not read the catalog: resolution is deferred
-    // to execution, where a missing or remote source is handled by the source-path dialog.
-    internal bool CanOpenFromOriginalLocation(object? parameter) => GetOriginalLocationEntry(parameter) is not null;
 
     internal CatalogDocument? GetOriginalLocationEntry(object? parameter)
     {

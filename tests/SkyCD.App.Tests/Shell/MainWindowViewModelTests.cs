@@ -1,3 +1,4 @@
+using SkyCD.Presentation.UserInterfaceCommands.File;
 using SkyCD.TestSupport;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
@@ -2228,7 +2229,7 @@ public class MainWindowViewModelTests
 
         IPositionedMenuItem file = new FileMenu(vm);
         Assert.Empty(file.Location);
-        Assert.Contains(file.Submenus, item => item.CommandId == ToolbarCommandIds.SaveCatalog);
+        Assert.Contains(file.Submenus, item => item.CommandId == SaveCatalogCommand.Id);
 
         IPositionedMenuItem browserContext = new BrowserContextMenu(vm);
         Assert.Equal(IBuiltInMenuItem.Browser, browserContext.Location);

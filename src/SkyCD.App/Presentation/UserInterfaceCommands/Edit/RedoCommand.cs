@@ -14,11 +14,13 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
-[ToolbarCategory(AppUiKeys.EditMenu)]
+[ToolbarCategory(AppUiKeys.EditMenu, 5)]
 internal sealed class RedoCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Redo, TextKeys.Redo, "Edit", localizer,
+    : BuiltInMenuAndToolbarCommand(RedoCommand.Id, TextKeys.Redo, "Edit", localizer,
         BuiltInToolbarArtwork.Redo)
 {
+    internal const string Id = "skycd.redo";
+
     public override bool CanExecuteInMenu => catalogViewModel.CanRedo;
     public override string? Description => Localizer.Get("core.menu.commands.redo");
     public override string? InputGesture => OperatingSystem.IsMacOS() ? "Meta+Shift+Z" : "Ctrl+Y";

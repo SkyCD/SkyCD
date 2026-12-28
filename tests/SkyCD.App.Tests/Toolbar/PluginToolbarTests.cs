@@ -1,3 +1,4 @@
+using SkyCD.Presentation.UserInterfaceCommands.View;
 using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
@@ -49,7 +50,7 @@ public sealed class PluginToolbarTests
         var file = Assert.Single(dialog.ToolbarTargets, target => target.Id == MainWindowViewModel.FileToolbarId);
         dialog.SelectedToolbarTarget = file;
         Assert.Same(file.Editor, dialog.Toolbar);
-        var refresh = file.Editor.AvailableButtons.Single(item => item.Id == ToolbarCommandIds.Refresh);
+        var refresh = file.Editor.AvailableButtons.Single(item => item.Id == RefreshCatalogCommand.Id);
         file.Editor.ReplaceConfiguredButtons([.. file.Editor.ConfiguredButtons, refresh]);
 
         dialog.SelectedToolbarTarget = plugin;
@@ -68,7 +69,7 @@ public sealed class PluginToolbarTests
         vm.SaveToolbarSettings(saved);
         Assert.Equal(TestFeature.ToolbarId, saved.ActiveToolbarId);
         Assert.NotNull(saved.Toolbar);
-        Assert.Contains(saved.Toolbar, item => item.CommandId == ToolbarCommandIds.Refresh);
+        Assert.Contains(saved.Toolbar, item => item.CommandId == RefreshCatalogCommand.Id);
         var savedPlugin = Assert.Single(saved.PluginToolbarLayouts);
         Assert.Equal(TestFeature.ToolbarId, savedPlugin.ToolbarId);
         Assert.Empty(savedPlugin.Items);
@@ -98,8 +99,8 @@ public sealed class PluginToolbarTests
         Assert.Equal(TestFeature.CommandId, Assert.Single(vm.ToolbarEntries).CommandId);
 
         var button = Assert.Single(vm.ToolbarCommands(trackSelection: true));
-        Assert.Equal("Action", button.Label);
-        Assert.Equal("Run the media action from the toolbar", button.Description);
+        Assert.Equal("Action", button.Button.Title);
+        Assert.Equal("Run the media action from the toolbar", button.Button.Description);
         var command = button.Command!;
         var changes = 0;
         command.CanExecuteChanged += (_, _) => changes++;
@@ -203,14 +204,14 @@ public sealed class PluginToolbarTests
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
         var toolbar = Assert.Single(vm.GetToolbarCommands("shared", trackSelection: true));
-        var menu = Assert.Single(vm.FileMenuItems, item => item.Key == $"file_plugin_{toolbar.Id}");
+        var menu = Assert.Single(vm.FileMenuItems, item => item.Key == $"file_plugin_{toolbar.Button.CommandId}");
         var command = Assert.IsAssignableFrom<IAsyncRelayCommand>(toolbar.Command);
 
         var menuOnly = Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_menu-only");
-        Assert.Same(toolbar.Icon, menuOnly.Icon);
+        Assert.Same(toolbar.Button.Icon, menuOnly.Icon);
 
         Assert.Null(menu.Icon);
-        Assert.NotEmpty(Assert.IsType<byte[]>(toolbar.Icon));
+        Assert.NotEmpty(Assert.IsType<byte[]>(toolbar.Button.Icon));
         Assert.True(menu.IsVisible);
         Assert.True(menu.IsEnabled);
         Assert.True(command.CanExecute(null));
@@ -227,7 +228,7 @@ public sealed class PluginToolbarTests
         Assert.False(command.CanExecute(null));
         Assert.True(menu.IsChecked);
         Assert.True(toolbar.IsChecked);
-        Assert.Same(ToolbarOnlyFeature.Artwork, toolbar.Icon);
+        Assert.Same(ToolbarOnlyFeature.Artwork, toolbar.Button.Icon);
         await command.ExecuteAsync(null);
         Assert.Equal(0, plugin.Executions);
 
@@ -236,8 +237,8 @@ public sealed class PluginToolbarTests
         vm.RefreshTopMenuState();
         Assert.False(menu.IsVisible);
         Assert.False(menu.IsEnabled);
-        Assert.Equal(toolbar.Id, Assert.Single(vm.GetToolbarEntries("shared")).CommandId);
-        Assert.Same(ToolbarOnlyFeature.Artwork, toolbar.Icon);
+        Assert.Equal(toolbar.Button.CommandId, Assert.Single(vm.GetToolbarEntries("shared")).CommandId);
+        Assert.Same(ToolbarOnlyFeature.Artwork, toolbar.Button.Icon);
         Assert.True(command.CanExecute(null));
         await command.ExecuteAsync(null);
         Assert.Equal(1, plugin.Executions);
@@ -258,7 +259,7 @@ public sealed class PluginToolbarTests
 
         var command = Assert.Single(vm.GetToolbarCommands(TestFeature.ToolbarId));
 
-        Assert.Equal(ToolbarOnlyFeature.Artwork, command.Icon);
+        Assert.Equal(ToolbarOnlyFeature.Artwork, command.Button.Icon);
         Assert.DoesNotContain(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId);
     }
 

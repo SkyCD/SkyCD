@@ -14,11 +14,13 @@ using SkyCD.Presentation.Menus.View;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
-[ToolbarCategory(AppUiKeys.ViewMenu)]
+[ToolbarCategory(AppUiKeys.ViewMenu, 12)]
 internal sealed class ShowListViewCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.ViewList, TextKeys.List, "View", localizer,
+    : BuiltInMenuAndToolbarCommand(ShowListViewCommand.Id, TextKeys.List, "View", localizer,
         BuiltInToolbarArtwork.ViewList), IToggleableMenuItem
 {
+    internal const string Id = "skycd.list-view";
+
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override object? DisplayIcon => IsActivated ? '✓' : '\u00A0';
     public bool IsActivated => catalogViewModel.IsListViewChecked;

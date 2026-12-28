@@ -13,11 +13,13 @@ using SkyCD.Presentation.Menus;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
-[ToolbarCategory(AppUiKeys.ToolsMenu)]
+[ToolbarCategory(AppUiKeys.ToolsMenu, 15)]
 internal sealed class RefreshCatalogCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Refresh, TextKeys.Refresh, "View", localizer,
+    : BuiltInMenuAndToolbarCommand(RefreshCatalogCommand.Id, TextKeys.Refresh, "View", localizer,
         BuiltInToolbarArtwork.Refresh), IContextualMenuItem
 {
+    internal const string Id = "skycd.refresh";
+
     private object? activeRefreshProgress;
     private bool mainMenu;
 

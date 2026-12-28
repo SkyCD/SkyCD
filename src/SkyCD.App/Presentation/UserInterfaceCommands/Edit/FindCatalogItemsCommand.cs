@@ -2,7 +2,6 @@ using SkyCD.SDK.UI.Toolbars;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
-using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,12 +13,12 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
-[ToolbarCategory(AppUiKeys.ToolsMenu)]
+[ToolbarCategory(AppUiKeys.ToolsMenu, 16)]
 internal sealed class FindCatalogItemsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Find, TextKeys.Find, "Edit", localizer,
+    : BuiltInMenuAndToolbarCommand(FindCatalogItemsCommand.Id, TextKeys.Find, "Edit", localizer,
         BuiltInToolbarArtwork.Find), IToggleableMenuItem, IToolbarButton
 {
-    internal event EventHandler? Requested;
+    internal const string Id = "skycd.find";
 
     public override string? Description => Localizer.Get("core.menu.commands.find");
     public override object? DisplayIcon => IsActivated ? '✓' : '\u00A0';
@@ -32,7 +31,7 @@ internal sealed class FindCatalogItemsCommand(ILocalizationService localizer, Ma
     {
         cancellationToken.ThrowIfCancellationRequested();
         catalogViewModel.IsQuickFilterOpen = true;
-        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
+        catalogViewModel.RequestFindCatalog();
         return Task.CompletedTask;
     }
 

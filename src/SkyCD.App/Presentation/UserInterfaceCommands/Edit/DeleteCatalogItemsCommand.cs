@@ -16,7 +16,7 @@ using SkyCD.Presentation.Menus;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
-[ToolbarCategory(AppUiKeys.EditMenu)]
+[ToolbarCategory(AppUiKeys.EditMenu, 7)]
 internal sealed class DeleteCatalogItemsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel) : IContextualMenuItem, IUserInterfaceCommand
 {
     internal enum Placement
@@ -26,6 +26,8 @@ internal sealed class DeleteCatalogItemsCommand(ILocalizationService localizer, 
         Tree
     }
 
+    internal const string Id = "skycd.delete.edit";
+
     private Placement placement;
 
     public bool CanExecuteInMenu => catalogViewModel.CanDeleteItem(Parameter);
@@ -33,7 +35,7 @@ internal sealed class DeleteCatalogItemsCommand(ILocalizationService localizer, 
     {
         Placement.Browser => "skycd.delete.browser",
         Placement.Tree => "skycd.delete.tree",
-        _ => ToolbarCommandIds.DeleteItem
+        _ => Id
     };
     public string? Description => localizer.Get("core.menu.commands.delete_item");
     public byte[] Icon => BuiltInToolbarArtwork.DeleteItem;

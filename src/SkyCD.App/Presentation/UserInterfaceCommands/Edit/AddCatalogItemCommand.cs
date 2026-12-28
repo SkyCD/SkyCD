@@ -1,6 +1,5 @@
 using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
-using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,12 +11,12 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
-[ToolbarCategory(AppUiKeys.EditMenu)]
+[ToolbarCategory(AppUiKeys.EditMenu, 6)]
 internal sealed class AddCatalogItemCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.AddItem, TextKeys.Add, "Edit", localizer,
+    : BuiltInMenuAndToolbarCommand(AddCatalogItemCommand.Id, TextKeys.Add, "Edit", localizer,
         BuiltInToolbarArtwork.AddItem)
 {
-    internal event EventHandler? Requested;
+    internal const string Id = "skycd.add";
 
     public override string? Description => Localizer.Get("core.menu.commands.add_item");
     public override string? InputGesture => "F2";
@@ -26,7 +25,7 @@ internal sealed class AddCatalogItemCommand(ILocalizationService localizer, Main
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
+        catalogViewModel.RequestAddToList();
         return Task.CompletedTask;
     }
 

@@ -14,11 +14,13 @@ using SkyCD.Presentation.Menus.View;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
-[ToolbarCategory(AppUiKeys.ViewMenu)]
+[ToolbarCategory(AppUiKeys.ViewMenu, 10)]
 internal sealed class ShowSmallIconsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.ViewSmallIcons, TextKeys.SmallIcons2, "View", localizer,
+    : BuiltInMenuAndToolbarCommand(ShowSmallIconsCommand.Id, TextKeys.SmallIcons2, "View", localizer,
         BuiltInToolbarArtwork.ViewSmallIcons), IToggleableMenuItem
 {
+    internal const string Id = "skycd.small-icons";
+
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override object? DisplayIcon => IsActivated ? '✓' : '\u00A0';
     public bool IsActivated => catalogViewModel.IsSmallIconsViewChecked;

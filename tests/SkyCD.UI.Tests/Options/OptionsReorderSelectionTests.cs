@@ -269,8 +269,8 @@ public sealed class OptionsReorderSelectionTests
     private static Point ListRowPoint(ListBox list, int index, Window window, double fraction) =>
         RowPoint(Assert.IsType<ListBoxItem>(list.ContainerFromIndex(index)), window, fraction);
 
-    private static ToolbarCommandDescriptor Command(string id) =>
-        new() { Id = id, Label = id, Category = "Catalog", Command = new RelayCommand(() => { }) };
+    private static ToolbarConfiguratorItem Command(string id) =>
+        new() { Id = id, Label = id, Category = "Catalog" };
 
     private static void SelectCategory(OptionsDialogViewModel vm, string id) =>
         vm.SelectedTabIndex = vm.SettingCategories.ToList().FindIndex(category => category.Id == id);

@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -18,8 +17,6 @@ namespace SkyCD.Presentation.UserInterfaceCommands.Tools;
 internal sealed class FillMissingDataCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.fill-missing-data", AppUiKeys.FillMissingData, "Tools", localizer)
 {
-    internal event Action<CatalogDocument[], MissingDataEditor, CatalogMetadataWorkflow?>? Requested;
-
     public override bool CanExecuteInMenu => catalogViewModel.CatalogStorage is not null &&
         catalogViewModel.GetSelectedBrowserItems().Any(item => item.Type == CatalogDocumentType.File);
     public override string? Description => Localizer.Get("core.menu.commands.fill_missing_data");
@@ -37,7 +34,7 @@ internal sealed class FillMissingDataCommand(ILocalizationService localizer, Mai
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
 
-    internal void OpenMissingDataEditor()
+    private void OpenMissingDataEditor()
     {
         if (catalogViewModel.CatalogStorage is not { } repository)
         {
@@ -47,7 +44,7 @@ internal sealed class FillMissingDataCommand(ILocalizationService localizer, Mai
         var files = catalogViewModel.GetSelectedBrowserItems().Where(item => item.Type == CatalogDocumentType.File).ToArray();
         if (files.Length > 0)
         {
-            Requested?.Invoke(files, new MissingDataEditor(repository), catalogViewModel.CatalogMetadataWorkflow);
+            catalogViewModel.RequestFillMissingData(files, new MissingDataEditor(repository));
         }
     }
 }

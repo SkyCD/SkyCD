@@ -1,6 +1,5 @@
 using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
-using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,12 +11,12 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.File;
 
-[ToolbarCategory(AppUiKeys.FileMenu)]
+[ToolbarCategory(AppUiKeys.FileMenu, 1)]
 internal sealed class OpenCatalogCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.OpenCatalog, TextKeys.Open, "File", localizer,
+    : BuiltInMenuAndToolbarCommand(OpenCatalogCommand.Id, TextKeys.Open, "File", localizer,
         BuiltInToolbarArtwork.OpenCatalog)
 {
-    internal event EventHandler? Requested;
+    internal const string Id = "skycd.open-catalog";
 
     public override bool CanExecuteInMenu => Enabled;
     public override string? Description => Localizer.Get("core.menu.commands.open_catalog");
@@ -40,9 +39,8 @@ internal sealed class OpenCatalogCommand(ILocalizationService localizer, MainWin
 
     internal void OpenCatalog()
     {
-        if (Requested is { } request)
+        if (catalogViewModel.RequestOpenCatalog())
         {
-            request(catalogViewModel, EventArgs.Empty);
             return;
         }
 

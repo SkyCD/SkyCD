@@ -27,7 +27,6 @@ using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Sources.Live.Configuration;
 using SkyCD.SDK.Database.ActionLog;
 using SkyCD.SDK.Database.Catalog.Items;
-using SkyCD.Presentation.Menus.Context;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -38,10 +37,6 @@ public partial class MainWindowViewModel
     private const string LiveSourceRecordId = KnownPropertyKeys.LiveSourceRecordId;
 
     public event Action<string>? LiveSourceDestinationRequested;
-
-    [RelayCommand]
-    private Task ChangeLiveSourceDestinationAsync(string id, CancellationToken cancellationToken) =>
-        ExecuteBuiltInMenuItemAsync(ResolveMenuAction<LiveSourceDestinationMenuItem>().ForFolder(id), cancellationToken);
 
     internal void RequestLiveSourceDestinationDialog(string id) => LiveSourceDestinationRequested?.Invoke(id);
 

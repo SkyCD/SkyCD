@@ -15,7 +15,8 @@ internal sealed class OpenFromOriginalLocationMenuItem(ILocalizationService loca
 {
     private ActivePane pane;
 
-    public override bool CanExecuteInMenu => catalogViewModel.CanOpenFromOriginalLocation(pane);
+    // Defer reading the catalog and resolving source paths until execution.
+    public override bool CanExecuteInMenu => catalogViewModel.GetOriginalLocationEntry(pane) is not null;
     public override string? Key => "open_from_original_location";
     public override object? Parameter => pane;
 
@@ -38,7 +39,7 @@ internal sealed class OpenFromOriginalLocationMenuItem(ILocalizationService loca
         return this;
     }
 
-    internal void OpenOriginalLocation()
+    private void OpenOriginalLocation()
     {
         if (catalogViewModel.GetOriginalLocationEntry(pane) is not { } entry)
         {

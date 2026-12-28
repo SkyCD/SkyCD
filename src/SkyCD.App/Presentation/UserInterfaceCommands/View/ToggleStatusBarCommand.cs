@@ -12,11 +12,13 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
-[ToolbarCategory(AppUiKeys.ViewMenu)]
+[ToolbarCategory(AppUiKeys.ViewMenu, 14)]
 internal sealed class ToggleStatusBarCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.StatusBar, TextKeys.StatusBar, "View", localizer,
+    : BuiltInMenuAndToolbarCommand(ToggleStatusBarCommand.Id, TextKeys.StatusBar, "View", localizer,
         BuiltInToolbarArtwork.StatusBar), IToggleableMenuItem
 {
+    internal const string Id = "skycd.status-bar";
+
     public override string? Description => Localizer.Get("core.menu.commands.status_bar");
     public override object? DisplayIcon => IsActivated ? '✓' : '\u00A0';
     public bool IsActivated => catalogViewModel.IsStatusBarVisible;

@@ -13,11 +13,13 @@ using SkyCD.Presentation.Menus;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
-[ToolbarCategory(AppUiKeys.EditMenu)]
+[ToolbarCategory(AppUiKeys.EditMenu, 8)]
 internal sealed class ShowItemPropertiesCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Properties, TextKeys.Properties, "Edit", localizer,
+    : BuiltInMenuAndToolbarCommand(ShowItemPropertiesCommand.Id, TextKeys.Properties, "Edit", localizer,
         BuiltInToolbarArtwork.Properties), IContextualMenuItem
 {
+    internal const string Id = "skycd.properties";
+
     private bool mainMenu;
 
     public override bool CanExecuteInMenu => catalogViewModel.IsPropertiesEnabled;

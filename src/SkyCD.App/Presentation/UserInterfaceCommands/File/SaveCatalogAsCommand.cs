@@ -1,6 +1,5 @@
 using SkyCD.Presentation.Toolbars;
 using SkyCD.Presentation.Icons;
-using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,12 +11,12 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.File;
 
-[ToolbarCategory(AppUiKeys.FileMenu)]
+[ToolbarCategory(AppUiKeys.FileMenu, 3)]
 internal sealed class SaveCatalogAsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.SaveCatalogAs, TextKeys.SaveAs, "File", localizer,
+    : BuiltInMenuAndToolbarCommand(SaveCatalogAsCommand.Id, TextKeys.SaveAs, "File", localizer,
         BuiltInToolbarArtwork.SaveCatalogAs)
 {
-    internal event EventHandler? Requested;
+    internal const string Id = "skycd.save-catalog-as";
 
     public override bool CanExecuteInMenu => Enabled;
     public override string? Description => Localizer.Get("core.menu.commands.save_catalog_as");
@@ -31,7 +30,7 @@ internal sealed class SaveCatalogAsCommand(ILocalizationService localizer, MainW
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
+        catalogViewModel.RequestSaveCatalogAs();
         return Task.CompletedTask;
     }
 

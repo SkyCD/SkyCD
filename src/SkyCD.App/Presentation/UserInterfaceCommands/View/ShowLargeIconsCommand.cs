@@ -14,11 +14,13 @@ using SkyCD.Presentation.Menus.View;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
-[ToolbarCategory(AppUiKeys.ViewMenu)]
+[ToolbarCategory(AppUiKeys.ViewMenu, 11)]
 internal sealed class ShowLargeIconsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.ViewLargeIcons, TextKeys.LargeIconsMenu, "View", localizer,
+    : BuiltInMenuAndToolbarCommand(ShowLargeIconsCommand.Id, TextKeys.LargeIconsMenu, "View", localizer,
         BuiltInToolbarArtwork.ViewLargeIcons), IToggleableMenuItem
 {
+    internal const string Id = "skycd.large-icons";
+
     public override string? Description => Localizer.Format("core.menu.commands.view_mode", MnemonicText.Strip(Title));
     public override object? DisplayIcon => IsActivated ? '✓' : '\u00A0';
     public bool IsActivated => catalogViewModel.IsLargeIconsViewChecked;

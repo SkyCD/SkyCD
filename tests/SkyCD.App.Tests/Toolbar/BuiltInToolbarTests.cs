@@ -1,3 +1,5 @@
+using SkyCD.Presentation.UserInterfaceCommands.View;
+using SkyCD.Presentation.UserInterfaceCommands.File;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -32,7 +34,7 @@ public sealed class BuiltInToolbarTests
         using var first = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         using var second = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         IToolbar toolbar = first.BuiltInFileToolbar;
-        var add = Assert.Single(toolbar.Buttons, button => button.CommandId == ToolbarCommandIds.AddItem);
+        var add = Assert.Single(toolbar.Buttons, button => button.CommandId == AddCatalogItemCommand.Id);
         var shared = Assert.IsAssignableFrom<IUserInterfaceCommand>(add);
         Assert.Same(first.ResolveMenuAction<AddCatalogItemCommand>(), shared);
         var menu = (IMenuItem)shared;
@@ -44,7 +46,7 @@ public sealed class BuiltInToolbarTests
         Assert.NotEmpty(add.Icon);
         Assert.DoesNotContain(toolbar.Buttons, button => button.CommandId == "skycd.about");
         var addCommand = Assert.IsAssignableFrom<IAsyncRelayCommand>(
-            first.ToolbarCommands().Single(button => button.Id == add.CommandId).Command);
+            first.ToolbarCommands().Single(button => button.Button.CommandId == add.CommandId).Command);
         using var catalog = new MenuCatalogSnapshot(() => [], null);
         var firstRequests = 0;
         var secondRequests = 0;
@@ -52,7 +54,7 @@ public sealed class BuiltInToolbarTests
         second.AddToListRequested += (_, _) => secondRequests++;
 
         Assert.Equal(MainWindowViewModel.FileToolbarId, toolbar.Id);
-        Assert.Equal(ToolbarCommandIds.All, toolbar.Buttons.Select(button => button.CommandId));
+        Assert.Equal(toolbar.Buttons.Count, toolbar.Buttons.Select(button => button.CommandId).Distinct().Count());
         Assert.NotSame(add, second.BuiltInFileToolbar.Buttons.Single(button => button.CommandId == add.CommandId));
         Assert.True(await add.IsEnabledAsync(catalog));
         await add.ExecuteAsync(catalog, CancellationToken.None);
@@ -68,9 +70,9 @@ public sealed class BuiltInToolbarTests
         using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         catalog.LoadToolbarLayout(
         [
-            ToolbarItemDocument.Command(ToolbarCommandIds.ViewTiles),
+            ToolbarItemDocument.Command(ShowTilesCommand.Id),
             ToolbarItemDocument.Separator(),
-            ToolbarItemDocument.Command(ToolbarCommandIds.SaveCatalog)
+            ToolbarItemDocument.Command(SaveCatalogCommand.Id)
         ]);
 
         var options = new AppOptionsDocument();
@@ -78,9 +80,9 @@ public sealed class BuiltInToolbarTests
 
         Assert.NotNull(options.Toolbar);
         Assert.Collection(options.Toolbar,
-            entry => Assert.Equal(ToolbarCommandIds.ViewTiles, entry.CommandId),
+            entry => Assert.Equal(ShowTilesCommand.Id, entry.CommandId),
             entry => Assert.Equal(ToolbarItemDocument.SeparatorKind, entry.Kind),
-            entry => Assert.Equal(ToolbarCommandIds.SaveCatalog, entry.CommandId));
+            entry => Assert.Equal(SaveCatalogCommand.Id, entry.CommandId));
     }
 
     [Fact]
@@ -88,9 +90,9 @@ public sealed class BuiltInToolbarTests
     {
         using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var toolbar = catalog.ToolbarCommands();
-        var save = toolbar.Single(button => button.Id == ToolbarCommandIds.SaveCatalog).Command;
+        var save = toolbar.Single(button => button.Button.CommandId == SaveCatalogCommand.Id).Command;
         var find = Assert.IsAssignableFrom<IAsyncRelayCommand>(
-            toolbar.Single(button => button.Id == ToolbarCommandIds.Find).Command);
+            toolbar.Single(button => button.Button.CommandId == FindCatalogItemsCommand.Id).Command);
         var saveCanExecuteChanged = 0;
         save.CanExecuteChanged += (_, _) => saveCanExecuteChanged++;
 

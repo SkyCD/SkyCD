@@ -14,11 +14,13 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
-[ToolbarCategory(AppUiKeys.EditMenu)]
+[ToolbarCategory(AppUiKeys.EditMenu, 4)]
 internal sealed class UndoCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuAndToolbarCommand(ToolbarCommandIds.Undo, TextKeys.Undo, "Edit", localizer,
+    : BuiltInMenuAndToolbarCommand(UndoCommand.Id, TextKeys.Undo, "Edit", localizer,
         BuiltInToolbarArtwork.Undo)
 {
+    internal const string Id = "skycd.undo";
+
     public override bool CanExecuteInMenu => catalogViewModel.CanUndo;
     public override string? Description => Localizer.Get("core.menu.commands.undo");
     public override string? InputGesture => OperatingSystem.IsMacOS() ? "Meta+Z" : "Ctrl+Z";
