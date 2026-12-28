@@ -7,10 +7,11 @@ using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.MenuItems;
 
-namespace SkyCD.Presentation.MenuItems.Edit;
+namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
-internal sealed class RenameMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+internal sealed class RenameCatalogItemCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : IContextualMenuItem, IUserInterfaceCommand
 {
     private ActivePane pane;
@@ -61,7 +62,7 @@ internal sealed class RenameMenuItem(ILocalizationService localizer, MainWindowV
             ? catalogViewModel.CanRenameTreeNode(catalogViewModel.SelectedTreeNode)
             : catalogViewModel.CanRenameBrowserItem(catalogViewModel.SelectedBrowserItem);
 
-    internal RenameMenuItem ForPane(ActivePane targetPane)
+    internal RenameCatalogItemCommand ForPane(ActivePane targetPane)
     {
         pane = targetPane;
         return this;

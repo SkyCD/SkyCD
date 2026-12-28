@@ -19,7 +19,6 @@ using SkyCD.Presentation.MenuItems.Edit;
 using SkyCD.Presentation.MenuItems.File;
 using SkyCD.Presentation.MenuItems.Help;
 using SkyCD.Presentation.MenuItems.Sources;
-using SkyCD.Presentation.MenuItems.Tools;
 using SkyCD.Presentation.MenuItems.View;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
@@ -29,6 +28,7 @@ using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.UserInterfaceCommands.File;
 using SkyCD.Presentation.UserInterfaceCommands.Tools;
 using SkyCD.Presentation.UserInterfaceCommands.View;
+using SkyCD.Presentation.UserInterfaceCommands.Help;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -148,11 +148,11 @@ public partial class MainWindowViewModel
             var items = new List<MainMenuItemViewModel>(DetailsColumnsCatalog.All.Count + 2);
             foreach (var definition in DetailsColumnsCatalog.All)
             {
-                items.Add(ResolveMenuAction<DetailsColumnVisibilityMenuItem>().ForColumn(definition).ToMenuItem(this));
+                items.Add(ResolveMenuAction<ToggleDetailsColumnVisibilityCommand>().ForColumn(definition).ToMenuItem(this));
             }
 
             items.Add(Separator());
-            items.Add(ResolveMenuAction<ConfigureDetailsColumnsMenuItem>().ToMenuItem(this));
+            items.Add(ResolveMenuAction<ConfigureDetailsColumnsCommand>().ToMenuItem(this));
             detailsHeaderMenuItems = items;
         }
 
@@ -163,14 +163,14 @@ public partial class MainWindowViewModel
 
         foreach (var item in detailsHeaderMenuItems)
         {
-            if (item.BuiltInItem is ConfigureDetailsColumnsMenuItem configure)
+            if (item.BuiltInItem is ConfigureDetailsColumnsCommand configure)
             {
                 item.Header = configure.Title;
                 continue;
             }
 
             var definition = DetailsColumnsCatalog.Find(item.CommandParameter as string);
-            if (definition is null || item.BuiltInItem is not DetailsColumnVisibilityMenuItem column)
+            if (definition is null || item.BuiltInItem is not ToggleDetailsColumnVisibilityCommand column)
             {
                 continue;
             }
@@ -221,7 +221,7 @@ public partial class MainWindowViewModel
                     ResolveMenuAction<SaveCatalogCommand>().ToMenuItem(this),
                     ResolveMenuAction<SaveCatalogAsCommand>().ToMenuItem(this),
                     Separator(),
-                    ResolveMenuAction<ExportCatalogMenuItem>().ToMenuItem(this),
+                    ResolveMenuAction<ExportCatalogCommand>().ToMenuItem(this),
                     ..GetFilePluginMenuItems(),
                     Separator(),
                     ResolveMenuAction<ExitMenuItem>().ToMenuItem(this)
@@ -302,7 +302,7 @@ public partial class MainWindowViewModel
                     ResolveMenuAction<ProjectWebsiteMenuItem>().ToMenuItem(this),
                     ResolveMenuAction<GitHubProjectMenuItem>().ToMenuItem(this),
                     Separator(),
-                    ResolveMenuAction<AboutSkyCdMenuItem>().ToMenuItem(this)
+                    ResolveMenuAction<ShowAboutSkyCdCommand>().ToMenuItem(this)
                 ]
             }
         };
@@ -384,7 +384,7 @@ public partial class MainWindowViewModel
         var toolsMenuItems = new List<MainMenuItemViewModel>
         {
             ResolveMenuAction<OpenOptionsCommand>().ToMenuItem(this),
-            ResolveMenuAction<FillMissingDataMenuItem>().ToMenuItem(this)
+            ResolveMenuAction<FillMissingDataCommand>().ToMenuItem(this)
         };
 
         // Add plugin menu contributions to Tools menu
@@ -736,9 +736,9 @@ public partial class MainWindowViewModel
             ResolveMenuAction<AddCatalogItemCommand>().ToMenuItem(this),
             ..BuildBuiltInMenuItems(IBuiltInMenuItem.Tree, true),
             Separator(),
-            ResolveMenuAction<CopyMenuItem>().ToMenuItem(this),
-            ResolveMenuAction<PasteMenuItem>().ToMenuItem(this),
-            ResolveMenuAction<CutMenuItem>().ToMenuItem(this),
+            ResolveMenuAction<CopyCatalogItemsCommand>().ToMenuItem(this),
+            ResolveMenuAction<PasteCatalogItemsCommand>().ToMenuItem(this),
+            ResolveMenuAction<CutCatalogItemsCommand>().ToMenuItem(this),
             Separator(),
             ..BuildFeatureMenuGroups(),
             Separator(),

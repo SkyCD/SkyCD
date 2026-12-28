@@ -18,7 +18,6 @@ using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MenuItems;
-using SkyCD.Presentation.MenuItems.Edit;
 using SkyCD.Presentation.MenuItems.View;
 using SkyCD.Presentation.Menus;
 using SkyCD.UI.Controls.Lists;
@@ -28,6 +27,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
+using SkyCD.Presentation.UserInterfaceCommands.View;
 
 namespace SkyCD.App.Tests;
 
@@ -2151,8 +2151,8 @@ public class MainWindowViewModelTests
         Assert.Equal(1, firstRequests);
         Assert.Equal(1, secondRequests);
         Assert.Same(first.ResolveMenuAction<AddCatalogItemCommand>(), first.ResolveMenuAction<AddCatalogItemCommand>());
-        var browserRename = first.ResolveMenuAction<RenameMenuItem>().ForPane(ActivePane.Browser);
-        var treeRename = first.ResolveMenuAction<RenameMenuItem>().ForPane(ActivePane.Tree);
+        var browserRename = first.ResolveMenuAction<RenameCatalogItemCommand>().ForPane(ActivePane.Browser);
+        var treeRename = first.ResolveMenuAction<RenameCatalogItemCommand>().ForPane(ActivePane.Tree);
         Assert.Equal("list", browserRename.Parameter);
         Assert.Equal("tree", treeRename.Parameter);
 
@@ -2253,7 +2253,7 @@ public class MainWindowViewModelTests
         Assert.IsType<DeleteCatalogItemsCommand>(Assert.Single(manager.GetMenuContributions(IBuiltInMenuItem.Edit)));
         var catalog = new CatalogItemCollection([]);
         var contributions = manager.GetContextMenuContributions()
-            .Where(item => rename ? item is RenameMenuItem : item is DeleteCatalogItemsCommand)
+            .Where(item => rename ? item is RenameCatalogItemCommand : item is DeleteCatalogItemsCommand)
             .ToArray();
         var browserItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Browser);
         var treeItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Tree);
@@ -2283,7 +2283,7 @@ public class MainWindowViewModelTests
         var catalog = new CatalogItemCollection([]);
         var name = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.NameId)!;
         var size = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.SizeId)!;
-        IMenuItem visibility = vm.ResolveMenuAction<DetailsColumnVisibilityMenuItem>().ForColumn(name);
+        IMenuItem visibility = vm.ResolveMenuAction<ToggleDetailsColumnVisibilityCommand>().ForColumn(name);
         IMenuItem sort = vm.ResolveMenuAction<SortByColumnMenuItem>().ForColumn(size, vm.IsSortBySizeChecked);
 
         Assert.False(await visibility.IsEnabledAsync(catalog));

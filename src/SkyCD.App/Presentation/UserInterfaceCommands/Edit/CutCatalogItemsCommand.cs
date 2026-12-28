@@ -6,10 +6,11 @@ using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.MenuItems;
 
-namespace SkyCD.Presentation.MenuItems.Edit;
+namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
-internal sealed class CutMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+internal sealed class CutCatalogItemsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.cut", TextKeys.CutMenu, "skycd.tree", localizer)
 {
     public override bool CanExecuteInMenu => catalogViewModel.IsCutEnabled;

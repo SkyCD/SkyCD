@@ -69,6 +69,7 @@ using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.UserInterfaceCommands.File;
 using SkyCD.Presentation.UserInterfaceCommands.Tools;
 using SkyCD.Presentation.UserInterfaceCommands.View;
+using SkyCD.Presentation.UserInterfaceCommands.Help;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -229,13 +230,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
     public event EventHandler? ExportCatalogRequested
     {
-        add => ResolveMenuAction<ExportCatalogMenuItem>().Requested += value;
-        remove => ResolveMenuAction<ExportCatalogMenuItem>().Requested -= value;
+        add => ResolveMenuAction<ExportCatalogCommand>().Requested += value;
+        remove => ResolveMenuAction<ExportCatalogCommand>().Requested -= value;
     }
     public event EventHandler? AboutRequested
     {
-        add => ResolveMenuAction<AboutSkyCdMenuItem>().Requested += value;
-        remove => ResolveMenuAction<AboutSkyCdMenuItem>().Requested -= value;
+        add => ResolveMenuAction<ShowAboutSkyCdCommand>().Requested += value;
+        remove => ResolveMenuAction<ShowAboutSkyCdCommand>().Requested -= value;
     }
     public event EventHandler? FindCatalogRequested
     {
@@ -1559,7 +1560,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IsDirtyDocument = false;
     }
 
-    public IAsyncRelayCommand ExportCatalogCommand => GetBuiltInMenuCommand(ResolveMenuAction<ExportCatalogMenuItem>());
+    public IAsyncRelayCommand ExportCatalogCommand => GetBuiltInMenuCommand(ResolveMenuAction<ExportCatalogCommand>());
 
     [RelayCommand(CanExecute = nameof(IsPropertiesEnabled))]
     private void OpenProperties() => ShowProperties(null);
@@ -2490,7 +2491,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     public bool CanRenameItem(object? parameter = null) =>
-        RenameMenuItem.CanRename(this, ResolveTargetPane(parameter));
+        RenameCatalogItemCommand.CanRename(this, ResolveTargetPane(parameter));
 
     /// <summary>Inline rename is offered only when exactly one browser item is selected.</summary>
     public bool CanRenameBrowserItem(CatalogDocument? item)
@@ -2506,7 +2507,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [RelayCommand(CanExecute = nameof(CanRenameItem))]
     private void RenameItem(object? parameter = null) =>
-        ResolveMenuAction<RenameMenuItem>().ForPane(ResolveTargetPane(parameter)).BeginRename();
+        ResolveMenuAction<RenameCatalogItemCommand>().ForPane(ResolveTargetPane(parameter)).BeginRename();
 
     /// <summary>
     /// Swaps the node's tree label for an inline editor. The label itself is not touched until the
@@ -2890,7 +2891,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (DetailsColumnsCatalog.Find(columnId) is { } definition)
         {
-            ResolveMenuAction<DetailsColumnVisibilityMenuItem>().ForColumn(definition).ToggleColumnVisibility();
+            ResolveMenuAction<ToggleDetailsColumnVisibilityCommand>().ForColumn(definition).ToggleColumnVisibility();
         }
     }
 
@@ -3000,7 +3001,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public IAsyncRelayCommand OpenGithubAreaCommand => GetBuiltInMenuCommand(ResolveMenuAction<GitHubProjectMenuItem>());
 
     [RelayCommand]
-    private void OpenAbout() => ResolveMenuAction<AboutSkyCdMenuItem>().ShowAbout();
+    private void OpenAbout() => ResolveMenuAction<ShowAboutSkyCdCommand>().ShowAbout();
 
     [RelayCommand(CanExecute = nameof(CanExpandSelection))]
     private void ExpandSelection(string? context) => ResolveMenuAction<ExpandFolderMenuItem>().ExpandFolder(context);
@@ -3040,7 +3041,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ResolveMenuAction<RefreshCatalogCommand>().RefreshCatalogAsync(cancellationToken);
 
     [RelayCommand(CanExecute = nameof(CanCopy))]
-    private void Copy(object? parameter) => ResolveMenuAction<CopyMenuItem>().CopySelectionToClipboard(parameter);
+    private void Copy(object? parameter) => ResolveMenuAction<CopyCatalogItemsCommand>().CopySelectionToClipboard(parameter);
 
     internal bool CanCopy(object? parameter) => GetCopyTarget(parameter) is not null;
 
@@ -3049,7 +3050,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? GetSelectedTreeDocument()
             : SelectedBrowserItem;
 
-    public IAsyncRelayCommand PasteCommand => GetBuiltInMenuCommand(ResolveMenuAction<PasteMenuItem>());
+    public IAsyncRelayCommand PasteCommand => GetBuiltInMenuCommand(ResolveMenuAction<PasteCatalogItemsCommand>());
 
     [RelayCommand(CanExecute = nameof(CanNavigateToFolder))]
     private void NavigateToFolder()
@@ -3095,7 +3096,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(IsCutEnabled))]
-    private void Cut() => ResolveMenuAction<CutMenuItem>().CutSelectionToClipboard();
+    private void Cut() => ResolveMenuAction<CutCatalogItemsCommand>().CutSelectionToClipboard();
 
     [RelayCommand(CanExecute = nameof(IsDeleteEnabled))]
     private void ApplyBrowserItemStatus(string? statusName) =>

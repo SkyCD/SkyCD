@@ -7,10 +7,11 @@ using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 using Avalonia.Controls;
+using SkyCD.Presentation.MenuItems;
 
-namespace SkyCD.Presentation.MenuItems.View;
+namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
-internal sealed class DetailsColumnVisibilityMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+internal sealed class ToggleDetailsColumnVisibilityCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.details-column-visibility", string.Empty, "skycd.details-header", localizer), IContextualMenuItem
 {
     private DetailsColumnDefinition? definition;
@@ -39,7 +40,7 @@ internal sealed class DetailsColumnVisibilityMenuItem(ILocalizationService local
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
 
-    internal DetailsColumnVisibilityMenuItem ForColumn(DetailsColumnDefinition column)
+    internal ToggleDetailsColumnVisibilityCommand ForColumn(DetailsColumnDefinition column)
     {
         definition = column;
         return this;

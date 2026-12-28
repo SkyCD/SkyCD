@@ -7,10 +7,11 @@ using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.MenuItems;
 
-namespace SkyCD.Presentation.MenuItems.View;
+namespace SkyCD.Presentation.UserInterfaceCommands.View;
 
-internal sealed class ConfigureDetailsColumnsMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+internal sealed class ConfigureDetailsColumnsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.configure-details-columns", AppUiKeys.ConfigureColumns, "skycd.details-header", localizer)
 {
     public override string? Description => Localizer.Get("core.menu.commands.column_options");

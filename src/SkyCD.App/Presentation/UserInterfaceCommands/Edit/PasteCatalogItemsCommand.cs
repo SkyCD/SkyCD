@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,18 +6,17 @@ using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.MenuItems;
 
-namespace SkyCD.Presentation.MenuItems.File;
+namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
 
-internal sealed class ExportCatalogMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.export-catalog", TextKeys.ExportFileMenu, "File", localizer)
+internal sealed class PasteCatalogItemsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.paste", TextKeys.Paste, "skycd.tree", localizer)
 {
-    internal event EventHandler? Requested;
-
-    public override bool CanExecuteInMenu => Enabled;
-    public override string? Description => Localizer.Get("core.menu.commands.export_catalog");
-    public override bool Enabled => catalogViewModel.IsExportEnabled;
-    public override string? Key => "file_export";
+    public override bool CanExecuteInMenu => catalogViewModel.IsPasteEnabled;
+    public override string? Description => Localizer.Get("core.menu.commands.paste");
+    public override string? HotKey => null;
+    public override string? InputGesture => "Ctrl+V";
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
@@ -26,7 +24,7 @@ internal sealed class ExportCatalogMenuItem(ILocalizationService localizer, Main
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanExecuteInMenu) return Task.CompletedTask;
 
-        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
+        catalogViewModel.StatusText = Localizer.Get(TextKeys.PasteUnavailable);
         return Task.CompletedTask;
     }
 
