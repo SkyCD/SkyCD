@@ -1,4 +1,3 @@
-using SkyCD.Presentation.Menus.Items.Sources;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using SkyCD.Core.Catalog.Persistence;
@@ -28,6 +27,7 @@ using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Sources.Live.Configuration;
 using SkyCD.SDK.Database.ActionLog;
 using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.Presentation.Menus.Context;
 
 namespace SkyCD.Presentation.ViewModels;
 

@@ -7,7 +7,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus.Items.View;
+namespace SkyCD.Presentation.Menus.View;
 
 internal sealed class SortByColumnMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.sort-by-column", string.Empty, "View.Arrange", localizer), IContextualMenuItem

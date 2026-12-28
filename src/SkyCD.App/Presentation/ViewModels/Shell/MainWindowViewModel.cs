@@ -1,9 +1,4 @@
 using DryIoc;
-using SkyCD.Presentation.Menus.Items.Sources;
-using SkyCD.Presentation.Menus.Items.View;
-using SkyCD.Presentation.Menus.Items.Help;
-using SkyCD.Presentation.Menus.Items.File;
-using SkyCD.Presentation.Menus.Items.Edit;
 using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;
@@ -70,6 +65,12 @@ using SkyCD.Presentation.UserInterfaceCommands.File;
 using SkyCD.Presentation.UserInterfaceCommands.Tools;
 using SkyCD.Presentation.UserInterfaceCommands.View;
 using SkyCD.Presentation.UserInterfaceCommands.Help;
+using SkyCD.Presentation.Menus.Context;
+using SkyCD.Presentation.Menus.Context.Tree;
+using SkyCD.Presentation.Menus.Edit;
+using SkyCD.Presentation.Menus.File;
+using SkyCD.Presentation.Menus.Help;
+using SkyCD.Presentation.Menus.View;
 
 namespace SkyCD.Presentation.ViewModels;
 

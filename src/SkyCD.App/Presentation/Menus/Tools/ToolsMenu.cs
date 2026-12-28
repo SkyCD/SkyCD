@@ -4,7 +4,7 @@ using SkyCD.Presentation.UserInterfaceCommands.Tools;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
 
-namespace SkyCD.Presentation.Menus;
+namespace SkyCD.Presentation.Menus.Tools;
 
 internal sealed class ToolsMenu(MainWindowViewModel catalogViewModel)
     : BuiltInMenuRoot("Tools", AppUiKeys.ToolsMenu, "core.menu.commands.tools_menu", 3)

@@ -11,7 +11,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus.Items.Edit;
+namespace SkyCD.Presentation.Menus.Edit;
 
 internal sealed class ApplyStatusMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.clear-status", TextKeys.Default, "Edit.Status", localizer), IContextualMenuItem

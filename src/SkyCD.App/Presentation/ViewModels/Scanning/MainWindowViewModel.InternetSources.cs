@@ -1,4 +1,3 @@
-using SkyCD.Presentation.Menus.Items.Sources;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Catalog.Writing;
 using Avalonia.Controls;
@@ -13,6 +12,7 @@ using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
 using SkyCD.Presentation.Scanning;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.Menus.Context;
 
 namespace SkyCD.Presentation.ViewModels;
 

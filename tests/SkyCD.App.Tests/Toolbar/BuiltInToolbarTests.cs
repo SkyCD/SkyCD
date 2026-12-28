@@ -4,13 +4,13 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Menus.Items;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.SDK.UI.Toolbars;
 using Xunit;
+using SkyCD.Presentation.Menus;
 
 namespace SkyCD.App.Tests;
 

@@ -6,7 +6,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Toolbars;
 using SkyCD.SDK.UI.Toolbars;
 using SkyCD.UI.Localization;
-using SkyCD.Presentation.Menus.Items;
+using SkyCD.Presentation.Menus;
 
 namespace SkyCD.Presentation.UserInterfaceCommands;
 

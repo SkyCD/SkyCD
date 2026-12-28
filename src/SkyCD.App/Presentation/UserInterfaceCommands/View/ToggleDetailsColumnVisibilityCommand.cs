@@ -7,7 +7,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 using Avalonia.Controls;
-using SkyCD.Presentation.Menus.Items;
+using SkyCD.Presentation.Menus;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.View;
 

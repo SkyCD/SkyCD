@@ -7,7 +7,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus.Items;
+namespace SkyCD.Presentation.Menus;
 
 internal abstract class BuiltInMenuItem(string commandId, string titleKey, string location, ILocalizationService localizer) : IBuiltInMenuItem, IUserInterfaceCommand
 {

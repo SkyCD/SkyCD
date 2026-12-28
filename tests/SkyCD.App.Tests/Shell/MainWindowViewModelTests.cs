@@ -17,8 +17,6 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Menus.Items;
-using SkyCD.Presentation.Menus.Items.View;
 using SkyCD.Presentation.Menus;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.Presentation.ViewModels;
@@ -28,6 +26,9 @@ using SkyCD.UI.Localization;
 using Xunit;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.UserInterfaceCommands.View;
+using SkyCD.Presentation.Menus.Context.Browser;
+using SkyCD.Presentation.Menus.File;
+using SkyCD.Presentation.Menus.View;
 
 namespace SkyCD.App.Tests;
 

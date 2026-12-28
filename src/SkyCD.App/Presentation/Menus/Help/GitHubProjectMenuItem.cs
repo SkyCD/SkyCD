@@ -2,7 +2,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus.Items.Help;
+namespace SkyCD.Presentation.Menus.Help;
 
 internal sealed class GitHubProjectMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : ProjectWebsiteMenuItem(localizer, catalogViewModel)

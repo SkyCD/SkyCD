@@ -9,7 +9,7 @@ using Avalonia.Controls;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus.Items.View;
+namespace SkyCD.Presentation.Menus.View;
 
 internal sealed class ToolbarVisibilityMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.toolbar-visibility", string.Empty, "View.Toolbars", localizer), IContextualMenuItem

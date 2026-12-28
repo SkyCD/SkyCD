@@ -1,15 +1,12 @@
 using System.Collections.Generic;
 using SkyCD.Presentation.Localization;
-using SkyCD.Presentation.Menus.Items.Edit;
-using SkyCD.Presentation.Menus.Items.View;
-using SkyCD.Presentation.Menus.Items;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.UserInterfaceCommands.View;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus;
+namespace SkyCD.Presentation.Menus.Context.Tree;
 
 internal sealed class TreeContextMenu(MainWindowViewModel catalogViewModel)
     : BuiltInMenuRoot("skycd.tree.context-menu", location: IBuiltInMenuItem.Tree)

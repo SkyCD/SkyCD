@@ -11,7 +11,7 @@ using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
-using SkyCD.Presentation.Menus.Items;
+using SkyCD.Presentation.Menus;
 
 namespace SkyCD.Presentation.UserInterfaceCommands.Tools;
 

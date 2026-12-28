@@ -1,4 +1,3 @@
-using SkyCD.Presentation.Menus.Items.Edit;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -7,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
 using SkyCD.Presentation.Sources;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.Menus.Context;
 
 namespace SkyCD.Presentation.ViewModels;
 

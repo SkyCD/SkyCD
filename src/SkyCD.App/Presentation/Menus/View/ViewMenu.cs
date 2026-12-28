@@ -5,7 +5,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus;
+namespace SkyCD.Presentation.Menus.View;
 
 internal sealed class ViewMenu(MainWindowViewModel catalogViewModel)
     : BuiltInMenuRoot("View", AppUiKeys.ViewMenu, "core.menu.commands.view_menu", 2)

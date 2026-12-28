@@ -8,11 +8,11 @@ using CommunityToolkit.Mvvm.Input;
 using DryIoc;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Catalog;
-using SkyCD.Presentation.Menus.Items;
-using SkyCD.Presentation.Menus.Items.View;
 using SkyCD.Presentation.Toolbars;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.SDK.UI.Toolbars;
+using SkyCD.Presentation.Menus;
+using SkyCD.Presentation.Menus.View;
 
 namespace SkyCD.Presentation.ViewModels;
 

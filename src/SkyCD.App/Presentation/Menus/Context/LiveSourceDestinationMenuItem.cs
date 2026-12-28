@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,24 +7,29 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus.Items.File;
+namespace SkyCD.Presentation.Menus.Context;
 
-internal sealed class ExitMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
-    : BuiltInMenuItem("skycd.exit", TextKeys.Exit, "File", localizer)
+internal sealed class LiveSourceDestinationMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.live-source-destination", AppUiKeys.LiveSourceDestination, "skycd.tree", localizer), IContextualMenuItem
 {
-    internal event EventHandler? Requested;
+    private string folderId = string.Empty;
 
-    public override string? Description => Localizer.Get("core.menu.commands.exit");
+    public override object? Parameter => folderId;
 
     public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        catalogViewModel.StatusText = Localizer.Get(TextKeys.ExitRequested);
-        Requested?.Invoke(catalogViewModel, EventArgs.Empty);
+        catalogViewModel.RequestLiveSourceDestinationDialog(folderId);
         return Task.CompletedTask;
     }
 
     public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
         Task.FromResult(CanExecuteInMenu);
+
+    internal LiveSourceDestinationMenuItem ForFolder(string id)
+    {
+        folderId = id;
+        return this;
+    }
 }

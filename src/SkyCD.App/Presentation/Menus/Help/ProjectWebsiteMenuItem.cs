@@ -9,7 +9,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus.Items.Help;
+namespace SkyCD.Presentation.Menus.Help;
 
 internal class ProjectWebsiteMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.project-website", TextKeys.ProjectWebsiteInSourceForgeNET, "Help", localizer)

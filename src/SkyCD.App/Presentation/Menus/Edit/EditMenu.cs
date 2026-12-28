@@ -5,7 +5,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus;
+namespace SkyCD.Presentation.Menus.Edit;
 
 internal sealed class EditMenu(MainWindowViewModel catalogViewModel)
     : BuiltInMenuRoot("Edit", AppUiKeys.EditMenu, "core.menu.commands.edit_menu", 1)

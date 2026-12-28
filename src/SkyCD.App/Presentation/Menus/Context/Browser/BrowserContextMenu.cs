@@ -1,14 +1,12 @@
 using System.Collections.Generic;
 using SkyCD.Presentation.Localization;
-using SkyCD.Presentation.Menus.Items.Edit;
-using SkyCD.Presentation.Menus.Items;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.UserInterfaceCommands.View;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus;
+namespace SkyCD.Presentation.Menus.Context.Browser;
 
 internal sealed class BrowserContextMenu(MainWindowViewModel catalogViewModel)
     : BuiltInMenuRoot("skycd.browser.context-menu", location: IBuiltInMenuItem.Browser)

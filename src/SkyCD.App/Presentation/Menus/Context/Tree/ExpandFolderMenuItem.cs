@@ -7,7 +7,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.Presentation.Menus.Items.View;
+namespace SkyCD.Presentation.Menus.Context.Tree;
 
 internal sealed class ExpandFolderMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
     : BuiltInMenuItem("skycd.expand", TextKeys.Expand, "skycd.tree", localizer)

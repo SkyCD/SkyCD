@@ -4,7 +4,7 @@ using SkyCD.Presentation.UserInterfaceCommands.View;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
 
-namespace SkyCD.Presentation.Menus;
+namespace SkyCD.Presentation.Menus.Context.DetailsHeader;
 
 internal sealed class DetailsHeaderMenu(MainWindowViewModel catalogViewModel)
     : BuiltInMenuRoot("skycd.details-header.context-menu", location: "skycd.details-header")

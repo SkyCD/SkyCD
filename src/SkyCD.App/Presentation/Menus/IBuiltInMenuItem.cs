@@ -8,7 +8,7 @@ using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.Menu;
 
-namespace SkyCD.Presentation.Menus.Items;
+namespace SkyCD.Presentation.Menus;
 
 internal interface IBuiltInMenuItem : IPositionedMenuItem
 {

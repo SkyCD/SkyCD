@@ -1,6 +1,5 @@
 using System.Linq;
 using DryIoc;
-using SkyCD.Presentation.Menus.Items;
 using SkyCD.Presentation.Menus;
 using SkyCD.Presentation.Toolbars;
 using SkyCD.SDK.UI.Menu;

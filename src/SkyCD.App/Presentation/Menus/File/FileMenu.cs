@@ -1,11 +1,10 @@
 using System.Collections.Generic;
 using SkyCD.Presentation.Localization;
-using SkyCD.Presentation.Menus.Items.File;
 using SkyCD.Presentation.UserInterfaceCommands.File;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
 
-namespace SkyCD.Presentation.Menus;
+namespace SkyCD.Presentation.Menus.File;
 
 internal sealed class FileMenu(MainWindowViewModel catalogViewModel)
     : BuiltInMenuRoot("File", AppUiKeys.FileMenu, "core.menu.commands.file_menu", 0)
