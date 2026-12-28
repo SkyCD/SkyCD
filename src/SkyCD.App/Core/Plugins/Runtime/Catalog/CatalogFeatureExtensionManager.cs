@@ -122,20 +122,6 @@ public sealed class CatalogFeatureExtensionManager
         }
     }
 
-    public async Task<bool> IsToolbarButtonVisibleAsync(RegisteredToolbar toolbar, IToolbarButton button,
-        ICatalog catalog, IReadOnlyCollection<CatalogItem> selection)
-    {
-        try
-        {
-            return await button.IsVisibleAsync(catalog, selection);
-        }
-        catch (Exception exception)
-        {
-            PluginFailure.Publish(toolbar.Owner.GetType(), "toolbar", exception);
-            return false;
-        }
-    }
-
     public Task<MenuCommandExecutionResult> ExecuteToolbarButtonAsync(RegisteredToolbar toolbar, IToolbarButton button,
         ICatalog catalog, IReadOnlyCollection<CatalogItem> selection, TimeSpan timeout,
         CancellationToken cancellationToken = default, Func<bool>? isTimeoutSuspended = null) =>

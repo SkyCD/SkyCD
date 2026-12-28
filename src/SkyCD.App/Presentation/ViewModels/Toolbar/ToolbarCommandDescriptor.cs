@@ -10,7 +10,6 @@ namespace SkyCD.Presentation.ViewModels;
 public sealed class ToolbarCommandDescriptor : ObservableObject
 {
     private bool isChecked;
-    private bool isVisible = true;
 
     public required string Id { get; init; }
 
@@ -23,12 +22,6 @@ public sealed class ToolbarCommandDescriptor : ObservableObject
     public byte[]? Icon { get; init; }
 
     public required ICommand Command { get; init; }
-
-    public bool IsVisible
-    {
-        get => isVisible;
-        internal set => SetProperty(ref isVisible, value);
-    }
 
     public object? CommandParameter { get; init; }
 

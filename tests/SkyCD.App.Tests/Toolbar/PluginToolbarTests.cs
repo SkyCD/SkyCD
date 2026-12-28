@@ -196,7 +196,7 @@ public sealed class PluginToolbarTests
     }
 
     [Fact]
-    public async Task SharedPluginCommand_UsesTheSameVisibilityAndEligibilityInBothPlacements()
+    public async Task SharedPluginCommand_KeepsToolbarButtonWhenMenuItemIsHidden()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var plugin = new SharedUiFeature();
@@ -212,7 +212,6 @@ public sealed class PluginToolbarTests
         Assert.Null(menu.Icon);
         Assert.NotEmpty(Assert.IsType<byte[]>(toolbar.Icon));
         Assert.True(menu.IsVisible);
-        Assert.True(toolbar.IsVisible);
         Assert.True(menu.IsEnabled);
         Assert.True(command.CanExecute(null));
 
@@ -224,25 +223,28 @@ public sealed class PluginToolbarTests
         plugin.IsActivated = true;
         vm.RefreshTopMenuState();
         Assert.True(menu.IsVisible);
-        Assert.True(toolbar.IsVisible);
         Assert.False(menu.IsEnabled);
         Assert.False(command.CanExecute(null));
         Assert.True(menu.IsChecked);
         Assert.True(toolbar.IsChecked);
+        Assert.Same(ToolbarOnlyFeature.Artwork, toolbar.Icon);
+        await command.ExecuteAsync(null);
+        Assert.Equal(0, plugin.Executions);
 
         plugin.Enabled = true;
         plugin.Visible = false;
         vm.RefreshTopMenuState();
         Assert.False(menu.IsVisible);
-        Assert.False(toolbar.IsVisible);
-        Assert.False(command.CanExecute(null));
+        Assert.False(menu.IsEnabled);
+        Assert.Equal(toolbar.Id, Assert.Single(vm.GetToolbarEntries("shared")).CommandId);
+        Assert.Same(ToolbarOnlyFeature.Artwork, toolbar.Icon);
+        Assert.True(command.CanExecute(null));
         await command.ExecuteAsync(null);
-        Assert.Equal(0, plugin.Executions);
+        Assert.Equal(1, plugin.Executions);
 
         plugin.Visible = true;
         vm.RefreshTopMenuState();
         Assert.True(menu.IsVisible);
-        Assert.True(toolbar.IsVisible);
         Assert.True(menu.IsEnabled);
         Assert.True(command.CanExecute(null));
     }
@@ -348,7 +350,6 @@ public sealed class PluginToolbarTests
             this,
             new TestMenuItem("menu-only", "Menu only", "File") { Icon = ToolbarOnlyFeature.Artwork }
         ];
-        public bool ShowIconInMenu => false;
         public string Title => "Shared command";
         public byte[] Icon => ToolbarOnlyFeature.Artwork;
         public IReadOnlyList<IToolbar> Toolbars => [new TestToolbar("shared", "Shared", 0, [this])];

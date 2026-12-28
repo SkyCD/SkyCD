@@ -52,7 +52,6 @@ internal sealed class DeleteMenuAction(ILocalizationService localizer, MainWindo
         Placement.Tree => "tree",
         _ => null
     };
-    public bool ShowIconInMenu => false;
     public string Title => localizer.Get(TextKeys.Delete);
 
     bool IBuiltInToolbarButton.CanExecute => CanExecuteInMenu;

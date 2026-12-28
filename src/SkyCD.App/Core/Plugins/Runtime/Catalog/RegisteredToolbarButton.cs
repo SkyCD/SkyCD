@@ -20,9 +20,6 @@ internal sealed class RegisteredToolbarButton(IToolbarButton button) : IToolbarB
     internal bool IsToggle => button is IToggleableMenuItem;
     public Task<bool> IsEnabledAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selectedCatalogItems) =>
         button.IsEnabledAsync(activeCatalog, selectedCatalogItems);
-    public Task<bool> IsVisibleAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selectedCatalogItems) =>
-        button.IsVisibleAsync(activeCatalog, selectedCatalogItems);
-
     public Task ExecuteAsync(ICatalog activeCatalog, IReadOnlyCollection<CatalogItem> selectedCatalogItems,
         CancellationToken cancellationToken = default) =>
         button.ExecuteAsync(activeCatalog, selectedCatalogItems, cancellationToken);

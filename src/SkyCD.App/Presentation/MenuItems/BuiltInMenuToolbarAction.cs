@@ -16,7 +16,6 @@ internal abstract class BuiltInMenuToolbarAction(
     : BuiltInMenuItem(commandId, titleKey, location, localizer), IUserInterfaceCommand, IBuiltInToolbarButton
 {
     public override byte[] Icon => artwork;
-    public virtual bool ShowIconInMenu => false;
     protected virtual bool ToolbarChecked => false;
     protected virtual bool ToolbarToggle => false;
 

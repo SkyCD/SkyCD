@@ -183,13 +183,11 @@ public partial class MainWindowViewModel
 
         using var catalog = GetPluginCommandCatalog(state.Toolbar.Owner);
         var selection = GetFeatureSelection(GetCatalogActor(state.Toolbar.Owner));
-        var visible = await state.Manager.IsToolbarButtonVisibleAsync(state.Toolbar, state.Button, catalog, selection);
-        var enabled = visible && await state.Manager.IsToolbarButtonEnabledAsync(state.Toolbar, state.Button, catalog, selection);
+        var enabled = await state.Manager.IsToolbarButtonEnabledAsync(state.Toolbar, state.Button, catalog, selection);
         if (generation != state.Generation || isDisposed || IsCatalogLoading ||
             !ReferenceEquals(state.Manager, catalogFeatures)) return;
 
         state.Enabled = enabled;
-        state.Descriptor.IsVisible = visible;
         state.Descriptor.IsChecked = state.Manager.IsToolbarButtonChecked(state.Toolbar, state.Button);
         state.Command.NotifyCanExecuteChanged();
     }
@@ -200,8 +198,7 @@ public partial class MainWindowViewModel
         var generation = state.Generation;
         using var catalog = GetPluginCommandCatalog(state.Toolbar.Owner);
         var selection = GetFeatureSelection(GetCatalogActor(state.Toolbar.Owner));
-        if (!await state.Manager.IsToolbarButtonVisibleAsync(state.Toolbar, state.Button, catalog, selection) ||
-            !await state.Manager.IsToolbarButtonEnabledAsync(state.Toolbar, state.Button, catalog, selection) ||
+        if (!await state.Manager.IsToolbarButtonEnabledAsync(state.Toolbar, state.Button, catalog, selection) ||
             generation != state.Generation || isDisposed || IsCatalogLoading ||
             !ReferenceEquals(state.Manager, catalogFeatures)) return;
 
