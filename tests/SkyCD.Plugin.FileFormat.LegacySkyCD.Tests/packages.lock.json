@@ -1089,7 +1089,7 @@
       "SkyCD.Logging": {
         "type": "Transitive",
         "resolved": "0.2.0",
-        "contentHash": "EwEKEQSFYSGI3sHLdJVw2llGlkdcPfLlz2vGkqMqUH5BKXII1oEhYXJhIuiheKixoaYmbd/Estj14E7wV4TzHw==",
+        "contentHash": "aY9WP3ZmWjk7aC3AWTyojzf+5Uaeo/kC33InEBU83A3holZvSpyPqLY74yXajL2Km5m40D4UQ4mqo4SKrFuDaA==",
         "dependencies": {
           "Microsoft.Extensions.Logging": "11.0.0",
           "Microsoft.Extensions.Logging.Console": "11.0.0",
