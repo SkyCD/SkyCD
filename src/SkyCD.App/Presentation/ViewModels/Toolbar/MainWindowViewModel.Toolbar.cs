@@ -245,7 +245,7 @@ public partial class MainWindowViewModel
         IReadOnlyList<string>? visibleIds = null, IReadOnlyList<string>? topIds = null, IReadOnlyList<string>? bottomIds = null,
         IReadOnlyList<ToolbarPositionDocument>? positions = null)
     {
-        toolbarEntries = ToolbarLayout.NormalizeFileLayout(layout, BuiltInFileToolbar.Buttons.Select(button => button.CommandId).ToArray());
+        toolbarEntries = ToolbarLayout.Normalize(layout, BuiltInFileToolbar.Buttons.Select(button => button.CommandId).ToArray());
         selectedToolbarId = toolbarId;
         visibleToolbarIds.Clear();
         visibleToolbarIds.UnionWith(visibleIds ?? [ActiveToolbarId]);
@@ -303,7 +303,7 @@ public partial class MainWindowViewModel
         }
         else if (StringComparer.OrdinalIgnoreCase.Equals(id, FileToolbarId))
         {
-            toolbarEntries = ToolbarLayout.NormalizeFileLayout(layout, BuiltInFileToolbar.Buttons.Select(button => button.CommandId).ToArray());
+            toolbarEntries = ToolbarLayout.Normalize(layout, BuiltInFileToolbar.Buttons.Select(button => button.CommandId).ToArray());
         }
     }
 

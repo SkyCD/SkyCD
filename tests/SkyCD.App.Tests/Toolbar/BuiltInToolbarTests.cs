@@ -63,14 +63,14 @@ public sealed class BuiltInToolbarTests
     }
 
     [Fact]
-    public void FileToolbar_LoadsOldIdsAndSavesTheSharedCommandIds()
+    public void FileToolbar_RoundTripsSharedCommandIds()
     {
         using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         catalog.LoadToolbarLayout(
         [
-            ToolbarItemDocument.Command("VIEW-TILES"),
+            ToolbarItemDocument.Command(ToolbarCommandIds.ViewTiles),
             ToolbarItemDocument.Separator(),
-            ToolbarItemDocument.Command("save-catalog")
+            ToolbarItemDocument.Command(ToolbarCommandIds.SaveCatalog)
         ]);
 
         var options = new AppOptionsDocument();

@@ -64,36 +64,7 @@ public static class ToolbarLayout
 {
     public const int MaxItems = 64;
 
-    private static readonly Dictionary<string, string> legacyFileCommandIds = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["add-item"] = ToolbarCommandIds.AddItem,
-        ["delete-item"] = ToolbarCommandIds.DeleteItem,
-        ["find"] = ToolbarCommandIds.Find,
-        ["new-catalog"] = ToolbarCommandIds.NewCatalog,
-        ["open-catalog"] = ToolbarCommandIds.OpenCatalog,
-        ["options"] = ToolbarCommandIds.Options,
-        ["properties"] = ToolbarCommandIds.Properties,
-        ["redo"] = ToolbarCommandIds.Redo,
-        ["refresh"] = ToolbarCommandIds.Refresh,
-        ["save-catalog"] = ToolbarCommandIds.SaveCatalog,
-        ["save-catalog-as"] = ToolbarCommandIds.SaveCatalogAs,
-        ["status-bar"] = ToolbarCommandIds.StatusBar,
-        ["undo"] = ToolbarCommandIds.Undo,
-        ["view-details"] = ToolbarCommandIds.ViewDetails,
-        ["view-large-icons"] = ToolbarCommandIds.ViewLargeIcons,
-        ["view-list"] = ToolbarCommandIds.ViewList,
-        ["view-small-icons"] = ToolbarCommandIds.ViewSmallIcons,
-        ["view-tiles"] = ToolbarCommandIds.ViewTiles,
-    };
-
-    internal static IReadOnlyList<ToolbarItemDocument> NormalizeFileLayout(
-        IEnumerable<ToolbarItemDocument>? layout, IReadOnlyCollection<string> knownCommandIds) =>
-        Normalize(layout?.Select(entry => entry?.CommandId?.Trim() is { } id
-            && legacyFileCommandIds.TryGetValue(id, out var currentId)
-                ? ToolbarItemDocument.Command(currentId)
-                : entry!), knownCommandIds);
-
-    /// <summary>New, Open, Save, separator, Find — the toolbar the application shipped with.</summary>
+    /// <summary>The default File toolbar contains New, Open, Save, a separator, and Find.</summary>
     public static IReadOnlyList<ToolbarItemDocument> CreateDefault() =>
     [
         ToolbarItemDocument.Command(ToolbarCommandIds.NewCatalog),
