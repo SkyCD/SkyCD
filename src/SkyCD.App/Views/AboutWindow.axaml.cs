@@ -108,12 +108,12 @@ public partial class AboutWindow : Window
         var cancellationToken = informationRequest.Token;
         try
         {
-            var processorCount = await Task.Run(SystemInformationReader.ReadLogicalProcessorCount, cancellationToken);
+            var processorCount = await Task.Run(() => SystemInformationReader.LogicalProcessorCount, cancellationToken);
             if (!cancellationToken.IsCancellationRequested)
             {
                 vm.ApplySystemInformation(
-                    SystemInformationReader.ReadOperatingSystem(),
-                    SystemInformationReader.ReadOperatingSystemArchitecture(),
+                    SystemInformationReader.OperatingSystem,
+                    SystemInformationReader.OperatingSystemArchitecture,
                     processorCount);
             }
         }
