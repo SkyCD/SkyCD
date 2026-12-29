@@ -229,6 +229,15 @@
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0"
         }
       },
+      "SkyCD.Diagnostics.SystemMetrics": {
+        "type": "Direct",
+        "requested": "[1.0.1, 1.0.1]",
+        "resolved": "1.0.1",
+        "contentHash": "i+9ECG8Rzfs0zqbKV2KV4aVYrVqnRwxVkrFlMZIXXG3iuj2eMMz2vUfPUopls4RLN4Vz4Q3+n/tPgCB1nHIAXA==",
+        "dependencies": {
+          "PerformanceStatistics": "2.2.1"
+        }
+      },
       "SkyCD.IO.FileSystem": {
         "type": "Direct",
         "requested": "[1.7.0, 1.7.0]",
@@ -1127,6 +1136,14 @@
         "resolved": "8.0.0",
         "contentHash": "5VyDHYGLwVzctCB0ndqOBLUPKfBKtx7YVkGIGxCQja5LFLKWaeagrKbWQeO28SIkocBrF5fFkGkoZ6FwqzJvww=="
       },
+      "PerformanceStatistics": {
+        "type": "Transitive",
+        "resolved": "2.2.1",
+        "contentHash": "BPE4BOZvIKEbPcGwhqRUWtf1ebkWZPe3mdPB6wQTecTF1cE67MYtE361mkRZR9N3P8XyRsx8EDHRazRyDgDhQA==",
+        "dependencies": {
+          "System.Diagnostics.PerformanceCounter": "10.0.11"
+        }
+      },
       "SerialQueue": {
         "type": "Transitive",
         "resolved": "2.1.0",
@@ -1248,6 +1265,14 @@
           "Svg.SceneGraph": "5.1.1"
         }
       },
+      "System.Configuration.ConfigurationManager": {
+        "type": "Transitive",
+        "resolved": "10.0.11",
+        "contentHash": "vFA8K0xj520MnLp+zkpTmLc3LOGUhkIDxHvhfm8Cr4b+ZVVeAXnfe1+2oixuITbsZfr4ALcU2NrAqQKhooX9yw==",
+        "dependencies": {
+          "System.Security.Cryptography.ProtectedData": "10.0.11"
+        }
+      },
       "System.Diagnostics.DiagnosticSource": {
         "type": "Transitive",
         "resolved": "11.0.0",
@@ -1258,6 +1283,14 @@
         "resolved": "11.0.0",
         "contentHash": "lKore9DXE1q8o6ss6/M7++xBpn2FMS0axaAypBspYLqY5OT1ZRPLzFGwF18l61aXfXTPpwkx5tYh4zMUHoAv/g=="
       },
+      "System.Diagnostics.PerformanceCounter": {
+        "type": "Transitive",
+        "resolved": "10.0.11",
+        "contentHash": "d48wYN74x0lllGRWHuNht4sYL2tT46PYwfRnIouVwqOaHzArC3DYW4AKrO2Ke0Z0TENnBFyDhHn/WlPeFXiEpg==",
+        "dependencies": {
+          "System.Configuration.ConfigurationManager": "10.0.11"
+        }
+      },
       "System.IO.Pipelines": {
         "type": "Transitive",
         "resolved": "11.0.1",
@@ -1265,8 +1298,8 @@
       },
       "System.Security.Cryptography.ProtectedData": {
         "type": "Transitive",
-        "resolved": "8.0.0",
-        "contentHash": "+TUFINV2q2ifyXauQXRwy4CiBhqvDEDZeVJU7qfxya4aRYOKzVBpN+4acx25VcPB9ywUN6C0n8drWl110PhZEg=="
+        "resolved": "10.0.11",
+        "contentHash": "PNoxCTPb+Tlux+GJyq4c89ddYdpioVSqfGx8pqOF6shCSKwUNNctXhQtRkCICjbJmGrJJsW8NY52kVYO/b8mlQ=="
       },
       "System.Text.Encodings.Web": {
         "type": "Transitive",

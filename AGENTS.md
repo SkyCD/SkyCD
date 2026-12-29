@@ -132,6 +132,7 @@ Spacing, typography and control metrics come from
 - Permissive and reciprocal licenses (MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0, EPL-2.0, CDDL, LGPL) pass. Keep LGPL libraries separate and replaceable as described in the dependency policy.
 - Unknown licenses are reported but do not fail the gate.
 - Check direct and transitive dependency licenses; do not bypass or weaken these policy rules when evaluating a package.
+- Standalone NuGet packages declare their own licenses. The app release supplies required notices for the files it distributes, including transitive dependencies. Follow [Release Notices](docs/legal/dependency-policy.md#release-notices).
 
 # Hard requirements
 - .NET 10

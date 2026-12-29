@@ -99,12 +99,12 @@ public static class ScanConcurrencyResolver
         int suspendThresholdPercent)
     {
         var ceiling = Math.Max(1, sourceCeiling);
-        var usedPercent = Math.Clamp(usedCpuFraction, 0, 1) * 100;
-        if (usedPercent >= suspendThresholdPercent)
+        var load = Math.Clamp(usedCpuFraction, 0, 1);
+        if (load >= suspendThresholdPercent / 100d)
         {
             return 1;
         }
 
-        return usedPercent >= shrinkThresholdPercent ? Math.Max(1, ceiling / 2) : ceiling;
+        return load >= shrinkThresholdPercent / 100d ? Math.Max(1, ceiling / 2) : ceiling;
     }
 }

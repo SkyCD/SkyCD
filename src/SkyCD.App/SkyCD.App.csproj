@@ -32,6 +32,7 @@
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Darkspyre.SecureStore" Version="[10.1.1]" />
+        <PackageReference Include="SkyCD.Diagnostics.SystemMetrics" Version="[1.0.1]" />
         <PackageReference Include="SkyCD.IO.FileSystem" Version="[$(SkyCdFileSystemVersion)]" />
         <PackageReference Include="SkyCD.UI.Sounds" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.UI.Components" Version="[$(SkyCdUiComponentsVersion)]" />
@@ -98,4 +99,13 @@
         <Content Include="Translations/Presentation/en-*.yaml" Link="Data/i18n/en/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <Content Include="Translations/Presentation/lt-*.yaml" Link="Data/i18n/lt/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
+    <Target Name="IncludePerformanceStatisticsLicense" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolvePackageAssets">
+        <ItemGroup>
+            <_PerformanceStatisticsRuntime Include="@(RuntimeCopyLocalItems->WithMetadataValue('NuGetPackageId', 'PerformanceStatistics')->WithMetadataValue('Filename', 'PerformanceStatistics'))" />
+            <None Include="@(_PerformanceStatisticsRuntime->'%(RootDir)%(Directory)../../LICENSE.md')"
+                  Link="third-party-licenses/PerformanceStatistics/LICENSE.md"
+                  CopyToOutputDirectory="PreserveNewest"
+                  CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
 </Project>

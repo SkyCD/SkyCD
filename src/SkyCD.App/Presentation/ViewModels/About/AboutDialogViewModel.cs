@@ -1,3 +1,4 @@
+using SkyCD.Diagnostics.SystemMetrics;
 using SkyCD.Presentation.Localization;
 using SkyCD.Text.Formatting;
 using SkyCD.UI.Localization;
@@ -38,7 +39,6 @@ public partial class AboutDialogViewModel : ObservableObject
     private const string FallbackVersion = "0.0.0";
     private const string FallbackWebsite = "";
     private readonly Process currentProcess;
-    private readonly TimeProvider timeProvider;
     private AboutApplicationSnapshot applicationSnapshot;
     private readonly string unavailableText;
     private string privateMemoryText = "0 B";
@@ -46,8 +46,7 @@ public partial class AboutDialogViewModel : ObservableObject
     private string gcCollectionsText = "0 / 0 / 0";
     private string threadCountText = "0";
     private bool processSampled;
-    private TimeSpan lastTotalProcessorTime;
-    private DateTimeOffset lastSampleTimeUtc;
+    private (string OperatingSystem, Architecture OperatingSystemArchitecture, int LogicalProcessorCount)? systemInformation;
 
     public AboutDialogViewModel()
         : this(
@@ -56,8 +55,7 @@ public partial class AboutDialogViewModel : ObservableObject
             ResolveWebsite(Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly()),
             AppDomain.CurrentDomain.GetAssemblies(),
             AppContext.BaseDirectory,
-            Process.GetCurrentProcess(),
-            TimeProvider.System)
+            Process.GetCurrentProcess())
     {
     }
 
@@ -66,7 +64,6 @@ public partial class AboutDialogViewModel : ObservableObject
         IEnumerable<Assembly>? loadedAssemblies = null,
         string? baseDirectory = null,
         Process? process = null,
-        TimeProvider? timeProvider = null,
         AboutApplicationSnapshot? applicationSnapshot = null)
     {
         ArgumentNullException.ThrowIfNull(mainAssembly);
@@ -78,7 +75,6 @@ public partial class AboutDialogViewModel : ObservableObject
             loadedAssemblies,
             baseDirectory,
             process,
-            timeProvider,
             applicationSnapshot);
     }
 
@@ -89,7 +85,6 @@ public partial class AboutDialogViewModel : ObservableObject
         IEnumerable<Assembly>? loadedAssemblies = null,
         string? baseDirectory = null,
         Process? process = null,
-        TimeProvider? timeProvider = null,
         AboutApplicationSnapshot? applicationSnapshot = null)
     {
         ProductName = productName;
@@ -124,11 +119,10 @@ public partial class AboutDialogViewModel : ObservableObject
             .ToArray();
 
         currentProcess = process ?? Process.GetCurrentProcess();
-        this.timeProvider = timeProvider ?? TimeProvider.System;
-        lastTotalProcessorTime = currentProcess.TotalProcessorTime;
-        lastSampleTimeUtc = this.timeProvider.GetUtcNow();
         RefreshStaticGroups();
-        RefreshSystemInfo();
+        ApplyCpuLoad(null);
+        ApplyMemoryUsage(null);
+        RefreshProcessInfo();
     }
 
     public string ProductName { get; }
@@ -180,6 +174,8 @@ public partial class AboutDialogViewModel : ObservableObject
 
     [ObservableProperty] private double memoryPercent;
 
+    [ObservableProperty] private string systemMemoryUsage = string.Empty;
+
     [ObservableProperty] private string uptimeFriendly = "0s";
 
     [ObservableProperty] private string startTime = string.Empty;
@@ -205,28 +201,34 @@ public partial class AboutDialogViewModel : ObservableObject
         DialogAccepted = true;
     }
 
-    public void RefreshSystemInfo()
+    internal void ApplyCpuLoad(double? load)
+    {
+        CpuPercent = (load ?? 0) * 100;
+        CpuUsage = load is null ? unavailableText : $"{CpuPercent:0.0} %";
+    }
+
+    internal void ApplyMemoryUsage(MemoryUsageChangedEventArgs? memory)
+    {
+        MemoryPercent = memory is { TotalBytes: > 0 }
+            ? Math.Clamp((double)memory.UsedBytes / memory.TotalBytes * 100, 0, 100)
+            : 0;
+        SystemMemoryUsage = memory?.UsedBytes is { } bytes
+            ? SizeFormatting.FormatAboutDialogBytes(bytes)
+            : unavailableText;
+    }
+
+    internal void ApplySystemInformation(string operatingSystem, Architecture architecture, int processorCount)
+    {
+        systemInformation = (operatingSystem, architecture, processorCount);
+        RefreshRuntimeGroup();
+    }
+
+    public void RefreshProcessInfo()
     {
         try
         {
             currentProcess.Refresh();
 
-            var now = timeProvider.GetUtcNow();
-            var elapsedMs = (now - lastSampleTimeUtc).TotalMilliseconds;
-            var currentTotalProcessorTime = currentProcess.TotalProcessorTime;
-
-            var cpu = 0d;
-            if (elapsedMs > 1d)
-            {
-                var usedProcessorMs = (currentTotalProcessorTime - lastTotalProcessorTime).TotalMilliseconds;
-                cpu = (usedProcessorMs / elapsedMs) / Environment.ProcessorCount * 100d;
-            }
-
-            lastSampleTimeUtc = now;
-            lastTotalProcessorTime = currentTotalProcessorTime;
-
-            CpuPercent = Math.Clamp(cpu, 0d, 100d);
-            CpuUsage = $"{CpuPercent:0.0} %";
             WorkingSet = SizeFormatting.FormatAboutDialogBytes(currentProcess.WorkingSet64);
             ManagedHeap = SizeFormatting.FormatAboutDialogBytes(GC.GetTotalMemory(false));
             privateMemoryText = SizeFormatting.FormatAboutDialogBytes(currentProcess.PrivateMemorySize64);
@@ -234,11 +236,6 @@ public partial class AboutDialogViewModel : ObservableObject
             gcCollectionsText = string.Create(CultureInfo.CurrentCulture,
                 $"{GC.CollectionCount(0)} / {GC.CollectionCount(1)} / {GC.CollectionCount(2)}");
             threadCountText = currentProcess.Threads.Count.ToString(CultureInfo.CurrentCulture);
-
-            var totalAvailableMemory = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
-            MemoryPercent = totalAvailableMemory > 0
-                ? Math.Clamp((double)currentProcess.WorkingSet64 / totalAvailableMemory * 100d, 0d, 100d)
-                : 0d;
 
             var uptime = DateTime.Now - currentProcess.StartTime;
             UptimeFriendly = TimeFormatting.FormatDuration(uptime);
@@ -249,9 +246,6 @@ public partial class AboutDialogViewModel : ObservableObject
         {
             // Ignore transient process probing issues and report the values as unavailable.
             processSampled = false;
-            CpuPercent = 0d;
-            CpuUsage = unavailableText;
-            MemoryPercent = 0d;
             WorkingSet = unavailableText;
             ManagedHeap = unavailableText;
         }
@@ -270,21 +264,28 @@ public partial class AboutDialogViewModel : ObservableObject
                     localization.Get(AppUiKeys.SystemInfoHostVersion),
                     applicationSnapshot.HostVersion ?? unavailableText)
             ]);
+        RefreshRuntimeGroup();
+        ApplicationGroup = new AboutDiagnosticGroup(
+            localization.Get(AppUiKeys.SystemInfoApplication),
+            BuildApplicationFacts());
+    }
+
+    private void RefreshRuntimeGroup()
+    {
+        var localization = LocalizationService.Current;
         RuntimeGroup = new AboutDiagnosticGroup(
             localization.Get(AppUiKeys.SystemInfoRuntime),
             [
                 new AboutDiagnosticFact(localization.Get(AppUiKeys.SystemInfoDotnet), RuntimeInformation.FrameworkDescription),
-                new AboutDiagnosticFact(localization.Get(AppUiKeys.SystemInfoOs), RuntimeInformation.OSDescription),
+                new AboutDiagnosticFact(localization.Get(AppUiKeys.SystemInfoOs), systemInformation?.OperatingSystem ?? unavailableText),
                 new AboutDiagnosticFact(
                     localization.Get(AppUiKeys.SystemInfoArchitecture),
-                    RuntimeInformation.ProcessArchitecture.ToString()),
+                    systemInformation?.OperatingSystemArchitecture.ToString() ?? unavailableText),
                 new AboutDiagnosticFact(
                     localization.Get(AppUiKeys.SystemInfoProcessors),
-                    Environment.ProcessorCount.ToString(CultureInfo.CurrentCulture))
+                    systemInformation?.LogicalProcessorCount.ToString(CultureInfo.CurrentCulture) ?? unavailableText)
             ]);
-        ApplicationGroup = new AboutDiagnosticGroup(
-            localization.Get(AppUiKeys.SystemInfoApplication),
-            BuildApplicationFacts());
+        OnPropertyChanged(nameof(RuntimeGroup));
     }
 
     private IReadOnlyList<AboutDiagnosticFact> BuildApplicationFacts()
