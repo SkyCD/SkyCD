@@ -1090,7 +1090,7 @@
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
         "resolved": "1.8.0",
-        "contentHash": "TXXvcMirm5ot8j6cru1y5EuUmlZcJcEme/EVtD2XNm51zy7nA5MlZqYCrci+9aFAo7/xmsP014Bz9LMilzAkMQ==",
+        "contentHash": "YYEUSDeP2eU/N1XFMWNTMLaMgYKMI9gmWsfV/xhf40ITMcCz7A1Cstc152G+FBzwmQpQaGgeu3dsxuV/HN+DIQ==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
         }
