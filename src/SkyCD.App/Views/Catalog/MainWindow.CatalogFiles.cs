@@ -1,3 +1,4 @@
+using SkyCD.Extensions.CommandDotNet;
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
@@ -162,7 +163,7 @@ public partial class MainWindow
 
     private sealed class CatalogFileActions(MainWindow window)
     {
-        private static readonly Lazy<TextWriter> exportErrorWriter = new(CliStdIo.CreateErrorWriter);
+        private static readonly Lazy<TextWriter> exportErrorWriter = new(ProcessConsole.CreateErrorWriter);
         private static readonly IStringLocalizer PickerLocalizer = new PropertyValueLocalizer();
 
         public Task? LoadTask { get; private set; }

@@ -1,3 +1,4 @@
+using SkyCD.Extensions.CommandDotNet;
 using NuGet.Versioning;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Media;
@@ -391,7 +392,7 @@ public sealed class CliHost(
         try
         {
             CliCommandExecutionContextScope.Current = context;
-            var systemContribution = new RegisteredCliContribution(
+            var systemContribution = new RegisteredCommand<IConsolePluginCapability>(
                 OwnerId: "skycd-host",
                 CommandPath: "skycd",
                 CommandInstance: new RootCommand());
@@ -754,7 +755,7 @@ public sealed class CliHost(
         TextWriter stdout,
         TextWriter stderr,
         JsonSerializerOptions jsonOptions,
-        RegisteredCliContribution command,
+        RegisteredCommand<IConsolePluginCapability> command,
         IReadOnlyList<string> pluginArgs,
         bool jsonOutput,
         CancellationToken cancellationToken,
@@ -797,7 +798,7 @@ public sealed class CliHost(
         Lock consoleRedirectLock,
         TextWriter stdout,
         TextWriter stderr,
-        RegisteredCliContribution command,
+        RegisteredCommand<IConsolePluginCapability> command,
         IReadOnlyList<string> pluginArgs,
         bool jsonOutput,
         CancellationToken cancellationToken)

@@ -60,15 +60,6 @@
           "Microsoft.IO.RecyclableMemoryStream": "3.0.1"
         }
       },
-      "CommandDotNet": {
-        "type": "Direct",
-        "requested": "[8.1.1, )",
-        "resolved": "8.1.1",
-        "contentHash": "9zdaVX7yKK6yFCP/9/hLBPv0KYuI4wy2wcFLtSAmBJNnqae8Pg5qWSm1XXtHp8Y/2+omC7OqDlZc26Jnntam4g==",
-        "dependencies": {
-          "JetBrains.Annotations": "2024.3.0"
-        }
-      },
       "CommunityToolkit.Mvvm": {
         "type": "Direct",
         "requested": "[8.4.2, )",
@@ -236,6 +227,15 @@
         "contentHash": "i+9ECG8Rzfs0zqbKV2KV4aVYrVqnRwxVkrFlMZIXXG3iuj2eMMz2vUfPUopls4RLN4Vz4Q3+n/tPgCB1nHIAXA==",
         "dependencies": {
           "PerformanceStatistics": "2.2.1"
+        }
+      },
+      "SkyCD.Extensions.CommandDotNet": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "8Adj48EG1xb49NNhrHRsQAEhW126Vz54cK1SAZSulOeH2/s/8ln1G14A/heXsn6xiWpxvE9RSfjt58tYe93XGg==",
+        "dependencies": {
+          "CommandDotNet": "8.1.1"
         }
       },
       "SkyCD.IO.FileSystem": {
@@ -488,6 +488,14 @@
         "type": "Transitive",
         "resolved": "2.4.660",
         "contentHash": "Drd0fDFVrR3v19IJtqiDVnjgcVZoGlzFw/CYni1OQ5/xVYvjPNp18E9eu+dH/RmpIUw6Pn/JhE/H+Yc3kHI89A=="
+      },
+      "CommandDotNet": {
+        "type": "Transitive",
+        "resolved": "8.1.1",
+        "contentHash": "9zdaVX7yKK6yFCP/9/hLBPv0KYuI4wy2wcFLtSAmBJNnqae8Pg5qWSm1XXtHp8Y/2+omC7OqDlZc26Jnntam4g==",
+        "dependencies": {
+          "JetBrains.Annotations": "2024.3.0"
+        }
       },
       "Couchbase.Lite.Support.NetDesktop": {
         "type": "Transitive",
