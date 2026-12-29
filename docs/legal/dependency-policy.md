@@ -71,9 +71,18 @@ When a dependency changes, run `dotnet restore SkyCD.slnx` and commit the update
 
 ## Release Notices
 
-The CycloneDX SBOM is not the license gate. It is produced by the `sbom` job on a weekly schedule
-and on demand (`workflow_dispatch`) and remains the input for maintaining `src/SkyCD.App/third-party-licenses/`. Whenever a package
-that requires attribution or a license text is added, update the notices in the same change.
+Each standalone NuGet package declares its own license in the package metadata and provides
+its own license text when required. Libraries leave dependency licenses in their respective
+packages unless they bundle the dependency's files.
+
+The app release includes the notices required for the files it distributes, including files
+from transitive dependencies. NuGet license metadata identifies the license. The app release
+is responsible for including the corresponding notice in its output.
+
+The CycloneDX SBOM from the `sbom` job is the input for maintaining
+`src/SkyCD.App/third-party-licenses/`. Use the resolved package version to identify the required
+notice, and update the app release notices in the same change that adds the dependency.
+The SBOM is generated weekly and on demand through `workflow_dispatch`.
 
 ## Changing the Gate
 
