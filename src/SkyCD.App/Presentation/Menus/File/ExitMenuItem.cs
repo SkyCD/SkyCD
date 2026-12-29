@@ -1,0 +1,28 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
+
+namespace SkyCD.Presentation.Menus.File;
+
+internal sealed class ExitMenuItem(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.exit", TextKeys.Exit, "File", localizer)
+{
+    public override string? Description => Localizer.Get("core.menu.commands.exit");
+
+    public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        catalogViewModel.StatusText = Localizer.Get(TextKeys.ExitRequested);
+        catalogViewModel.RequestExit();
+        return Task.CompletedTask;
+    }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
+}

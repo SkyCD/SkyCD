@@ -1,0 +1,33 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
+using SkyCD.Presentation.Menus;
+
+namespace SkyCD.Presentation.UserInterfaceCommands.Edit;
+
+internal sealed class PasteCatalogItemsCommand(ILocalizationService localizer, MainWindowViewModel catalogViewModel)
+    : BuiltInMenuItem("skycd.paste", TextKeys.Paste, "skycd.tree", localizer)
+{
+    public override bool CanExecuteInMenu => catalogViewModel.IsPasteEnabled;
+    public override string? Description => Localizer.Get("core.menu.commands.paste");
+    public override string? HotKey => null;
+    public override string? InputGesture => "Ctrl+V";
+
+    public override Task ExecuteAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!CanExecuteInMenu) return Task.CompletedTask;
+
+        catalogViewModel.StatusText = Localizer.Get(TextKeys.PasteUnavailable);
+        return Task.CompletedTask;
+    }
+
+    public override Task<bool> IsEnabledAsync(ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        Task.FromResult(CanExecuteInMenu);
+}

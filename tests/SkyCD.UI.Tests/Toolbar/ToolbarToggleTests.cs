@@ -1,3 +1,4 @@
+using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using System;
 using System.Linq;
 using Avalonia;
@@ -97,11 +98,11 @@ public class ToolbarToggleTests
         CatalogDocument[] entries = [new() { Id = "disc", Name = "Disc", Type = CatalogDocumentType.Media }];
         using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(entries);
 
-        var findDescriptor = Assert.Single(viewModel.ToolbarCommands(), command => command.Id == ToolbarCommandIds.Find);
+        var findDescriptor = Assert.Single(viewModel.ToolbarCommands(), command => command.Button.CommandId == FindCatalogItemsCommand.Id);
         var toolbar = new ClassicToolbar();
         var button = new ClassicToolbarButton
         {
-            CommandId = findDescriptor.Id,
+            CommandId = findDescriptor.Button.CommandId,
             Command = findDescriptor.Command,
             IsToggle = findDescriptor.IsToggle,
             IsChecked = findDescriptor.IsChecked
@@ -111,7 +112,7 @@ public class ToolbarToggleTests
         {
             foreach (var command in viewModel.ToolbarCommands())
             {
-                if (command.IsToggle) toolbar.SetCheckedState(command.Id, command.IsChecked);
+                if (command.IsToggle) toolbar.SetCheckedState(command.Button.CommandId, command.IsChecked);
             }
         };
 

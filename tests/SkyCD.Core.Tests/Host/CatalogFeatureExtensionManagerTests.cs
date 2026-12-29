@@ -96,11 +96,11 @@ public class CatalogFeatureExtensionManagerTests
         var organizer = new FakeFeatureCapability(
             commands: [new("organize.open", "Open", Order: 0), new("organize.sort", "Sort", Order: 1)],
             toolbars: [new TestToolbar("organize", "Organize", 0,
-                [new TestToolbarButton("organize.open", "Open"), new TestToolbarButton("organize.sort", "Sort")])]);
+                [new TestToolbarButton("organize.open", "Open") { Icon = [1] }, new TestToolbarButton("organize.sort", "Sort") { Icon = [1] }])]);
         var browser = new FakeFeatureCapability(
             commands: [new("Organize.Open", "Open", Order: 0), new("browse.back", "Back", Order: 1)],
             toolbars: [new TestToolbar("browse", "Browse", 1,
-                [new TestToolbarButton("Organize.Open", "Open"), new TestToolbarButton("browse.back", "Back")])]);
+                [new TestToolbarButton("Organize.Open", "Open") { Icon = [1] }, new TestToolbarButton("browse.back", "Back") { Icon = [1] }])]);
 
         var manager = new CatalogFeatureExtensionManager([organizer, browser]);
 

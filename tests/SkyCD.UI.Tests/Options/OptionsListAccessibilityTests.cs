@@ -76,7 +76,7 @@ public sealed class OptionsListAccessibilityTests
     {
         using var vm = new OptionsDialogViewModel(["English"]);
         var toolbar = new ToolbarCustomizationViewModel(
-            [new ToolbarCommandDescriptor { Id = "search", Label = "Find", Category = "Catalog", Command = new RelayCommand(() => { }) }],
+            [new ToolbarConfiguratorItem { Id = "search", Label = "Find", Category = "Catalog" }],
             [ToolbarItemDocument.Command("search"), ToolbarItemDocument.Separator()]);
         var main = new ToolbarCustomizationTarget("main", "Main", toolbar);
         var plugin = new ToolbarCustomizationTarget("plugin", "Plugin", new ToolbarCustomizationViewModel([], []));
@@ -117,7 +117,7 @@ public sealed class OptionsListAccessibilityTests
     {
         using var vm = new OptionsDialogViewModel(["English"]);
         var toolbar = new ToolbarCustomizationViewModel(
-            [new ToolbarCommandDescriptor { Id = "search", Label = "Find", Category = "Catalog", Command = new RelayCommand(() => { }) }],
+            [new ToolbarConfiguratorItem { Id = "search", Label = "Find", Category = "Catalog" }],
             []);
         vm.SetToolbarCustomization([new ToolbarCustomizationTarget("main", "Main", toolbar)], "main");
         vm.SelectedTabIndex = vm.SettingCategories.ToList().FindIndex(category => category.Id == "toolbar");

@@ -1,6 +1,5 @@
 using NuGet.Versioning;
 using System.Reflection;
-using SkyCD.Core.Diagnostics;
 using SkyCD.App.DependencyInjection;
 using System;
 using System.Collections.Generic;
@@ -142,16 +141,15 @@ sealed class Program
 
     internal static void LogDesktopFailure(LogLevel level, string phase, Exception exception)
     {
-        var details = DiagnosticSecretMasker.Sanitize(exception.ToString());
         try
         {
             using var factory = new PlatformLoggerFactory();
-            factory.CreateLogger<App>().Log(level, "SkyCD failed during {Phase}: {Details}", phase, details);
+            factory.CreateLogger<App>().Log(level, exception, "SkyCD failed during {Phase}", phase);
         }
         catch (Exception)
         {
             // Preserve the original recovery or crash path if the platform logger is unavailable.
-            Trace.TraceError("SkyCD failed during {0}: {1}", phase, details);
+            Trace.TraceError("SkyCD encountered a desktop failure and could not write to the platform log.");
         }
     }
 
@@ -159,5 +157,5 @@ sealed class Program
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .WithInterFont()
-            .LogToTrace();
+            .LogToDelegate(static message => Trace.WriteLine(DiagnosticSecretMasker.Sanitize(message)));
 }

@@ -17,7 +17,6 @@ internal static class BuiltInToolbarArtwork
     public static byte[] ViewDetails => IconArtworkBytes.Get(Twemoji.CardIndexDividers);
     public static byte[] Refresh => IconArtworkBytes.Get(Twemoji.ClockwiseVerticalArrows);
     public static byte[] Find => IconArtworkBytes.Get(Twemoji.MagnifyingGlassTiltedLeft);
-    public static byte[] AdvancedFind => IconArtworkBytes.Get(Twemoji.Telescope);
     public static byte[] Options => IconArtworkBytes.Get(Twemoji.Gear);
 
     public static byte[] AddItem => IconArtworkBytes.Get(Twemoji.NewButton);

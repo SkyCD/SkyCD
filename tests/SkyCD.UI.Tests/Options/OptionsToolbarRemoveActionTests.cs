@@ -72,6 +72,6 @@ public sealed class OptionsToolbarRemoveActionTests
         }
     }
 
-    private static ToolbarCommandDescriptor Command(string id) =>
-        new() { Id = id, Label = id, Category = "Catalog", Command = new RelayCommand(() => { }) };
+    private static ToolbarConfiguratorItem Command(string id) =>
+        new() { Id = id, Label = id, Category = "Catalog" };
 }

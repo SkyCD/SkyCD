@@ -1,3 +1,4 @@
+using SkyCD.Presentation.UserInterfaceCommands.File;
 using SkyCD.TestSupport;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
@@ -17,15 +18,18 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.MenuItems;
-using SkyCD.Presentation.MenuItems.Edit;
-using SkyCD.Presentation.MenuItems.View;
+using SkyCD.Presentation.Menus;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.Presentation.UserInterfaceCommands.Edit;
+using SkyCD.Presentation.UserInterfaceCommands.View;
+using SkyCD.Presentation.Menus.Context.Browser;
+using SkyCD.Presentation.Menus.File;
+using SkyCD.Presentation.Menus.View;
 
 namespace SkyCD.App.Tests;
 
@@ -2101,8 +2105,7 @@ public class MainWindowViewModelTests
     public void BuiltInMenuActionsUseLocalizationFromTheirContainer()
     {
         using var host = new Container();
-        BuiltInMenuActionRegistrator.RegisterServices(host);
-        BuiltInToolbarRegistrator.RegisterServices(host);
+        BuiltInUserInterfaceRegistrator.RegisterServices(host);
         using var container = host.CreateChild();
         var localizer = new LocalizationService(languageDirectory: string.Empty);
         localizer.Register("core.common", _ => "new: Create a catalog from the test container");
@@ -2125,8 +2128,7 @@ public class MainWindowViewModelTests
         services.RegisterInstance<ILocalizationService>(new LocalizationService(languageDirectory: string.Empty));
         services.RegisterDelegate<MainWindowViewModel>(_ =>
             throw new InvalidOperationException("Menu actions must resolve the catalog from their scope."));
-        BuiltInMenuActionRegistrator.RegisterServices(services);
-        BuiltInToolbarRegistrator.RegisterServices(services);
+        BuiltInUserInterfaceRegistrator.RegisterServices(services);
 
         using var first = MainWindowViewModel.CreateForInMemoryCatalog([], services);
         using var second = MainWindowViewModel.CreateForInMemoryCatalog([], services);
@@ -2148,9 +2150,9 @@ public class MainWindowViewModelTests
 
         Assert.Equal(1, firstRequests);
         Assert.Equal(1, secondRequests);
-        Assert.Same(first.ResolveMenuAction<AddMenuAction>(), first.ResolveMenuAction<AddMenuAction>());
-        var browserRename = first.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Browser);
-        var treeRename = first.ResolveMenuAction<RenameMenuAction>().ForPane(ActivePane.Tree);
+        Assert.Same(first.ResolveMenuAction<AddCatalogItemCommand>(), first.ResolveMenuAction<AddCatalogItemCommand>());
+        var browserRename = first.ResolveMenuAction<RenameCatalogItemCommand>().ForPane(ActivePane.Browser);
+        var treeRename = first.ResolveMenuAction<RenameCatalogItemCommand>().ForPane(ActivePane.Tree);
         Assert.Equal("list", browserRename.Parameter);
         Assert.Equal("tree", treeRename.Parameter);
 
@@ -2219,6 +2221,23 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void BuiltInMenus_ExposeSdkRootsAndPreserveMainMenuOrder()
+    {
+        using var vm = CreateViewModel();
+
+        Assert.Equal(["File", "Edit", "View", "Tools", "Help"], vm.TopMenuItems.Select(menu => menu.Key));
+
+        IPositionedMenuItem file = new FileMenu(vm);
+        Assert.Empty(file.Location);
+        Assert.Contains(file.Submenus, item => item.CommandId == SaveCatalogCommand.Id);
+
+        IPositionedMenuItem browserContext = new BrowserContextMenu(vm);
+        Assert.Equal(IBuiltInMenuItem.Browser, browserContext.Location);
+        Assert.Contains(browserContext.Submenus, item => item.CommandId == "skycd.rename.browser");
+        Assert.Contains(browserContext.Submenus, item => item.CommandId == "skycd.delete.browser");
+    }
+
+    [Fact]
     public void EditMenu_SearchPluginContributionAppearsBetweenFindAndProperties()
     {
         using var vm = CreateViewModel();
@@ -2247,21 +2266,17 @@ public class MainWindowViewModelTests
         vm.SelectedTreeNode = target;
         vm.SelectedBrowserItems = Array.Empty<CatalogDocument>();
         vm.ActivePane = ActivePane.Browser;
-        var manager = new MenuExtensionManager(rename
-            ? RenameMenuAction.Create(vm)
-            : DeleteMenuAction.Create(vm));
-        var catalog = new CatalogItemCollection([]);
-        var contributions = manager.GetContextMenuContributions();
-        var browserItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Browser);
-        var treeItem = Assert.Single(contributions, item => item.Location == IBuiltInMenuItem.Tree);
+        Assert.Single(vm.EditMenuItems, item => item.BuiltInItem is DeleteCatalogItemsCommand);
+        var browserItem = Assert.Single(vm.BrowserContextMenuItems, item =>
+            rename ? item.BuiltInItem is RenameCatalogItemCommand : item.BuiltInItem is DeleteCatalogItemsCommand);
+        var treeItem = Assert.Single(vm.TreeContextMenuItems, item =>
+            rename ? item.BuiltInItem is RenameCatalogItemCommand : item.BuiltInItem is DeleteCatalogItemsCommand);
 
-        Assert.False(await manager.IsEnabledAsync(browserItem, catalog, []));
-        Assert.True(await manager.IsEnabledAsync(treeItem, catalog, []));
+        Assert.False(browserItem.Command!.CanExecute(null));
+        var command = Assert.IsAssignableFrom<IAsyncRelayCommand>(treeItem.Command);
+        Assert.True(command.CanExecute(null));
+        await command.ExecuteAsync(null);
 
-        var result = await manager.ExecuteAsync(treeItem.CommandId, catalog, [], TimeSpan.FromSeconds(5),
-            fromContextMenu: true);
-
-        Assert.True(result.Success, result.Error);
         if (rename)
         {
             Assert.True(target.IsRenaming);
@@ -2279,8 +2294,8 @@ public class MainWindowViewModelTests
         var catalog = new CatalogItemCollection([]);
         var name = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.NameId)!;
         var size = DetailsColumnsCatalog.Find(DetailsColumnsCatalog.SizeId)!;
-        IMenuItem visibility = vm.ResolveMenuAction<DetailsColumnVisibilityMenuAction>().ForColumn(name);
-        IMenuItem sort = vm.ResolveMenuAction<SortByColumnMenuAction>().ForColumn(size, vm.IsSortBySizeChecked);
+        IMenuItem visibility = vm.ResolveMenuAction<ToggleDetailsColumnVisibilityCommand>().ForColumn(name);
+        IMenuItem sort = vm.ResolveMenuAction<SortByColumnMenuItem>().ForColumn(size, vm.IsSortBySizeChecked);
 
         Assert.False(await visibility.IsEnabledAsync(catalog));
         await visibility.ExecuteAsync(catalog, CancellationToken.None);
