@@ -28,6 +28,7 @@ using SkyCD.SDK.Sources.Live;
 using SkyCD.SDK.Sources.Live.Configuration;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.Collections;
 
 
 namespace SkyCD.Presentation.Catalog;
@@ -481,6 +482,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         OpenCatalogState.CatalogIdentity boundIdentity, string id) : IWorkingCatalogRepository, ICatalogItemsCollection, IAsyncEnumerable<CatalogItem>
     {
         private bool disposed;
+        private readonly CatalogTransactions transactions = new();
 
         public string Id => id;
 
@@ -533,6 +535,25 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         public RepositoryManager? Repositories => null;
         public bool IsTemporary => false;
 
+        Task<TResult> IQueryableCollection<CatalogItem, string>.InTransactionAsync<TResult>(
+            Func<CancellationToken, Task<TResult>> operation, Func<Task>? onRollback, CancellationToken cancellationToken)
+        {
+            VerifyAccess();
+            ArgumentNullException.ThrowIfNull(operation);
+            var database = State.Repository?.Collection.Database ??
+                throw new InvalidOperationException("The catalog is unavailable.");
+            return transactions.RunAsync(database, async token =>
+            {
+                VerifyAccess();
+                var baseline = savedPropertyBaseline;
+                CatalogTransactions.RestorePropertiesOnRollback(database, properties, original => properties = original);
+                CatalogTransactions.OnRollback(database, () => savedPropertyBaseline = baseline);
+                var result = await operation(token).ConfigureAwait(false);
+                VerifyAccess();
+                return result;
+            }, onRollback, cancellationToken);
+        }
+
         private PropertiesCollection? properties;
         private Dictionary<string, CatalogItemSave.CapturedValue>? savedPropertyBaseline;
 
@@ -541,7 +562,9 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             get
             {
                 VerifyAccess();
-                return properties ??= LoadProperties();
+                return State.Repository is { } repository
+                    ? DatabaseGate.Run(repository.Collection.Database, () => properties ??= LoadProperties())
+                    : properties ??= LoadProperties();
             }
         }
 
@@ -558,7 +581,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         public async Task SaveAsync(CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
+            if (transactions.IsActive || Application.Current is null || Dispatcher.UIThread.CheckAccess())
             {
                 Save();
                 return;
@@ -575,37 +598,46 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 var repository = state.PropertiesRepository ??
                     throw new InvalidOperationException("The catalog has no property storage.");
                 var incoming = Properties;
-                var existing = repository.ReadProperties();
-                var replacement = CatalogPropertySave.Merge(existing, incoming, host.ResolveSecretNames);
-                DatabaseGate.Run(repository.Collection.Database, () =>
+                CatalogTransactions.Run(repository.Collection.Database, () =>
                 {
-                    ObjectDisposedException.ThrowIf(disposed, this);
                     VerifyAccess();
+                    var existing = repository.ReadProperties();
+                    var replacement = CatalogPropertySave.Merge(existing, incoming, host.ResolveSecretNames);
                     using var actor = ActionLogStore.BeginPluginAction(pluginId);
                     repository.Replace(replacement);
-                });
-                var updated = CatalogPropertiesProjection.ReadForPlugin(replacement, host.ResolveSecretNames?.Invoke());
-                var changed = savedPropertyBaseline is null ||
-                    CatalogItemSave.HasChanges(updated, savedPropertyBaseline);
-                savedPropertyBaseline = CatalogItemSave.Capture(updated);
-                incoming.Clear();
-                foreach (var (key, value) in updated)
-                {
-                    incoming[key] = value;
-                }
+                    var updated = CatalogPropertiesProjection.ReadForPlugin(replacement, host.ResolveSecretNames?.Invoke());
+                    var changed = savedPropertyBaseline is null ||
+                        CatalogItemSave.HasChanges(updated, savedPropertyBaseline);
+                    savedPropertyBaseline = CatalogItemSave.Capture(updated);
+                    incoming.Clear();
+                    foreach (var (key, value) in updated)
+                    {
+                        incoming[key] = value;
+                    }
 
-                if (changed)
-                {
-                    state.HasUnsavedChanges = true;
-                    state.NotifyCatalogPropertiesChanged();
-                }
+                    if (changed)
+                    {
+                        CatalogTransactions.AfterCommit(repository.Collection.Database, () =>
+                        {
+                            if (boundIdentity.Generation != host.CatalogGeneration) return;
+                            state.HasUnsavedChanges = true;
+                            state.NotifyCatalogPropertiesChanged();
+                        });
+                    }
+                });
             }
         }
 
         public void VerifyAccess()
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            VerifyHandle();
             if (boundIdentity.Generation != host.CatalogGeneration) throw new CatalogSaveSourceChangedException();
+        }
+
+        private void VerifyHandle()
+        {
+            transactions.VerifyAccess();
+            ObjectDisposedException.ThrowIf(disposed, this);
         }
 
         private IQueryable<CatalogItem>? query;
@@ -630,12 +662,12 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         private IQueryable<CatalogItem> CreateQuery()
         {
             var reader = host.CreateBoundReader(boundIdentity.Generation, () => !disposed,
-                () => ObjectDisposedException.ThrowIf(disposed, this), pluginId);
+                VerifyHandle, pluginId);
             var update = host.itemProperties.BindQueryUpdate(pluginId);
             return new CatalogDocumentQuery<CatalogItem>(new CatalogQueryProvider(reader, update is null ? null :
                 (plan, values, token) =>
                 {
-                    ObjectDisposedException.ThrowIf(disposed, this);
+                    VerifyHandle();
                     return update(plan, values, token);
                 }), null);
         }
@@ -675,6 +707,8 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
         public void Dispose()
         {
+            if (transactions.IsActive)
+                throw new InvalidOperationException("The catalog cannot be disposed during its transaction.");
             if (subscribed) host.GetApplicationState().Changed -= OnCatalogStateChanged;
             subscribed = false;
             observer?.Dispose();
@@ -707,7 +741,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     private CatalogSnapshotReader CreateBoundReader(int generation, Func<bool> isAvailable,
         Action verifyAvailable, string pluginId) =>
         new(catalog, resolveSecretNames, generation, isAvailable,
-            bindItem: itemProperties.BindItemSave(verifyAvailable, pluginId));
+            bindItem: itemProperties.BindItemSave(verifyAvailable, pluginId), verifyAccess: verifyAvailable);
 
     internal CatalogItem BindItem(CatalogItem item, CatalogDocumentRepository repository, int generation,
         Action? verifyAvailable = null, string? pluginId = null) =>

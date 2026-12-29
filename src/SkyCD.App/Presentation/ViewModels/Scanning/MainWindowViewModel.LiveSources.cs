@@ -266,7 +266,7 @@ public partial class MainWindowViewModel
         if (string.IsNullOrWhiteSpace(sourceId)) throw new SourceRecordImportException();
         var id = record.Id;
         var metadataQueued = false;
-        await RunCatalogMutationAsync(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
+        await RunCatalogMutationAsync(() => CatalogTransactions.InBatch(repository.Collection.Database, () =>
         {
             var folder = RequireLiveSourceFolder(registration);
             cancellationToken.ThrowIfCancellationRequested();
@@ -335,7 +335,7 @@ public partial class MainWindowViewModel
         IReadOnlyDictionary<string, object?> settings, CancellationToken cancellationToken)
     {
         var repository = registration.Repository;
-        await RunCatalogMutationAsync(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
+        await RunCatalogMutationAsync(() => CatalogTransactions.InBatch(repository.Collection.Database, () =>
         {
             var folder = RequireLiveSourceFolder(registration);
             cancellationToken.ThrowIfCancellationRequested();
@@ -524,6 +524,9 @@ public partial class MainWindowViewModel
 
     private async Task RefreshLiveSourceMutationAsync(LiveCatalogRegistration registration, bool metadataQueued)
     {
+        if (CatalogTransactions.DeferUntilCommit(registration.Repository.Collection.Database,
+                () => RefreshLiveSourceMutationAsync(registration, metadataQueued))) return;
+
         void Refresh()
         {
             if (!registration.IsCurrent || !ReferenceEquals(catalogRepository, registration.Repository))

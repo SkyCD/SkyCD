@@ -15,6 +15,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Security;
 
 using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.Collections;
 
 using SdkProperties = SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection;
 
@@ -27,6 +28,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     private readonly CatalogPropertiesDocumentRepository propertyRepository;
     private readonly CatalogSnapshotReader snapshots;
     private readonly Func<IReadOnlySet<string>>? resolveSecretNames;
+    private readonly CatalogTransactions transactions = new();
     private readonly SemaphoreSlim mutation = new(1, 1);
     private readonly FileStream ownership;
     private readonly string lockPath;
@@ -61,7 +63,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
                 CatalogPropertyProtection.ProtectCatalogItemForStorage(document, resolveSecretNames?.Invoke());
             state.Attach(itemRepository);
             snapshots = new CatalogSnapshotReader(state, resolveSecretNames, isAvailable: () => !disposed,
-                bindItem: BindItemSave);
+                bindItem: BindItemSave, verifyAccess: transactions.VerifyAccess);
         }
         catch
         {
@@ -84,7 +86,25 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     public OpenCatalogState State => state;
     public RepositoryManager Repositories { get; }
     public bool IsTemporary => temporary;
-    public void VerifyAccess() => ObjectDisposedException.ThrowIf(disposed, this);
+    public void VerifyAccess()
+    {
+        transactions.VerifyAccess();
+        ObjectDisposedException.ThrowIf(disposed, this);
+    }
+
+    Task<TResult> IQueryableCollection<CatalogItem, string>.InTransactionAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> operation, Func<Task>? onRollback, CancellationToken cancellationToken)
+    {
+        VerifyAccess();
+        ArgumentNullException.ThrowIfNull(operation);
+        var database = propertyRepository.Collection.Database;
+        return transactions.RunAsync(database, token =>
+        {
+            VerifyAccess();
+            CatalogTransactions.RestorePropertiesOnRollback(database, properties, original => properties = original);
+            return operation(token);
+        }, onRollback, cancellationToken, mutation);
+    }
 
     private SdkProperties? properties;
 
@@ -92,34 +112,40 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     {
         get
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            return properties ??= CatalogPropertiesProjection.ReadForPlugin(propertyRepository.ReadProperties(),
-                resolveSecretNames?.Invoke());
+            VerifyAccess();
+            return DatabaseGate.Run(propertyRepository.Collection.Database, () =>
+                properties ??= CatalogPropertiesProjection.ReadForPlugin(propertyRepository.ReadProperties(),
+                    resolveSecretNames?.Invoke()));
         }
     }
 
     public async Task SaveAsync(CancellationToken cancellationToken = default)
     {
-        await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var ownsMutation = !transactions.IsActive;
+        if (ownsMutation) await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            VerifyAccess();
             cancellationToken.ThrowIfCancellationRequested();
             var incoming = Properties;
-            var existing = propertyRepository.ReadProperties();
-            var replacement = CatalogPropertySave.Merge(existing, incoming, resolveSecretNames);
-            using var actor = ActionLogStore.BeginPluginAction(pluginId);
-            propertyRepository.Replace(replacement);
-            var updated = CatalogPropertiesProjection.ReadForPlugin(replacement, resolveSecretNames?.Invoke());
-            incoming.Clear();
-            foreach (var (key, value) in updated)
+            CatalogTransactions.Run(propertyRepository.Collection.Database, () =>
             {
-                incoming[key] = value;
-            }
+                var existing = propertyRepository.ReadProperties();
+                var replacement = CatalogPropertySave.Merge(existing, incoming, resolveSecretNames);
+                using var actor = ActionLogStore.BeginPluginAction(pluginId);
+                propertyRepository.Replace(replacement);
+                var updated = CatalogPropertiesProjection.ReadForPlugin(replacement, resolveSecretNames?.Invoke());
+                incoming.Clear();
+                foreach (var (key, value) in updated)
+                {
+                    incoming[key] = value;
+                }
+            });
         }
         finally
         {
-            mutation.Release();
+            if (ownsMutation) mutation.Release();
         }
     }
 
@@ -127,19 +153,21 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     {
         var save = CatalogItemSave.Create(item, repository, generation, state, resolveSecretNames,
             ensurePassword: null,
-            verifyAvailable: () => ObjectDisposedException.ThrowIf(disposed, this));
+            verifyAvailable: VerifyAccess);
         return item.BindSave(async (current, cancellationToken) =>
         {
-            await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            var ownsMutation = !transactions.IsActive;
+            if (ownsMutation) await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                ObjectDisposedException.ThrowIf(disposed, this);
+                VerifyAccess();
                 using var actor = ActionLogStore.BeginPluginAction(pluginId);
                 await save.SaveAsync(current, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
-                mutation.Release();
+                if (ownsMutation) mutation.Release();
             }
         });
     }
@@ -150,7 +178,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     {
         get
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            VerifyAccess();
             return query ??= new CatalogDocumentQuery<CatalogItem>(
                 new CatalogQueryProvider(snapshots, preserveInsertionOrder: temporary), null);
         }
@@ -166,27 +194,34 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
 
     public async Task UpsertAsync(CatalogItem record, CancellationToken cancellationToken = default)
     {
-        await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var ownsMutation = !transactions.IsActive;
+        if (ownsMutation) await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             VerifyAccess();
-            using var actor = ActionLogStore.BeginPluginAction(pluginId);
             var repository = state.Repository!;
-            DatabaseGate.InBatch(repository.Collection.Database, () => CatalogItemMutation.Upsert(repository, record, temporary, resolveSecretNames?.Invoke()));
+            CatalogTransactions.InBatch(repository.Collection.Database, () =>
+            {
+                using var actor = ActionLogStore.BeginPluginAction(pluginId);
+                CatalogItemMutation.Upsert(repository, record, temporary, resolveSecretNames?.Invoke());
+            });
         }
-        finally { mutation.Release(); }
+        finally { if (ownsMutation) mutation.Release(); }
     }
 
     public async Task<bool> DeleteAsync(string id, CancellationToken cancellationToken = default)
     {
-        await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var ownsMutation = !transactions.IsActive;
+        if (ownsMutation) await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             VerifyAccess();
             using var actor = ActionLogStore.BeginPluginAction(pluginId);
             var repository = state.Repository!;
             var deleted = false;
-            DatabaseGate.InBatch(repository.Collection.Database, () =>
+            CatalogTransactions.InBatch(repository.Collection.Database, () =>
             {
                 var existing = repository.Get(id);
                 if (existing is null) return;
@@ -195,16 +230,18 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
             });
             return deleted;
         }
-        finally { mutation.Release(); }
+        finally { if (ownsMutation) mutation.Release(); }
     }
 
     public async Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
         CancellationToken cancellationToken = default)
     {
-        await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var ownsMutation = !transactions.IsActive;
+        if (ownsMutation) await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            VerifyAccess();
             using var actor = ActionLogStore.BeginPluginAction(pluginId);
             if (temporary)
             {
@@ -217,7 +254,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         }
         finally
         {
-            mutation.Release();
+            if (ownsMutation) mutation.Release();
         }
     }
 
@@ -274,7 +311,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     {
         var target = Repositories.For<TDocument>();
         var entries = source.For<TDocument>().GetAll();
-        DatabaseGate.InBatch(target.Collection.Database, () =>
+        CatalogTransactions.InBatch(target.Collection.Database, () =>
         {
             foreach (var entry in target.GetAll()) target.Delete(getId(entry));
             foreach (var entry in entries) target.Save(getId(entry), entry);
@@ -285,6 +322,8 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
 
     public void Dispose()
     {
+        if (transactions.IsActive)
+            throw new InvalidOperationException("The catalog cannot be disposed during its transaction.");
         mutation.Wait();
         try
         {

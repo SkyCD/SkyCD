@@ -52,13 +52,15 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
             afterSave: (repository, generation) =>
                 ResolveViewModel().RefreshAfterPluginItemPropertyEdit(repository, generation));
         return item.BindSave((current, cancellationToken) => SaveOnUiAsync(save, current, cancellationToken, pluginId,
+            CatalogTransactions.IsActiveFor(repository.Collection.Database),
             IsCurrent(repository, generation) ? ResolveViewModel().CapturePropertiesTabUndoRecorder(repository, generation) : null));
     }
 
     private static async Task SaveOnUiAsync(CatalogItemSave save, CatalogItem item,
-        CancellationToken cancellationToken, string? pluginId, Action<CatalogDocument, PropertiesCollection>? recordChanges)
+        CancellationToken cancellationToken, string? pluginId, bool inTransaction,
+        Action<CatalogDocument, PropertiesCollection>? recordChanges)
     {
-        if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
+        if (inTransaction || Application.Current is null || Dispatcher.UIThread.CheckAccess())
         {
             await SaveAsync();
             return;
@@ -83,7 +85,8 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
         {
             var recordChanges = repository is not null && IsCurrent(repository, generation)
                 ? ResolveViewModel().CapturePropertiesTabUndoRecorder(repository, generation) : null;
-            if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
+            if (repository is not null && CatalogTransactions.IsActiveFor(repository.Collection.Database) ||
+                Application.Current is null || Dispatcher.UIThread.CheckAccess())
             {
                 return await ApplyAsync(plan, values, cancellationToken, recordChanges);
             }
@@ -129,7 +132,7 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
         var matched = 0;
         var changed = false;
         var edits = new List<(CatalogDocument Updated, PropertiesCollection Previous)>();
-        DatabaseGate.Run(database, () =>
+        CatalogTransactions.Run(database, () =>
         {
             if (!IsCurrent(repository, generation) || !viewModel.CanWriteLiveSources(repository))
             {
@@ -186,11 +189,12 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
 
         if (recordChanges is not null)
         {
-            foreach (var edit in edits) recordChanges(edit.Updated, edit.Previous);
+            foreach (var edit in edits)
+                CatalogTransactions.AfterCommit(database, () => recordChanges(edit.Updated, edit.Previous));
         }
         else if (changed)
         {
-            viewModel.RefreshAfterPluginItemPropertyEdit(repository, generation);
+            CatalogTransactions.AfterCommit(database, () => viewModel.RefreshAfterPluginItemPropertyEdit(repository, generation));
         }
 
         return matched;
