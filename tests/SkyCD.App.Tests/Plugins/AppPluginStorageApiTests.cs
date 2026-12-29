@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.Storage;
@@ -61,6 +62,119 @@ public sealed class AppPluginStorageApiTests
         Assert.Null(first.FindById(42));
         Assert.Empty(otherEvents);
         Assert.Throws<InvalidOperationException>(() => factory.ForPlugin("test").GetCollection<TrustedHostRecord, string>("records"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TransactionSharesReadsAndWritesAcrossTablesAndSettings(bool commit)
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.Root);
+        var factory = new AppPluginStorageApiFactory(database);
+        var storage = factory.ForPlugin("test");
+        var first = storage.GetCollection<NumericRecord, int>("first");
+        var second = storage.GetCollection<NumericRecord, int>("second");
+        var settings = storage.GetSettingsCollection<PluginStorageSettings, string>();
+        var other = factory.ForPlugin("other").GetCollection<NumericRecord, int>("first");
+        var observer = factory.ForPlugin("test").GetCollection<NumericRecord, int>("first");
+        var changes = new List<string?>();
+        observer.Changed += (_, model) => changes.Add(model.Value);
+        second.Changed += (_, model) => changes.Add(model.Value);
+        settings.Changed += (_, model) => changes.Add(model.Endpoint);
+        var query = second.Where(record => record.Id == 2);
+        var settingsQuery = settings.Select(record => record.Endpoint);
+        var cleanedUp = false;
+
+        Task<int> RunTransaction() => first.InTransactionAsync(async token =>
+        {
+            first.Add(new NumericRecord { Id = 1, Value = "first" });
+            await Task.Run(() =>
+            {
+                second.Add(new NumericRecord { Id = 2, Value = "second" });
+                settings.Save(new PluginStorageSettings { Endpoint = "settings" });
+                Assert.Equal("first", first.FindById(1)?.Value);
+                Assert.Equal("second", Assert.Single(query.ToList()).Value);
+                Assert.Equal("settings", settings.Get().Endpoint);
+                Assert.Equal("settings", settingsQuery.Single());
+                Assert.Empty(changes);
+                Assert.Throws<InvalidOperationException>(() => other.FindById(1));
+            }, token).ConfigureAwait(false);
+
+            if (!commit)
+                throw new InvalidOperationException("Roll back the update.");
+            return query.Count();
+        }, onRollback: () =>
+        {
+            Assert.Null(first.FindById(1));
+            Assert.Empty(query);
+            Assert.Null(settings.Get().Endpoint);
+            cleanedUp = true;
+            return Task.CompletedTask;
+        });
+
+        if (commit)
+        {
+            Assert.Equal(1, await RunTransaction().WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Equal(["first", "second", "settings"], changes);
+            Assert.Equal("first", observer.FindById(1)?.Value);
+            Assert.False(cleanedUp);
+        }
+        else
+        {
+            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                RunTransaction().WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Equal("Roll back the update.", failure.Message);
+            Assert.Empty(changes);
+            Assert.Null(observer.FindById(1));
+            Assert.True(cleanedUp);
+        }
+
+        Assert.Null(other.FindById(1));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TransactionCancellationRunsCleanupAfterRollback(bool cleanupFails)
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.Root);
+        var storage = new AppPluginStorageApiFactory(database).ForPlugin("test");
+        var table = storage.GetCollection<NumericRecord, int>("records");
+        using var cancellation = new CancellationTokenSource();
+        var cleanupRan = false;
+
+        Task<int> CancelTransaction() => table.InTransactionAsync(token =>
+        {
+            table.Add(new NumericRecord { Id = 1, Value = "uncommitted" });
+            cancellation.Cancel();
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(1);
+        }, onRollback: () =>
+        {
+            Assert.Null(table.FindById(1));
+            cleanupRan = true;
+            return cleanupFails
+                ? Task.FromException(new InvalidOperationException("Cleanup failed."))
+                : Task.CompletedTask;
+        }, cancellationToken: cancellation.Token);
+
+        if (cleanupFails)
+        {
+            var failure = await Assert.ThrowsAsync<AggregateException>(CancelTransaction);
+            Assert.IsAssignableFrom<OperationCanceledException>(failure.InnerExceptions[0]);
+            Assert.Equal("Cleanup failed.", failure.InnerExceptions[1].Message);
+        }
+        else
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(CancelTransaction);
+        }
+
+        Assert.True(cleanupRan);
+        Assert.Empty(table);
     }
 
     [Fact]

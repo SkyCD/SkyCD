@@ -7,6 +7,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
 using CblDatabase = Couchbase.Lite.Database;
 using SkyCD.SDK.Database.Collections;
 
@@ -19,38 +21,50 @@ namespace SkyCD.Core.Storage;
 /// </summary>
 public sealed class AppPluginStorageApi(CblDatabase database, string pluginId) : IPluginDatabaseService
 {
+    private readonly PluginStorageTransactions transactions = new(database, pluginId);
+
     /// <inheritdoc />
     public IPluginSettingsCollection<TSettings, TId> GetSettingsCollection<TSettings, TId>() where TSettings : class, IModel<TId>, new() where TId : notnull
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        var store = new PluginConfigurationStore(PluginStorageCollections.CreateConfigurationRepository(database));
-        return new PluginSettingsRepository<TSettings, TId>(pluginId, store);
+        transactions.EnsureAccess();
+        var store = new PluginConfigurationStore(PluginStorageCollections.CreateConfigurationRepository(database),
+            transactions.AfterCommit);
+        return new PluginSettingsRepository<TSettings, TId>(pluginId, store, transactions);
     }
 
     /// <inheritdoc />
     public IPluginCollection<TRecord, TId> GetCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        return PluginTableRepository<TRecord, TId>.Open(database, pluginId, name);
+        transactions.EnsureAccess();
+        return PluginTableRepository<TRecord, TId>.Open(database, pluginId, name, transactions);
     }
 
     /// <inheritdoc />
     public ITemporaryCollection<TRecord, TId> CreateTemporaryCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        return PluginTemporaryTableRepository<TRecord, TId>.Create(database, pluginId, name);
+        transactions.EnsureAccess();
+        return PluginTemporaryTableRepository<TRecord, TId>.Create(database, pluginId, name, transactions);
     }
 }
 
-internal sealed class PluginSettingsRepository<TSettings, TId>(string pluginId, PluginConfigurationStore store)
-    : IPluginSettingsCollection<TSettings, TId>
+internal sealed class PluginSettingsRepository<TSettings, TId>(string pluginId, PluginConfigurationStore store,
+    PluginStorageTransactions transactions) : IPluginSettingsCollection<TSettings, TId>
     where TSettings : class, IModel<TId>, new()
     where TId : notnull
 {
     private EventHandler<TSettings>? changed;
     private EventHandler<string>? subscription;
     private PluginSettingsSnapshot? lastPublished;
-    private IQueryable<TSettings> Query => new[] { Get() }.AsQueryable();
+    private IQueryable<TSettings> Query => ReadSettings().AsQueryable();
+
+    private IEnumerable<TSettings> ReadSettings()
+    {
+        yield return Get();
+    }
+
     public Type ElementType => typeof(TSettings);
     public Expression Expression => Query.Expression;
     public IQueryProvider Provider => Query.Provider;
@@ -94,7 +108,15 @@ internal sealed class PluginSettingsRepository<TSettings, TId>(string pluginId, 
             catch (Exception exception) { SkyCD.SDK.Plugins.PluginFailure.Publish(handler.Method.DeclaringType ?? typeof(TSettings), "storage", exception); }
         }
     }
-    public TSettings Get() => store.GetSnapshot(pluginId, typeof(TSettings)).ToModel<TSettings>();
+    public Task<TResult> InTransactionAsync<TResult>(Func<CancellationToken, Task<TResult>> operation,
+        Func<Task>? onRollback = null, CancellationToken cancellationToken = default) =>
+        transactions.RunAsync(operation, onRollback, cancellationToken);
+
+    public TSettings Get()
+    {
+        transactions.EnsureAccess();
+        return store.GetSnapshot(pluginId, typeof(TSettings)).ToModel<TSettings>();
+    }
     public TSettings? FindById(TId id)
     {
         var value = Get();
@@ -103,6 +125,7 @@ internal sealed class PluginSettingsRepository<TSettings, TId>(string pluginId, 
     public void Save(TSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        transactions.EnsureAccess();
         store.SaveSnapshot(pluginId, PluginSettingsSnapshot.FromModel(settings));
     }
     public void Add(TSettings item) => Save(item);
@@ -113,5 +136,9 @@ internal sealed class PluginSettingsRepository<TSettings, TId>(string pluginId, 
         Clear();
         return true;
     }
-    public void Clear() => store.ClearSettings(pluginId);
+    public void Clear()
+    {
+        transactions.EnsureAccess();
+        store.ClearSettings(pluginId);
+    }
 }
