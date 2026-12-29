@@ -129,33 +129,26 @@ public sealed class ScanConcurrencyTests : IDisposable
             new ScanConcurrencyPlan(4, 4),
             options,
             () => now,
-            smoothingFactor: 1,
             coolDown: TimeSpan.FromSeconds(2));
 
         Assert.Equal(4, controller.Current);
 
-        now += TimeSpan.FromSeconds(3);
-        Assert.True(controller.SampleLoad(0.75));
+        Assert.True(controller.ApplyCpuLoad(0.7));
         Assert.Equal(2, controller.Current);
 
-        now += TimeSpan.FromSeconds(3);
-        Assert.True(controller.SampleLoad(0.9));
-        Assert.Equal(1, controller.Current); // emergency drop ignores cool-down
+        Assert.True(controller.ApplyCpuLoad(0.85));
+        Assert.Equal(1, controller.Current); // an upward crossing still applies during cool-down
 
-        now += TimeSpan.FromSeconds(3);
-        Assert.True(controller.SampleLoad(0.5));
-        Assert.Equal(2, controller.Current); // gradual restore, one step
+        Assert.False(controller.ApplyCpuLoad(0.5));
+        controller.RecordCompleted(ScanConcurrencyController.DefaultCompletionsPerStep);
+        Assert.Equal(1, controller.Current); // recovery still observes cool-down
 
-        now += TimeSpan.FromSeconds(3);
-        Assert.True(controller.SampleLoad(0.5));
-        Assert.Equal(3, controller.Current);
-
-        now += TimeSpan.FromSeconds(3);
-        Assert.True(controller.SampleLoad(0.5));
-        Assert.Equal(4, controller.Current);
-
-        now += TimeSpan.FromSeconds(3);
-        Assert.False(controller.SampleLoad(0.5)); // already at the ceiling
+        for (var workers = 2; workers <= 4; workers++)
+        {
+            now += TimeSpan.FromSeconds(3);
+            controller.RecordCompleted(ScanConcurrencyController.DefaultCompletionsPerStep);
+            Assert.Equal(workers, controller.Current);
+        }
     }
 
     [Fact]
@@ -171,14 +164,14 @@ public sealed class ScanConcurrencyTests : IDisposable
             new ScanConcurrencyPlan(4, 4),
             options,
             () => now,
-            smoothingFactor: 1,
             coolDown: TimeSpan.FromSeconds(1));
 
-        controller.SampleLoad(0.9);
+        controller.ApplyCpuLoad(0.9);
         Assert.Equal(1, controller.Current);
 
         now += TimeSpan.FromSeconds(2);
-        Assert.False(controller.SampleLoad(0.65)); // inside 60..70 hysteresis band
+        Assert.False(controller.ApplyCpuLoad(0.65)); // inside 60..70 hysteresis band
+        controller.RecordCompleted(ScanConcurrencyController.DefaultCompletionsPerStep);
         Assert.Equal(1, controller.Current);
     }
 

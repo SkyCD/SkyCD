@@ -844,14 +844,11 @@ internal sealed class FileSystemCatalogTraverser
     }
 
     /// <summary>
-    /// Owns the adaptive controller and the load-sampling timer for one traversal. The timer only runs
-    /// in automatic mode; manual overrides stay fixed.
+    /// Owns the adaptive controller and CPU threshold subscriptions for one traversal.
     /// </summary>
     private sealed class ScanConcurrencySession : IDisposable
     {
-        private readonly Timer? loadTimer;
         private readonly SystemMetricsSource? metrics;
-        private double latestCpuLoad;
 
         public ScanConcurrencySession(ScanConcurrencyPlan plan, ScanOperationContext context)
         {
@@ -862,13 +859,10 @@ internal sealed class FileSystemCatalogTraverser
             if (context.Traversal.ConcurrencyMode == ScanConcurrencyMode.Automatic &&
                 interval > TimeSpan.Zero && plan.CeilingWorkers > 1)
             {
-                metrics = new SystemMetricsSource(TimeSpan.FromSeconds(1));
-                metrics.CpuLoadChanged += OnCpuLoadChanged;
-                loadTimer = new Timer(
-                    _ => SampleLoad(),
-                    state: null,
-                    dueTime: interval,
-                    period: interval);
+                metrics = new SystemMetricsSource(interval);
+                metrics.CpuLoadThresholds[Controller.RecoveryCpuLoadThreshold].Crossed += OnCpuThresholdCrossed;
+                metrics.CpuLoadThresholds[context.Traversal.GetBoundedLoadShrinkThresholdPercent() / 100d].Crossed += OnCpuThresholdCrossed;
+                metrics.CpuLoadThresholds[context.Traversal.GetBoundedLoadSuspendThresholdPercent() / 100d].Crossed += OnCpuThresholdCrossed;
             }
         }
 
@@ -876,30 +870,23 @@ internal sealed class FileSystemCatalogTraverser
 
         public ScanConcurrencyLimiter Limiter { get; }
 
-        private void SampleLoad()
+        private void OnCpuThresholdCrossed(object? sender, CpuLoadChangedEventArgs e)
         {
-            try
+            if (e.Fraction is { } fraction && Controller.ApplyCpuLoad(fraction))
             {
-                if (Controller.SampleLoad(Volatile.Read(ref latestCpuLoad)))
-                {
-                    Limiter.NotifyLimitChanged();
-                }
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                // Load sampling must never break the scan.
+                Limiter.NotifyLimitChanged();
             }
         }
 
-        private void OnCpuLoadChanged(object? sender, CpuLoadChangedEventArgs e) =>
-            Volatile.Write(ref latestCpuLoad, e.Fraction ?? 0);
-
         public void Dispose()
         {
-            loadTimer?.Dispose();
             if (metrics is not null)
             {
-                metrics.CpuLoadChanged -= OnCpuLoadChanged;
+                foreach (var threshold in metrics.CpuLoadThresholds)
+                {
+                    threshold.Crossed -= OnCpuThresholdCrossed;
+                }
+
                 try
                 {
                     metrics.DisposeAsync().AsTask().GetAwaiter().GetResult();

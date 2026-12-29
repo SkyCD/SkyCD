@@ -3,12 +3,11 @@ using System;
 namespace SkyCD.Presentation.Scanning;
 
 /// <summary>
-/// Adaptive worker-count controller for one scan. Growth is additive and slow, load pressure shrinks
-/// the pool immediately, and an EMA plus a cool-down keep the count from oscillating.
+/// Adaptive worker-count controller for one scan. CPU threshold crossings shrink the pool.
+/// Healthy completions, hysteresis, and a cool-down govern recovery.
 /// </summary>
 public sealed class ScanConcurrencyController
 {
-    public const double DefaultSmoothingFactor = 0.4;
     public const int DefaultCompletionsPerStep = 32;
     public const int HysteresisPercent = 10;
     public static readonly TimeSpan DefaultCoolDown = TimeSpan.FromSeconds(2.5);
@@ -17,22 +16,19 @@ public sealed class ScanConcurrencyController
     private readonly int ceiling;
     private readonly int shrinkThresholdPercent;
     private readonly int suspendThresholdPercent;
-    private readonly double smoothingFactor;
     private readonly int completionsPerStep;
     private readonly TimeSpan coolDown;
     private readonly Func<DateTimeOffset> clock;
 
     private int current;
     private int completionsSinceGrowth;
-    private double smoothedLoad;
-    private bool hasLoadSample;
+    private bool allowGrowth = true;
     private DateTimeOffset lastChange;
 
     public ScanConcurrencyController(
         ScanConcurrencyPlan plan,
         ScanTraversalOptions options,
         Func<DateTimeOffset>? clock = null,
-        double smoothingFactor = DefaultSmoothingFactor,
         int completionsPerStep = DefaultCompletionsPerStep,
         TimeSpan? coolDown = null)
     {
@@ -43,7 +39,6 @@ public sealed class ScanConcurrencyController
         current = Math.Clamp(plan.InitialWorkers, 1, ceiling);
         shrinkThresholdPercent = options.GetBoundedLoadShrinkThresholdPercent();
         suspendThresholdPercent = options.GetBoundedLoadSuspendThresholdPercent();
-        this.smoothingFactor = Math.Clamp(smoothingFactor, 0.01, 1);
         this.completionsPerStep = Math.Max(1, completionsPerStep);
         this.coolDown = coolDown ?? DefaultCoolDown;
         this.clock = clock ?? (static () => DateTimeOffset.UtcNow);
@@ -63,16 +58,7 @@ public sealed class ScanConcurrencyController
 
     public int SourceCeiling => ceiling;
 
-    public double SmoothedLoad
-    {
-        get
-        {
-            lock (gate)
-            {
-                return smoothedLoad;
-            }
-        }
-    }
+    internal double RecoveryCpuLoadThreshold => Math.Max(0, shrinkThresholdPercent - HysteresisPercent) / 100d;
 
     /// <summary>
     /// Records finished work; enough healthy completions raise the pool by one worker.
@@ -97,7 +83,7 @@ public sealed class ScanConcurrencyController
                 return;
             }
 
-            if (hasLoadSample && smoothedLoad * 100 >= shrinkThresholdPercent - HysteresisPercent)
+            if (!allowGrowth)
             {
                 return;
             }
@@ -127,51 +113,24 @@ public sealed class ScanConcurrencyController
     }
 
     /// <summary>
-    /// Feeds a machine-wide CPU sample (0..1). Returns true when the worker target changed.
+    /// Applies a CPU reading at a threshold crossing. Returns true if the worker limit shrank.
     /// </summary>
-    public bool SampleLoad(double usedCpuFraction)
+    public bool ApplyCpuLoad(double usedCpuFraction)
     {
         lock (gate)
         {
-            var sample = Math.Clamp(usedCpuFraction, 0, 1);
-            smoothedLoad = hasLoadSample ? smoothedLoad * (1 - smoothingFactor) + sample * smoothingFactor : sample;
-            hasLoadSample = true;
-
+            allowGrowth = usedCpuFraction < RecoveryCpuLoadThreshold;
             var budget = ScanConcurrencyResolver.ResolveLoadBudget(
-                smoothedLoad,
-                ceiling,
-                shrinkThresholdPercent,
-                suspendThresholdPercent);
-            var desired = Math.Max(1, Math.Min(ceiling, budget));
-
-            if (desired < current)
+                usedCpuFraction, ceiling, shrinkThresholdPercent, suspendThresholdPercent);
+            if (budget >= current)
             {
-                var emergency = smoothedLoad * 100 >= suspendThresholdPercent;
-                if (!emergency && InCoolDown())
-                {
-                    return false;
-                }
-
-                current = desired;
-                completionsSinceGrowth = 0;
-                lastChange = clock();
-                return true;
+                return false;
             }
 
-            if (desired > current)
-            {
-                if (InCoolDown() || smoothedLoad * 100 >= shrinkThresholdPercent - HysteresisPercent)
-                {
-                    return false;
-                }
-
-                current = Math.Min(desired, current + 1);
-                completionsSinceGrowth = 0;
-                lastChange = clock();
-                return true;
-            }
-
-            return false;
+            current = budget;
+            completionsSinceGrowth = 0;
+            lastChange = clock();
+            return true;
         }
     }
 
