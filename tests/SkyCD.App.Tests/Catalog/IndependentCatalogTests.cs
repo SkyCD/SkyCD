@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Core.Catalog.Persistence;
 using DryIoc;
@@ -19,6 +20,66 @@ namespace SkyCD.App.Tests;
 
 public sealed class IndependentCatalogTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IndependentCatalogTransactionCommitsOrRollsBackOnCancellation(bool commit)
+    {
+        using var sandbox = new AppDataSandbox();
+        using var container = new Container();
+        HostDatabaseSetup.RegisterServices(container);
+        var databases = container.Resolve<DatabaseManager>();
+        using var host = new CatalogServiceHost(new OpenCatalogState(), () => throw new InvalidOperationException(),
+            (_, exception) => throw exception, catalogDatabases: databases);
+        var catalogs = host.ForPlugin("catalog-test");
+        using var catalog = catalogs["transaction-test"];
+        using var otherCatalog = catalogs.CreateTemporary();
+        using var cancellation = new CancellationTokenSource();
+        var query = catalog.Items.Where(item => item.Id == "new");
+        var history = container.Resolve<IActionLogCollection>();
+        var actions = history.Where(action => action.ItemId == "new" && action.PluginId == "catalog-test");
+        var cleanupFailure = new InvalidOperationException("Cleanup failed.");
+
+        var transaction = catalog.Items.InTransactionAsync(async token =>
+        {
+            await Task.Yield();
+            await catalog.Items.UpsertAsync(new CatalogItem("new", "New", CatalogItemKind.File), token);
+            catalog.Properties["test.label"] = "Updated";
+            await catalog.SaveAsync(token);
+
+            Assert.Equal("New", Assert.Single(query).Name);
+            Assert.Throws<InvalidOperationException>(() => otherCatalog.Items.Count());
+            if (!commit) cancellation.Cancel();
+            return query.Count();
+        }, async () =>
+        {
+            await Task.Yield();
+            Assert.Empty(query);
+            Assert.False(catalog.Properties.ContainsKey("test.label"));
+            throw cleanupFailure;
+        }, cancellation.Token);
+
+        if (commit)
+        {
+            Assert.Equal(1, await transaction.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Equal("Updated", catalog.Properties["test.label"]);
+            Assert.Equal(ActionLogOperation.Created, Assert.Single(await actions.ToListAsync()).Operation);
+            catalog.Dispose();
+            using var reopened = catalogs["transaction-test"];
+            Assert.Single(reopened.Items);
+            Assert.Equal("Updated", reopened.Properties["test.label"]);
+        }
+        else
+        {
+            var failure = await Assert.ThrowsAsync<AggregateException>(() =>
+                transaction.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.IsAssignableFrom<OperationCanceledException>(failure.InnerExceptions[0]);
+            Assert.Same(cleanupFailure, failure.InnerExceptions[1]);
+            Assert.Empty(query);
+            Assert.Empty(await actions.ToListAsync());
+        }
+    }
+
     [Fact]
     public async Task NamedCatalogsKeepTheirDataAndTemporaryCatalogsAreDeletedOnDisposal()
     {

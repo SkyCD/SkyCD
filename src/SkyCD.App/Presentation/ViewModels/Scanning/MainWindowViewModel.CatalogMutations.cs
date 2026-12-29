@@ -33,7 +33,8 @@ public partial class MainWindowViewModel
         var importsSourceRecord = sourceRecordId is not null &&
             (record.SourceFilePath is not null || record.Path is null || !record.Path.StartsWith('/'));
         var sourceFolderId = importsSourceRecord ? record.ParentId : record.Kind == CatalogItemKind.Folder ? record.Id : null;
-        if (sourceFolderId is not null && repository.Get(sourceFolderId) is { Type: CatalogDocumentType.Folder } folder &&
+        if (sourceFolderId is not null && DatabaseGate.Run(repository.Collection.Database,
+                () => repository.Get(sourceFolderId)) is { Type: CatalogDocumentType.Folder } folder &&
             folder.Properties.GetValueOrDefault(CatalogItemProjection.SourceTypeProperty) is string sourceType &&
             (sourceRecordId is not null || record.Properties.Keys.SequenceEqual([KnownPropertyKeys.LiveSourceConfiguration])))
         {
@@ -44,7 +45,7 @@ public partial class MainWindowViewModel
             return;
         }
 
-        await RunCatalogMutationAsync(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
+        await RunCatalogMutationAsync(() => CatalogTransactions.InBatch(repository.Collection.Database, () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             GuardLiveSourceCatalog(repository, generation);
@@ -59,7 +60,7 @@ public partial class MainWindowViewModel
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         var repository = catalog.Repository ?? throw new CatalogSaveSourceChangedException();
         var deleted = false;
-        await RunCatalogMutationAsync(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
+        await RunCatalogMutationAsync(() => CatalogTransactions.InBatch(repository.Collection.Database, () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             GuardLiveSourceCatalog(repository, generation);
@@ -87,6 +88,9 @@ public partial class MainWindowViewModel
 
     private async Task RefreshCatalogMutationAsync(CatalogDocumentRepository repository, int generation)
     {
+        if (CatalogTransactions.DeferUntilCommit(repository.Collection.Database,
+                () => RefreshCatalogMutationAsync(repository, generation))) return;
+
         void Refresh()
         {
             if (openCatalogState?.Generation != generation || !ReferenceEquals(catalogRepository, repository)) return;
