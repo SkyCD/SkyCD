@@ -1138,8 +1138,8 @@
       },
       "SkyCD.Diagnostics.SystemMetrics": {
         "type": "Transitive",
-        "resolved": "1.0.0",
-        "contentHash": "TVdpr+/HgFJ3YiyAp8zmbPV1OeZBOzLWyNk6K/XTpNJ1DbIQiM3V3gCLTtOaR2y63HzHXcLxtgkYG0cQDC7JYA==",
+        "resolved": "1.0.1",
+        "contentHash": "i+9ECG8Rzfs0zqbKV2KV4aVYrVqnRwxVkrFlMZIXXG3iuj2eMMz2vUfPUopls4RLN4Vz4Q3+n/tPgCB1nHIAXA==",
         "dependencies": {
           "PerformanceStatistics": "2.2.1"
         }
@@ -1594,7 +1594,7 @@
           "NuGet.Packaging": "[8.0.0, )",
           "NuGet.Versioning": "[8.0.0, )",
           "SkyCD.Database.CouchbaseLite": "[0.2.0, 0.2.0]",
-          "SkyCD.Diagnostics.SystemMetrics": "[1.0.0, 1.0.0]",
+          "SkyCD.Diagnostics.SystemMetrics": "[1.0.1, 1.0.1]",
           "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
           "SkyCD.IO.IconResolver": "[0.2.0, 0.2.0]",
           "SkyCD.IO.OpticalDrives": "[1.0.0, 1.0.0]",
