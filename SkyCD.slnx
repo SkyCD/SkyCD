@@ -9,7 +9,6 @@
         <Project Path="tests/SkyCD.Plugin.Release.Tests/SkyCD.Plugin.Release.Tests.csproj"/>
         <Project Path="tests/SkyCD.App.Tests/SkyCD.App.Tests.csproj"/>
         <Project Path="tests/SkyCD.Cli.Tests/SkyCD.Cli.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests.csproj"/>
         <Project Path="tests/SkyCD.Core.Tests/SkyCD.Core.Tests.csproj"/>
         <Project Path="tests/SkyCD.TestSupport.Tests/SkyCD.TestSupport.Tests.csproj"/>
         <Project Path="tests/SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>

@@ -26,33 +26,6 @@
         <PackageReference Include="SkyCD.UI.Components" Version="[$(SkyCdUiComponentsVersion)]" />
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj"/>
     </ItemGroup>
-    <ItemGroup Condition="'$(SkyCDLoansTestProject)' == ''">
-        <Compile Remove="Options/OptionsContributedPageLayoutTests.cs" />
-    </ItemGroup>
-    <PropertyGroup Condition="'$(SkyCDLoansTestProject)' != ''">
-        <NuGetLockFilePath>obj/loans-conformance.packages.lock.json</NuGetLockFilePath>
-    </PropertyGroup>
-    <ItemGroup Condition="'$(SkyCDLoansTestProject)' != ''">
-        <ProjectReference Include="$(SkyCDLoansTestProject)" />
-    </ItemGroup>
-    <ItemGroup Condition="'$(SkyCDTagsTestProject)' == ''">
-        <Compile Remove="Plugins/TagsPluginIntegrationTests.cs" />
-    </ItemGroup>
-    <PropertyGroup Condition="'$(SkyCDTagsTestProject)' != ''">
-        <NuGetLockFilePath>obj/tags-conformance.packages.lock.json</NuGetLockFilePath>
-    </PropertyGroup>
-    <ItemGroup Condition="'$(SkyCDTagsTestProject)' != ''">
-        <ProjectReference Include="$(SkyCDTagsTestProject)" />
-    </ItemGroup>
-    <ItemGroup Condition="'$(SkyCDCollectionsTestProject)' == ''">
-        <Compile Remove="Plugins/CollectionsPluginIntegrationTests.cs" />
-    </ItemGroup>
-    <PropertyGroup Condition="'$(SkyCDCollectionsTestProject)' != ''">
-        <NuGetLockFilePath>obj/collections-conformance.packages.lock.json</NuGetLockFilePath>
-    </PropertyGroup>
-    <ItemGroup Condition="'$(SkyCDCollectionsTestProject)' != ''">
-        <ProjectReference Include="$(SkyCDCollectionsTestProject)" />
-    </ItemGroup>
     <!-- The views read their Twemoji artwork from the app's output (IconifyBundle Disk mode), which is not
          copied for a referencing project; mirror it so a window the tests instantiate paints its icons. -->
     <Target Name="CopyTwemojiArtwork" AfterTargets="Build">
@@ -62,16 +35,5 @@
         <Copy SourceFiles="@(_TwemojiArtwork)"
               DestinationFiles="@(_TwemojiArtwork->'$(OutDir)iconifybundle\%(RecursiveDir)%(Filename)%(Extension)')"
               SkipUnchangedFiles="true"/>
-    </Target>
-    <ItemGroup Condition="'$(SkyCDGenDescTestPlugin)' == ''">
-        <Compile Remove="Plugins/GenDescDialogTests.cs;Plugins/GenDescOptionsTests.cs" />
-    </ItemGroup>
-    <Target Name="CopyGenDescPluginFixture" AfterTargets="Build" Condition="'$(SkyCDGenDescTestPlugin)' != ''">
-        <ItemGroup>
-            <_GenDescPluginFile Include="$(SkyCDGenDescTestPlugin)/**/*" />
-        </ItemGroup>
-        <Copy SourceFiles="@(_GenDescPluginFile)"
-              DestinationFiles="@(_GenDescPluginFile->'$(OutDir)PluginFixtures/GenDesc/%(RecursiveDir)%(Filename)%(Extension)')"
-              SkipUnchangedFiles="true" />
     </Target>
 </Project>

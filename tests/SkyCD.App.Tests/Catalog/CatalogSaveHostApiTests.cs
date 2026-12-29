@@ -25,9 +25,6 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Sample.CatalogFixture;
-#if MARKETPLACE_CONFORMANCE
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
-#endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 
@@ -40,68 +37,6 @@ namespace SkyCD.App.Tests;
 
 public sealed class CatalogSaveHostApiTests
 {
-#if MARKETPLACE_CONFORMANCE
-    [Fact]
-    public async Task LegacyPartExportPreservesRealLibraryRootAndChildren()
-    {
-        using var workspace = new TestWorkspace();
-        using var databaseManager = new DatabaseManager();
-        using var database = databaseManager.Connect("default", workspace.Root);
-        var repositories = new RepositoryManager(databaseManager);
-        var repository = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
-        repository.Save("library", new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder });
-        repository.Save("file", new CatalogDocument { Id = "file", Name = "note.txt", ParentId = "library", Size = 24 });
-        var state = new OpenCatalogState();
-        state.Attach(repository);
-        using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
-            (_, exception) => throw exception, catalogDatabases: databaseManager);
-        var service = catalogHost.ForPlugin("export-test");
-        using var catalog = service.Active;
-        var records = await catalog.Items.GetAll().ToArrayAsync();
-        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
-            repositories.For<PluginDocument>());
-        var formats = new FileFormatManager([new LegacyScdPlugin()]);
-        var writer = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats)
-            .FileFormats.GetWriter("legacy-scd");
-        var output = workspace.GetPath("part.scd");
-
-        await writer.WriteAsync(output, catalog);
-
-        using var parsedCatalog = new CatalogItemCollection([]);
-        await new LegacyScdPlugin().ReadAsync(output, parsedCatalog);
-        var parsed = await parsedCatalog.Items.GetAll().ToArrayAsync();
-        Assert.Contains(parsed, entry => entry.Path == @"Library\");
-        Assert.Contains(parsed, entry => entry.Path == @"Library\note.txt");
-
-        var rootOnly = workspace.GetPath("root-only.scd");
-        using var part = service.CreateTemporary();
-        await part.Items.ReplaceAsync(records.Where(record => record.Id == "library").ToAsyncEnumerable());
-        await writer.WriteAsync(rootOnly, part);
-        using var rootCatalog = new CatalogItemCollection([]);
-        await new LegacyScdPlugin().ReadAsync(rootOnly, rootCatalog);
-        var rootRecord = Assert.Single(await rootCatalog.Items.GetAll().ToArrayAsync());
-        Assert.Equal(@"Library\", rootRecord.Path);
-    }
-
-    [Fact]
-    public void FormatsAreAvailableWithoutAnOpenCatalog()
-    {
-        var formats = new FileFormatManager([new LegacyScdPlugin(),
-            new SkyCD.Plugin.FileFormat.Csv.Export.CsvCatalogPlugin()]);
-        using var database = new DatabaseManager();
-        var service = new CatalogSaveHostApi(new RepositoryManager(database), new OpenCatalogState(),
-            () => throw new InvalidOperationException(), () => formats).FileFormats;
-        var export = Assert.Single(service.ExportOnlyFormats);
-
-        Assert.Contains(service.ReadableFormats, format => format.FormatId == "legacy-scd");
-        Assert.DoesNotContain(service.ReadableFormats, format => format.FormatId == export.FormatId);
-        Assert.Contains(service.WritableFormats, format => format.FormatId == "legacy-scd");
-        Assert.Contains(service.WritableFormats, format => format.FormatId == export.FormatId);
-        Assert.Equal(export.FormatId, service.DefaultExportFormatId);
-        Assert.Equal("legacy-scd", service.GetReader("catalog.scd").SupportedFormat.FormatId);
-    }
-#endif
 
     [Fact]
     public async Task TemporaryCatalogKeepsOriginalSnapshotAfterApplicationCatalogCloses()

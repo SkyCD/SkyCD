@@ -3,7 +3,7 @@
 ## Contributing to the host
 
 - [Repository map and contributor rules](../AGENTS.md#project-structure-skycd)
-- [Build and optional Marketplace conformance tests](../README.md#development)
+- [Build and test](../README.md#development)
 - [Localization keys and catalogs](localization.md)
 - [Dependency and license policy](legal/dependency-policy.md)
 - [Visual accessibility checks](testing/visual-accessibility-qa.md)
