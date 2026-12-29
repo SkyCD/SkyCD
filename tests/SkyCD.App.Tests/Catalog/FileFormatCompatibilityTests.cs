@@ -118,60 +118,9 @@ public sealed partial class FileFormatCompatibilityTests
         Assert.Equal("capture.street", reopened.Properties["skycd.live_source_type"]);
     }
 
-#if MARKETPLACE_CONFORMANCE
-    [Theory]
-    [InlineData("legacy-scd", "catalog-sample.scd", "catalog.scd")]
-    [InlineData("legacy-cscd", "catalog-sample.cscd", "catalog.cscd")]
-    [InlineData("skycd-m3u", "catalog-playlist.m3u8", "catalog.m3u8")]
-    [InlineData("skycd-m3u", "catalog-playlist.m3u8", "catalog.m3u")]
-    [InlineData("skycd-pls", "catalog-playlist.pls", "catalog.pls")]
-    [InlineData("skycd-xspf", "catalog-playlist.xspf", "catalog.xspf")]
-    [InlineData("skycd-tar", "sample.tar", "catalog.tar")]
-    [InlineData("skycd-tar", "sample.tar.gz", "catalog.TAR.GZ")]
-    [InlineData("skycd-tar", "sample.tar.gz", "catalog.tgz")]
-    public async Task SupportedFormat_ReadsImportsAndRoundTripsWhenWritable(string format, string fixture, string fileName)
-    {
-        var manager = new FileFormatManager(CreateProviders());
-        Assert.Equal(format, manager.GetReaderFor(fileName).SupportedFormat.FormatId);
-        Assert.Equal(format, manager.ResolveFormatId(null, fileName, forWrite: false));
-        var path = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", fixture);
-        var import = await ReadImportAsync(manager, path, format);
-        var entries = CatalogImport.ExtractCatalogEntriesForFormat(import, format, () => { });
-        Assert.NotEmpty(entries);
-        Assert.All(entries, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Name)));
-        Assert.All(entries.Where(entry => entry.ParentId is not null), entry => Assert.Contains(entries, parent => parent.Id == entry.ParentId));
-        CatalogImportTests.Persist(entries);
-
-        if (format is "skycd-tar")
-        {
-            Assert.Contains(entries, entry => entry.Type == CatalogDocumentType.Folder);
-            Assert.Contains(entries, entry => entry.Type == CatalogDocumentType.File && entry.Size > 0);
-        }
-
-        if (!manager.GetWritableFormats().Any(writer => writer.FormatId == format))
-        {
-            return;
-        }
-
-        using var workspace = new TestWorkspace();
-        var target = workspace.GetPath(fileName);
-        await WriteImportAsync(manager, format, target, import);
-        var roundTrip = await ReadEntriesAsync(manager, target, format);
-        Assert.Equal(entries.Select(entry => entry.Name), roundTrip.Select(entry => entry.Name));
-        Assert.Equal(entries.Select(entry => entry.Type), roundTrip.Select(entry => entry.Type));
-        Assert.Equal(entries.Select(entry => entry.Size), roundTrip.Select(entry => entry.Size));
-    }
-#endif
 
     [Theory]
     [InlineData("skycd-json", "catalog.json")]
-#if MARKETPLACE_CONFORMANCE
-    [InlineData("skycd-html", "catalog.html")]
-    [InlineData("skycd-md", "catalog.md")]
-    [InlineData("skycd-toml", "catalog.toml")]
-    [InlineData("skycd-yaml", "catalog.yaml")]
-    [InlineData("skycd-yaml", "catalog.yml")]
-#endif
     public async Task ExportOnlyFormats_StillExportAndRejectReading(string format, string name)
     {
         var manager = new FileFormatManager(CreateProviders());
@@ -211,19 +160,6 @@ public sealed partial class FileFormatCompatibilityTests
             service.LoadAsync(path, (_, _) => true, new Progress<int>()));
     }
 
-#if MARKETPLACE_CONFORMANCE
-    [Fact]
-    public async Task WinCatalogCsv_ReadsAndImportsThroughFileFormatManager()
-    {
-        var manager = new FileFormatManager(CreateProviders());
-        var fixture = "wincatalog-standard-en.csv";
-        var fixturePath = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", fixture);
-        Assert.Equal("wincatalog-csv", manager.GetReaderFor(fixturePath).SupportedFormat.FormatId);
-        var entries = await ReadEntriesAsync(manager, fixturePath);
-        Assert.NotEmpty(entries);
-        CatalogImportTests.Persist(entries);
-    }
-#endif
 
     private static async Task<CatalogFileImport> ReadImportAsync(FileFormatManager manager, string path, string? formatId = null) =>
         await CatalogFileImport.ReadAsync(await manager.ReadCatalog(path, formatId), CancellationToken.None);
@@ -244,20 +180,5 @@ public sealed partial class FileFormatCompatibilityTests
     [
         LegacyAscdReaderFixture.CreateReader(),
         new NativeJsonExportFixture(),
-#if MARKETPLACE_CONFORMANCE
-        new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdPlugin(),
-        SkyCD.TestFixtures.LegacyCscdFixture.Create(),
-        new SkyCD.Plugin.FileFormat.Csv.Export.CsvCatalogPlugin(),
-        new SkyCD.Plugin.FileFormat.WinCatalog.Csv.WinCatalogCsvPlugin(),
-        new SkyCD.Plugin.FileFormat.Katalog.CsvIdx.KatalogCsvIdxPlugin(),
-        new SkyCD.Plugin.FileFormat.Yaml.Export.YamlCatalogPlugin(),
-        new SkyCD.Plugin.FileFormat.Toml.Export.TomlCatalogPlugin(),
-        new SkyCD.Plugin.FileFormat.Playlist.M3u.M3uCatalogPlugin(),
-        new SkyCD.Plugin.FileFormat.Playlist.Pls.PlsCatalogPlugin(),
-        new SkyCD.Plugin.FileFormat.Playlist.Xspf.XspfCatalogPlugin(),
-        new SkyCD.Plugin.FileFormat.Tar.TarArchiveIndexPlugin(),
-        new SkyCD.Plugin.FileFormat.Html.Export.HtmlCatalogExportPlugin(),
-        new SkyCD.Plugin.FileFormat.Markdown.Export.MarkdownCatalogExportPlugin(new TestTranslationRegistry())
-#endif
     ];
 }

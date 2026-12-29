@@ -8,12 +8,6 @@
         "resolved": "10.1.0",
         "contentHash": "SlYCIHnBYxINSUpR75SiM5JEmnx11pqT+Ac/C/fUqTTA0dLPl9eYzmFXKKuxmQhL3ZdTQl4PBD3YdAxAauaKLQ=="
       },
-      "JustyBase.UCanAccess.File": {
-        "type": "Direct",
-        "requested": "[1.1.0, )",
-        "resolved": "1.1.0",
-        "contentHash": "eX3SylY0N7VIgfR2DGtwdhdIHXxN5aa1HYJ7oU1qfvviB5WH2iT9CnXITiMRjrL32h/gnPIxtjJaFl8ol6Y5IQ=="
-      },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
         "requested": "[18.11.0, )",

@@ -5,35 +5,22 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.SDK.Database.Catalog.Items;
-#if MARKETPLACE_CONFORMANCE
-using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
-#endif
 using SkyCD.Plugin.Runtime.Managers;
-
 using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
 using Xunit;
 
-namespace SkyCD.LegacyFormats.Tests;
+namespace SkyCD.App.Tests;
 
 public sealed class LegacyFormatCancellationTests
 {
     [Theory]
-#if MARKETPLACE_CONFORMANCE
-    [InlineData("legacy-scd")]
-    [InlineData("legacy-cscd")]
-#endif
     [InlineData("advanced-skycd")]
     public async Task LegacyFormats_PropagateCancellationFromInsideReadAndWrite(string formatId)
     {
         var manager = new FileFormatManager(
         [
-            LegacyAscdReaderFixture.CreateReader(),
-#if MARKETPLACE_CONFORMANCE
-            new LegacyScdPlugin(),
-            LegacyCscdFixture.Create()
-#endif
+            LegacyAscdReaderFixture.CreateReader()
         ]);
         CatalogItem[] records =
         [

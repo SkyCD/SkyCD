@@ -11,9 +11,6 @@ using System.Collections.Generic;
 using System.IO;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
-#if MARKETPLACE_CONFORMANCE
-using System.IO.Compression;
-#endif
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -27,10 +24,6 @@ using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.SDK.FileFormats.Writing;
 
 
-#if MARKETPLACE_CONFORMANCE
-using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
-#endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
@@ -76,34 +69,6 @@ public sealed class CatalogLoadServiceTests
         }
     }
 
-#if MARKETPLACE_CONFORMANCE
-    [Fact]
-    public async Task SaveAndReopenCscdDoesNotAddLibraryRoot()
-    {
-        using var workspace = new TestWorkspace();
-        var source = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", "catalog-sample.cscd");
-        var formats = new FileFormatManager([LegacyCscdFixture.Create()]);
-        var loader = new CatalogLoadService(formats);
-        var saver = new CatalogSaveService(formats);
-        var entries = await ReadCatalog(source);
-        var initial = entries.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)).ToArray();
-        Assert.Contains(entries, entry => entry.Name == "Doom.exe");
-
-        for (var pass = 1; pass <= 2; pass++)
-        {
-            var destination = workspace.GetPath($"saved-{pass}.cscd");
-            Assert.True(await saver.SaveAsync(destination, entries, new FileFormatDataLossCollection(), confirmLoss: null));
-            entries = await ReadCatalog(destination);
-
-            Assert.DoesNotContain(entries, entry => entry.Name == "Library");
-            Assert.Equal(initial, entries.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
-        }
-
-        Task<System.Collections.Generic.IReadOnlyList<CatalogDocument>> ReadCatalog(string path) =>
-            loader.LoadWithFormatAsync(path, (payload, formatId, _) =>
-                CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId, () => { }), new RecordingProgress());
-    }
-#endif
 
     [Fact]
     public async Task Import_RejectsDuplicateJsonIdsBeforeCatalogReplacement()
@@ -132,130 +97,9 @@ public sealed class CatalogLoadServiceTests
         Assert.Contains("'record'", duplicate.Message);
     }
 
-#if MARKETPLACE_CONFORMANCE
-    [Theory]
-    [InlineData("binary-sample.scd")]
-    [InlineData("text-sample.scd")]
-    public async Task LoadAsync_ImportsLegacyCatalogAndBuildsPersistedTree(string file)
-    {
-        var service = new CatalogLoadService(new FileFormatManager([new LegacyScdBinaryPlugin(), new LegacyScdPlugin()]));
-        var progress = new RecordingProgress();
-        var count = await service.LoadAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", file), (payload, importing) =>
-        {
-            var documents = CatalogImportTests.Extract(payload!);
-            importing.Report(20);
-            CatalogImportTests.Persist(documents);
-            importing.Report(90);
-            return documents.Count;
-        }, progress);
-        Assert.Equal(4, count);
-        Assert.Equal(progress.Values.Order(), progress.Values);
-        Assert.Equal(100, progress.Values.Last());
-    }
-#endif
 
-#if MARKETPLACE_CONFORMANCE
-    [Fact]
-    public async Task LoadAsync_ReopensBothNewlySavedScdEncodings()
-    {
-        using var workspace = new TestWorkspace();
-        var formats = new FileFormatManager([new LegacyScdBinaryPlugin(), new LegacyScdPlugin()]);
-        var saver = new CatalogSaveService(formats);
-        var loader = new CatalogLoadService(formats);
-        var folder = new CatalogDocument { Id = "dir", Name = "Folder", Type = CatalogDocumentType.Folder };
-        var file = new CatalogDocument { Id = "file", ParentId = folder.Id, Name = "note.txt", Size = 24 };
 
-        foreach (var formatId in new[] { "legacy-scd", "legacy-scd-binary" })
-        {
-            var path = workspace.GetPath(formatId + ".scd");
-            Assert.True(await saver.SaveAsync(path, [folder, file], new FileFormatDataLossCollection(), confirmLoss: null, selectedFormatId: formatId));
 
-            var imported = await loader.LoadAsync(path, (payload, _) => CatalogImportTests.Extract(payload!),
-                new RecordingProgress());
-
-            Assert.Contains(imported, entry => entry.Name == "note.txt" && entry.Type == CatalogDocumentType.File);
-        }
-    }
-#endif
-
-#if MARKETPLACE_CONFORMANCE
-    [Theory]
-    [InlineData("legacy-scd", ".scd")]
-    [InlineData("legacy-cscd", ".cscd")]
-    public async Task SaveAndLoadLegacyText_KeepsSizeShapedRootAndNestedDirectoryNames(string formatId, string extension)
-    {
-        using var workspace = new TestWorkspace();
-        var path = workspace.GetPath("catalog" + extension);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
-        var media = new CatalogDocument { Id = "media", Name = "[1MB]", Type = CatalogDocumentType.Media };
-        var folder = new CatalogDocument
-        {
-            Id = "folder",
-            ParentId = media.Id,
-            Name = "[2MB]",
-            Type = CatalogDocumentType.Folder
-        };
-        var file = new CatalogDocument
-        {
-            Id = "file",
-            ParentId = folder.Id,
-            Name = "note.txt",
-            Type = CatalogDocumentType.File,
-            Size = 24
-        };
-
-        Assert.True(await new CatalogSaveService(formats).SaveAsync(path, [media, folder, file], new FileFormatDataLossCollection(),
-            confirmLoss: null, selectedFormatId: formatId));
-
-        var entries = await new CatalogLoadService(formats).LoadAsync(path,
-            (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
-        var importedMedia = Assert.Single(entries, entry => entry.Name == media.Name);
-        var importedFolder = Assert.Single(entries, entry => entry.Name == folder.Name);
-        var importedFile = Assert.Single(entries, entry => entry.Name == file.Name);
-        Assert.Equal(3, entries.Count);
-        Assert.Null(importedMedia.ParentId);
-        Assert.Equal(media.Type, importedMedia.Type);
-        Assert.Equal((importedMedia.Id, folder.Type), (importedFolder.ParentId, importedFolder.Type));
-        Assert.Equal((importedFolder.Id, file.Type, file.Size),
-            (importedFile.ParentId, importedFile.Type, importedFile.Size));
-    }
-#endif
-
-#if MARKETPLACE_CONFORMANCE
-    [Theory]
-    [InlineData(false, ".scd")]
-    [InlineData(true, ".cscd")]
-    public async Task LoadLegacyText_AcceptsHistoricalFileSizePrefixes(bool compressed, string extension)
-    {
-        using var workspace = new TestWorkspace();
-        var path = workspace.GetPath("catalog" + extension);
-        const string historicalText = """
-            [24 Bytes] C:\Games\whole-path.dat
-            C:\Games\[48 Bytes] last-segment.dat
-            """;
-        if (compressed)
-        {
-            await using var target = File.Create(path);
-            await using var deflate = new DeflateStream(target, CompressionLevel.Optimal);
-            await using var writer = new StreamWriter(deflate);
-            await writer.WriteAsync(historicalText);
-        }
-        else
-        {
-            await File.WriteAllTextAsync(path, historicalText);
-        }
-
-        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
-        var entries = await new CatalogLoadService(formats).LoadAsync(path,
-            (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
-        var folder = Assert.Single(entries, entry => entry.Name == "Games");
-        var wholePath = Assert.Single(entries, entry => entry.Name == "whole-path.dat");
-        var lastSegment = Assert.Single(entries, entry => entry.Name == "last-segment.dat");
-        Assert.Equal((folder.Id, CatalogDocumentType.File, 24L), (wholePath.ParentId, wholePath.Type, wholePath.Size));
-        Assert.Equal((folder.Id, CatalogDocumentType.File, 48L),
-            (lastSegment.ParentId, lastSegment.Type, lastSegment.Size));
-    }
-#endif
 
     [Fact]
     public async Task NewCatalog_ClearsTheWorkingCopy_AndSavesOnlyNewEntries()

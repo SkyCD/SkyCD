@@ -26,21 +26,7 @@
         <!-- The CLI discovers the fixture in an installed-style folder next to the test binary. -->
         <ItemGroup>
             <_CliTestPluginFiles Include="$(OutDir)SkyCD.Plugin.Sample.CatalogFixture.dll" PluginDirectory="SkyCD.Plugin.Sample.CatalogFixture"/>
-            <_CliTestPluginFiles Include="$(SkyCDMarketplaceTestPlugins)/%(MarketplaceTestPlugin.Identity)/**/*"
-                                 PluginDirectory="%(MarketplaceTestPlugin.Identity)"
-                                 Condition="'$(SkyCDMarketplaceTestPlugins)' != '' and '%(MarketplaceTestPlugin.Identity)' != 'SkyCD.Plugin.Feature.LicenseInventory'" />
         </ItemGroup>
         <Copy SourceFiles="@(_CliTestPluginFiles)" DestinationFolder="$(OutDir)Plugins\%(_CliTestPluginFiles.PluginDirectory)\%(RecursiveDir)" SkipUnchangedFiles="true"/>
     </Target>
-    <ItemGroup>
-        <MarketplaceTestPlugin Include="SkyCD.Plugin.Feature.LicenseInventory" />
-        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" />
-        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Csv.Export" />
-        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.LegacySkyCD" />
-        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Toml.Export" />
-        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Yaml.Export" />
-        <MarketplaceConformanceSource Include="AccountPluginDiscoveryTests.cs" />
-        <MarketplaceConformanceSource Include="CliMarketplaceExportTests.cs" />
-    </ItemGroup>
-    <Import Project="../MarketplaceConformance.targets" />
 </Project>
