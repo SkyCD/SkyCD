@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Core.Diagnostics;
 using SkyCD.Diagnostics.SystemMetrics;
 using Avalonia;
 using Avalonia.Controls;
@@ -23,6 +22,8 @@ public partial class AboutWindow : Window
     private const string AuthorContactUrl = "mailto:skycd@mekdrop.name";
     private readonly Action<string> openLink;
     private CancellationTokenSource? informationRequest;
+    private SystemMetricsSource? metrics;
+    private AboutDialogViewModel? metricsViewModel;
 
     private AboutDialogViewModel? subscribedViewModel;
     private bool isWindowOpen;
@@ -38,7 +39,7 @@ public partial class AboutWindow : Window
         Closed += OnClosed;
     }
 
-    internal bool IsSystemInfoSampling { get; private set; }
+    internal bool IsSystemInfoSampling => metrics is not null;
 
     internal void FitToOwnerScreen(Window owner)
     {
@@ -125,10 +126,10 @@ public partial class AboutWindow : Window
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (IsSystemInfoSampling)
+            if (ReferenceEquals(sender, metrics))
             {
-                subscribedViewModel?.ApplyCpuLoad(SystemMetricsCache.ReadCpuLoad());
-                subscribedViewModel?.RefreshProcessInfo();
+                metricsViewModel?.ApplyCpuLoad(e.Fraction);
+                metricsViewModel?.RefreshProcessInfo();
             }
         });
     }
@@ -137,36 +138,53 @@ public partial class AboutWindow : Window
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (IsSystemInfoSampling)
+            if (ReferenceEquals(sender, metrics))
             {
-                subscribedViewModel?.ApplyMemoryUsage(SystemMetricsCache.ReadMemoryUsage());
+                metricsViewModel?.ApplyMemoryUsage(e);
             }
         });
     }
 
-    private void UpdateMetricsSubscription()
+    private async void UpdateMetricsSubscription()
     {
-        var shouldSample = isWindowOpen && subscribedViewModel?.SelectedTabKey == AboutDialogViewModel.SystemInfoTabKey;
-        if (shouldSample != IsSystemInfoSampling)
+        var nextViewModel = isWindowOpen && subscribedViewModel?.SelectedTabKey == AboutDialogViewModel.SystemInfoTabKey
+            ? subscribedViewModel
+            : null;
+        if (ReferenceEquals(metricsViewModel, nextViewModel))
         {
-            IsSystemInfoSampling = shouldSample;
-            if (shouldSample)
-            {
-                SystemMetricsCache.Metrics.CpuLoadChanged += OnCpuLoadChanged;
-                SystemMetricsCache.Metrics.MemoryUsageChanged += OnMemoryUsageChanged;
-            }
-            else
-            {
-                SystemMetricsCache.Metrics.CpuLoadChanged -= OnCpuLoadChanged;
-                SystemMetricsCache.Metrics.MemoryUsageChanged -= OnMemoryUsageChanged;
-            }
+            return;
         }
 
-        if (shouldSample)
+        var previousMetrics = metrics;
+        if (previousMetrics is not null)
         {
-            subscribedViewModel?.ApplyCpuLoad(SystemMetricsCache.ReadCpuLoad());
-            subscribedViewModel?.ApplyMemoryUsage(SystemMetricsCache.ReadMemoryUsage());
-            subscribedViewModel?.RefreshProcessInfo();
+            previousMetrics.CpuLoadChanged -= OnCpuLoadChanged;
+            previousMetrics.MemoryUsageChanged -= OnMemoryUsageChanged;
+        }
+
+        metricsViewModel = nextViewModel;
+        metrics = null;
+        if (nextViewModel is not null)
+        {
+            nextViewModel.ApplyCpuLoad(null);
+            nextViewModel.ApplyMemoryUsage(null);
+            nextViewModel.RefreshProcessInfo();
+
+            metrics = new SystemMetricsSource(TimeSpan.FromSeconds(1));
+            metrics.CpuLoadChanged += OnCpuLoadChanged;
+            metrics.MemoryUsageChanged += OnMemoryUsageChanged;
+        }
+
+        if (previousMetrics is not null)
+        {
+            try
+            {
+                await previousMetrics.DisposeAsync();
+            }
+            catch (Exception exception)
+            {
+                Trace.TraceError("About metrics sampling failed: {0}", exception);
+            }
         }
     }
 

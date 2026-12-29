@@ -5,7 +5,7 @@ using SkyCD.App.DependencyInjection;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Catalog.Writing;
-using SkyCD.Core.Diagnostics;
+using SkyCD.Diagnostics.SystemMetrics;
 using SkyCD.Documents.Exceptions;
 using SkyCD.SDK.Sources;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
@@ -337,8 +337,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CatalogUndoManager? undoManager,
         IResolverContext menuActionServices)
     {
-        // Start collecting before the first desktop scan needs a CPU reading.
-        _ = SystemMetricsCache.Metrics;
         this.catalogRepository = catalogRepository as CatalogDocumentRepository
                                  ?? throw new InvalidOperationException(
                                      "Catalog repository must be CatalogDocumentRepository.");
@@ -1920,6 +1918,15 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var latestCpuLoad = 0d;
+        await using var metrics = traversal?.ConcurrencyMode == ScanConcurrencyMode.Automatic && files.Count > 1
+            ? new SystemMetricsSource(TimeSpan.FromSeconds(1))
+            : null;
+        if (metrics is not null)
+        {
+            metrics.CpuLoadChanged += (_, e) => Volatile.Write(ref latestCpuLoad, e.Fraction ?? 0);
+        }
+
         if (scannedMediaService is not null && hasMediaRoots)
         {
             progress?.ReportStage(LocalizationService.Current.Get(TextKeys.ReadingMediaMetadata));
@@ -1986,7 +1993,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var metadataWorkers = traversal is null
             ? 1
             : ScanConcurrencyResolver.ResolveMetadataWorkers(
-                traversal, Environment.ProcessorCount, SystemMetricsCache.ReadCpuLoad() ?? 0);
+                traversal, Environment.ProcessorCount, Volatile.Read(ref latestCpuLoad));
 
         if (metadataWorkers <= 1 || files.Count <= 1)
         {

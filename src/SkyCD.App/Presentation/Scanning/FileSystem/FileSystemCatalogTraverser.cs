@@ -12,7 +12,7 @@ using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Core.Diagnostics;
+using SkyCD.Diagnostics.SystemMetrics;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
@@ -850,6 +850,8 @@ internal sealed class FileSystemCatalogTraverser
     private sealed class ScanConcurrencySession : IDisposable
     {
         private readonly Timer? loadTimer;
+        private readonly SystemMetricsSource? metrics;
+        private double latestCpuLoad;
 
         public ScanConcurrencySession(ScanConcurrencyPlan plan, ScanOperationContext context)
         {
@@ -860,7 +862,8 @@ internal sealed class FileSystemCatalogTraverser
             if (context.Traversal.ConcurrencyMode == ScanConcurrencyMode.Automatic &&
                 interval > TimeSpan.Zero && plan.CeilingWorkers > 1)
             {
-                _ = SystemMetricsCache.Metrics;
+                metrics = new SystemMetricsSource(TimeSpan.FromSeconds(1));
+                metrics.CpuLoadChanged += OnCpuLoadChanged;
                 loadTimer = new Timer(
                     _ => SampleLoad(),
                     state: null,
@@ -877,7 +880,7 @@ internal sealed class FileSystemCatalogTraverser
         {
             try
             {
-                if (Controller.SampleLoad(SystemMetricsCache.ReadCpuLoad() ?? 0))
+                if (Controller.SampleLoad(Volatile.Read(ref latestCpuLoad)))
                 {
                     Limiter.NotifyLimitChanged();
                 }
@@ -888,6 +891,24 @@ internal sealed class FileSystemCatalogTraverser
             }
         }
 
-        public void Dispose() => loadTimer?.Dispose();
+        private void OnCpuLoadChanged(object? sender, CpuLoadChangedEventArgs e) =>
+            Volatile.Write(ref latestCpuLoad, e.Fraction ?? 0);
+
+        public void Dispose()
+        {
+            loadTimer?.Dispose();
+            if (metrics is not null)
+            {
+                metrics.CpuLoadChanged -= OnCpuLoadChanged;
+                try
+                {
+                    metrics.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException)
+                {
+                    // Load sampling must never break the scan.
+                }
+            }
+        }
     }
 }
