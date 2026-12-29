@@ -99,4 +99,13 @@
         <Content Include="Translations/Presentation/en-*.yaml" Link="Data/i18n/en/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <Content Include="Translations/Presentation/lt-*.yaml" Link="Data/i18n/lt/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
+    <Target Name="IncludePerformanceStatisticsLicense" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolvePackageAssets">
+        <ItemGroup>
+            <_PerformanceStatisticsRuntime Include="@(RuntimeCopyLocalItems->WithMetadataValue('NuGetPackageId', 'PerformanceStatistics')->WithMetadataValue('Filename', 'PerformanceStatistics'))" />
+            <None Include="@(_PerformanceStatisticsRuntime->'%(RootDir)%(Directory)../../LICENSE.md')"
+                  Link="third-party-licenses/PerformanceStatistics/LICENSE.md"
+                  CopyToOutputDirectory="PreserveNewest"
+                  CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
 </Project>

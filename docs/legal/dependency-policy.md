@@ -77,7 +77,9 @@ packages unless they bundle the dependency's files.
 
 The app release includes the notices required for the files it distributes, including files
 from transitive dependencies. NuGet license metadata identifies the license. The app release
-is responsible for including the corresponding notice in its output.
+is responsible for including the corresponding notice in its output. When the resolved
+package contains the required notice, copy it from the restored package into the
+release output. Keep a checked-in copy only when the package lacks the required notice.
 
 The CycloneDX SBOM from the `sbom` job is the input for maintaining
 `src/SkyCD.App/third-party-licenses/`. Use the resolved package version to identify the required
