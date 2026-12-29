@@ -19,7 +19,8 @@ namespace SkyCD.Plugin.Runtime.Configuration;
 /// Persists typed plugin settings in the shared main plugin table record, keeping each plugin isolated to
 /// its own document. Legacy string dictionaries remain readable for existing profiles and migrations.
 /// </summary>
-public sealed class PluginConfigurationStore(IRepository<PluginConfigurationDocument> repository)
+public sealed class PluginConfigurationStore(IRepository<PluginConfigurationDocument> repository,
+    Action<Action>? afterCommit = null)
 {
     private static readonly ConditionalWeakTable<Couchbase.Lite.Database, CollectionChangeSubscriptions<string>> Notifications = new();
     private CollectionChangeSubscriptions<string> NotificationsForDatabase => Notifications.GetOrCreateValue(repository.Collection.Database);
@@ -112,7 +113,7 @@ public sealed class PluginConfigurationStore(IRepository<PluginConfigurationDocu
             }
             beforeCommit();
         });
-        foreach (var id in changed) NotificationsForDatabase.Publish(this, id);
+        foreach (var id in changed) Publish(id);
     }
 
     public void ClearSettings(string pluginId)
@@ -125,7 +126,15 @@ public sealed class PluginConfigurationStore(IRepository<PluginConfigurationDocu
             SaveRaw(pluginId, new JsonObject());
             changed = true;
         });
-        if (changed) NotificationsForDatabase.Publish(this, pluginId);
+        if (changed) Publish(pluginId);
+    }
+
+    private void Publish(string pluginId)
+    {
+        if (afterCommit is null)
+            NotificationsForDatabase.Publish(this, pluginId);
+        else
+            afterCommit(() => NotificationsForDatabase.Publish(this, pluginId));
     }
 
     private JsonObject LoadRaw(string pluginId)

@@ -11,6 +11,14 @@ public sealed class CollectionChangeSubscriptions<T>
     private readonly object gate = new();
     private readonly List<WeakReference<EventHandler<T>>> subscribers = [];
 
+    internal bool HasSubscribers
+    {
+        get
+        {
+            lock (gate) return subscribers.Count != 0;
+        }
+    }
+
     public void Add(EventHandler<T> handler)
     {
         lock (gate) subscribers.Add(new(handler));

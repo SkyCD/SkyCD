@@ -11,6 +11,8 @@ using SkyCD.SDK.Database.Collections;
 using System.Collections;
 using Expression = System.Linq.Expressions.Expression;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using CblCollection = Couchbase.Lite.Collection;
 using CblDatabase = Couchbase.Lite.Database;
 
@@ -28,16 +30,19 @@ internal sealed class PluginTableRepository<TRecord, TId> : IPluginCollection<TR
     private readonly CblDatabase database;
     private readonly CblCollection collection;
     private readonly Func<bool>? isDisposed;
+    private readonly PluginStorageTransactions? transactions;
     private readonly Type implementationType;
     private readonly CollectionChangeSubscriptions<TRecord> notifications;
     private EventHandler<TRecord>? changed;
     private EventHandler<TRecord>? subscription;
 
-    private PluginTableRepository(CblDatabase database, CblCollection collection, string name, Func<bool>? isDisposed, Type? implementationType = null)
+    private PluginTableRepository(CblDatabase database, CblCollection collection, string name, Func<bool>? isDisposed,
+        Type? implementationType = null, PluginStorageTransactions? transactions = null)
     {
         this.database = database;
         this.collection = collection;
         this.isDisposed = isDisposed;
+        this.transactions = transactions;
         this.implementationType = implementationType ?? typeof(TRecord);
         Name = name;
         Provider = new PluginTableQueryProvider(this);
@@ -110,7 +115,7 @@ internal sealed class PluginTableRepository<TRecord, TId> : IPluginCollection<TR
                 removed.Add(item);
             }
         });
-        foreach (var item in removed) notifications.Publish(this, item);
+        foreach (var item in removed) Publish(item);
     }
     private static string DocumentId(TId id)
     {
@@ -123,12 +128,14 @@ internal sealed class PluginTableRepository<TRecord, TId> : IPluginCollection<TR
 
     Type IPluginTableQueryBackend.RecordType => typeof(TRecord);
 
-    internal static PluginTableRepository<TRecord, TId> Open(CblDatabase database, string pluginId, string name) =>
-        new(database, PluginStorageCollections.OpenPluginCollection<TId>(pluginId, database, name), name, null);
+    internal static PluginTableRepository<TRecord, TId> Open(CblDatabase database, string pluginId, string name,
+        PluginStorageTransactions transactions) =>
+        new(database, PluginStorageCollections.OpenPluginCollection<TId>(pluginId, database, name), name, null,
+            transactions: transactions);
 
     internal static PluginTableRepository<TRecord, TId> OpenTemporary(CblDatabase database, CblCollection collection,
-        string name, Func<bool> isDisposed) =>
-        new(database, collection, name, isDisposed);
+        string name, Func<bool> isDisposed, PluginStorageTransactions? transactions = null) =>
+        new(database, collection, name, isDisposed, transactions: transactions);
 
     internal static PluginTableRepository<TRecord, TId> OpenTemporary<TImplementation>(CblDatabase database,
         CblCollection collection, string name, Func<bool> isDisposed) where TImplementation : TRecord =>
@@ -170,7 +177,7 @@ internal sealed class PluginTableRepository<TRecord, TId> : IPluginCollection<TR
             collection.Save(document);
             return true;
         });
-        if (changed) notifications.Publish(this, ReadRecord(json.ToJsonString()));
+        if (changed && notifications.HasSubscribers) Publish(ReadRecord(json.ToJsonString()));
     }
 
     private bool Delete(TId id)
@@ -185,12 +192,32 @@ internal sealed class PluginTableRepository<TRecord, TId> : IPluginCollection<TR
             return record;
         });
         if (removed is null) return false;
-        notifications.Publish(this, removed);
+        Publish(removed);
         return true;
+    }
+
+    public Task<TResult> InTransactionAsync<TResult>(Func<CancellationToken, Task<TResult>> operation,
+        Func<Task>? onRollback = null, CancellationToken cancellationToken = default)
+    {
+        EnsureAvailable();
+        return (transactions ?? throw new NotSupportedException("This collection does not support transactions."))
+            .RunAsync(operation, onRollback, cancellationToken);
+    }
+
+    private void Publish(TRecord record)
+    {
+        if (!notifications.HasSubscribers)
+            return;
+
+        if (transactions is null)
+            notifications.Publish(this, record);
+        else
+            transactions.AfterCommit(() => notifications.Publish(this, record));
     }
 
     internal void EnsureAvailable()
     {
+        transactions?.EnsureAccess();
         if (isDisposed?.Invoke() == true)
         {
             throw new ObjectDisposedException(nameof(ITemporaryCollection<TRecord, TId>));
@@ -228,20 +255,20 @@ internal sealed class PluginTemporaryTableRepository<TRecord, TId> : ITemporaryC
     private bool disposed;
 
     private PluginTemporaryTableRepository(CblDatabase database, CblCollection collection, string collectionName,
-        string name)
+        string name, PluginStorageTransactions transactions)
     {
         this.database = database;
         this.collectionName = collectionName;
-        inner = PluginTableRepository<TRecord, TId>.OpenTemporary(database, collection, name, () => disposed);
+        inner = PluginTableRepository<TRecord, TId>.OpenTemporary(database, collection, name, () => disposed, transactions);
     }
 
     public string Name => inner.Name;
 
-    internal static PluginTemporaryTableRepository<TRecord, TId> Create(CblDatabase database, string pluginId, string name)
+    internal static PluginTemporaryTableRepository<TRecord, TId> Create(CblDatabase database, string pluginId, string name, PluginStorageTransactions transactions)
     {
         var collection = PluginStorageCollections.CreateTemporaryCollection(database, out var collectionName);
         _ = pluginId;
-        return new PluginTemporaryTableRepository<TRecord, TId>(database, collection, collectionName, name);
+        return new PluginTemporaryTableRepository<TRecord, TId>(database, collection, collectionName, name, transactions);
     }
 
     public event EventHandler<TRecord>? Changed { add => inner.Changed += value; remove => inner.Changed -= value; }
@@ -257,6 +284,10 @@ internal sealed class PluginTemporaryTableRepository<TRecord, TId> : ITemporaryC
     public bool Remove(TRecord record) => inner.Remove(record);
     public bool Contains(TRecord record) => inner.Contains(record);
     public void Clear() => inner.Clear();
+
+    public Task<TResult> InTransactionAsync<TResult>(Func<CancellationToken, Task<TResult>> operation,
+        Func<Task>? onRollback = null, CancellationToken cancellationToken = default) =>
+        inner.InTransactionAsync(operation, onRollback, cancellationToken);
 
     public void Dispose()
     {
