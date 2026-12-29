@@ -22,7 +22,6 @@ public partial class AboutWindow : Window
 
     private const string AuthorContactUrl = "mailto:skycd@mekdrop.name";
     private readonly Action<string> openLink;
-    private readonly DispatcherTimer processInfoTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private CancellationTokenSource? informationRequest;
 
     private AboutDialogViewModel? subscribedViewModel;
@@ -34,7 +33,6 @@ public partial class AboutWindow : Window
     {
         this.openLink = openLink;
         InitializeComponent();
-        processInfoTimer.Tick += (_, _) => subscribedViewModel?.RefreshProcessInfo();
         DataContextChanged += OnDataContextChanged;
         Opened += OnOpened;
         Closed += OnClosed;
@@ -129,7 +127,8 @@ public partial class AboutWindow : Window
         {
             if (IsSystemInfoSampling)
             {
-                subscribedViewModel?.ApplyCpuLoad(CachedCpuLoadSampler.ReadCpuLoad());
+                subscribedViewModel?.ApplyCpuLoad(SystemMetricsCache.ReadCpuLoad());
+                subscribedViewModel?.RefreshProcessInfo();
             }
         });
     }
@@ -140,7 +139,7 @@ public partial class AboutWindow : Window
         {
             if (IsSystemInfoSampling)
             {
-                subscribedViewModel?.ApplyMemoryUsage(CachedCpuLoadSampler.ReadMemoryUsage());
+                subscribedViewModel?.ApplyMemoryUsage(SystemMetricsCache.ReadMemoryUsage());
             }
         });
     }
@@ -153,22 +152,20 @@ public partial class AboutWindow : Window
             IsSystemInfoSampling = shouldSample;
             if (shouldSample)
             {
-                CachedCpuLoadSampler.Metrics.CpuLoadChanged += OnCpuLoadChanged;
-                CachedCpuLoadSampler.Metrics.MemoryUsageChanged += OnMemoryUsageChanged;
-                processInfoTimer.Start();
+                SystemMetricsCache.Metrics.CpuLoadChanged += OnCpuLoadChanged;
+                SystemMetricsCache.Metrics.MemoryUsageChanged += OnMemoryUsageChanged;
             }
             else
             {
-                CachedCpuLoadSampler.Metrics.CpuLoadChanged -= OnCpuLoadChanged;
-                CachedCpuLoadSampler.Metrics.MemoryUsageChanged -= OnMemoryUsageChanged;
-                processInfoTimer.Stop();
+                SystemMetricsCache.Metrics.CpuLoadChanged -= OnCpuLoadChanged;
+                SystemMetricsCache.Metrics.MemoryUsageChanged -= OnMemoryUsageChanged;
             }
         }
 
         if (shouldSample)
         {
-            subscribedViewModel?.ApplyCpuLoad(CachedCpuLoadSampler.ReadCpuLoad());
-            subscribedViewModel?.ApplyMemoryUsage(CachedCpuLoadSampler.ReadMemoryUsage());
+            subscribedViewModel?.ApplyCpuLoad(SystemMetricsCache.ReadCpuLoad());
+            subscribedViewModel?.ApplyMemoryUsage(SystemMetricsCache.ReadMemoryUsage());
             subscribedViewModel?.RefreshProcessInfo();
         }
     }

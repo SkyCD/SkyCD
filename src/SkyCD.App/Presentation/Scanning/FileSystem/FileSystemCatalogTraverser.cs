@@ -12,6 +12,7 @@ using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Diagnostics;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
@@ -859,8 +860,9 @@ internal sealed class FileSystemCatalogTraverser
             if (context.Traversal.ConcurrencyMode == ScanConcurrencyMode.Automatic &&
                 interval > TimeSpan.Zero && plan.CeilingWorkers > 1)
             {
+                _ = SystemMetricsCache.Metrics;
                 loadTimer = new Timer(
-                    _ => SampleLoad(context),
+                    _ => SampleLoad(),
                     state: null,
                     dueTime: interval,
                     period: interval);
@@ -871,11 +873,11 @@ internal sealed class FileSystemCatalogTraverser
 
         public ScanConcurrencyLimiter Limiter { get; }
 
-        private void SampleLoad(ScanOperationContext context)
+        private void SampleLoad()
         {
             try
             {
-                if (Controller.SampleLoad(context.CpuLoadSampler.Sample()))
+                if (Controller.SampleLoad(SystemMetricsCache.ReadCpuLoad() ?? 0))
                 {
                     Limiter.NotifyLimitChanged();
                 }

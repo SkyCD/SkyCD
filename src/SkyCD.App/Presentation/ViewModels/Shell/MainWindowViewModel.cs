@@ -243,7 +243,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     // model closes so a recount cannot write into a repository the catalog owner has already released.
     private readonly CancellationTokenSource sizeMaintenanceLifetime = new();
 
-    private readonly ICpuLoadSampler cpuLoadSampler = new CachedCpuLoadSampler();
     private readonly object viewRefreshLock = new();
     private Func<string, string, Task<bool>>? deleteConfirmation;
     internal Func<string, string, Task<bool>>? DeleteConfirmation => deleteConfirmation;
@@ -338,6 +337,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CatalogUndoManager? undoManager,
         IResolverContext menuActionServices)
     {
+        // Start collecting before the first desktop scan needs a CPU reading.
+        _ = SystemMetricsCache.Metrics;
         this.catalogRepository = catalogRepository as CatalogDocumentRepository
                                  ?? throw new InvalidOperationException(
                                      "Catalog repository must be CatalogDocumentRepository.");
@@ -1985,7 +1986,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var metadataWorkers = traversal is null
             ? 1
             : ScanConcurrencyResolver.ResolveMetadataWorkers(
-                traversal, Environment.ProcessorCount, cpuLoadSampler.Sample());
+                traversal, Environment.ProcessorCount, SystemMetricsCache.ReadCpuLoad() ?? 0);
 
         if (metadataWorkers <= 1 || files.Count <= 1)
         {

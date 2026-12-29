@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using SkyCD.Core.Diagnostics;
 using SkyCD.Documents;
 using SkyCD.Presentation.Operations;
 
@@ -22,14 +21,12 @@ public sealed class ScanOperationContext : IDisposable
         ScanTraversalOptions? traversal = null,
         IOperationProgress? progress = null,
         CancellationToken cancellationToken = default,
-        IScanFileSystem? fileSystem = null,
-        ICpuLoadSampler? cpuLoadSampler = null)
+        IScanFileSystem? fileSystem = null)
     {
         Traversal = traversal ?? ScanTraversalOptions.Default;
         Progress = progress;
         Statistics = new ScanTraversalStatistics();
         FileSystem = fileSystem ?? new RealScanFileSystem();
-        CpuLoadSampler = cpuLoadSampler ?? new CachedCpuLoadSampler();
 
         if (Traversal.OperationTimeout is { } timeout && timeout > TimeSpan.Zero)
         {
@@ -51,9 +48,6 @@ public sealed class ScanOperationContext : IDisposable
     public ScanTraversalStatistics Statistics { get; }
 
     public IScanFileSystem FileSystem { get; }
-
-    /// <summary>Machine-wide CPU sampler used by the adaptive worker pool.</summary>
-    public ICpuLoadSampler CpuLoadSampler { get; }
 
     public CancellationToken CancellationToken { get; }
 
