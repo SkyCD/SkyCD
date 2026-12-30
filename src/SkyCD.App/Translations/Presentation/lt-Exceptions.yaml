@@ -8,5 +8,4 @@ exceptions:
         media_drive_inaccessible_exception: "Įrenginys „{0}“ nepasiekiamas, nes jo šakninio katalogo nėra arba jis nepasiekiamas."
         media_drive_not_found_exception: "Nepavyko rasti nurodyto įrenginio „{0}“."
         media_drive_not_ready_exception: "Įrenginys „{0}“ neparuoštas arba laikmena išstumta."
-        saved_search_exception: "Išsaugota paieška sugadinta arba nepalaikoma. Redaguokite arba ištrinkite ją ir sukurkite iš naujo."
         scan_retry_exhausted_exception: "Nuskaitymo veiksmas „{0}“ nepavyko po {1} band. Kelias: „{2}“."

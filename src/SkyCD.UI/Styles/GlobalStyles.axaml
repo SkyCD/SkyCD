@@ -56,7 +56,7 @@
     </Style>
 
     <!--
-        Dense legacy-parity dialogs (Add to List, Collections, Advanced Find) opt into the caption
+        Dense legacy-parity dialogs opt into the caption
         scale on the window instead of re-declaring font family and size per control.
     -->
     <Style Selector="Window.compact TextBlock">
