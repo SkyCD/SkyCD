@@ -99,7 +99,7 @@ public sealed class MediaScanningIntegrationTests : IDisposable
             IncludeSubfolders: true);
 
         // 4. Add through the same scan and import pipeline as the add dialog.
-        var progress = new AddingProgressDialogViewModel { SourceKind = AddingProgressSourceKind.Media, CanCancel = true };
+        var progress = new AddingProgressDialogViewModel { CanCancel = true };
         var pipeline = new CatalogAddPipeline(viewModel, progress, () => true);
         var added = await pipeline.RunAsync(token => pipeline.ScanAndImportAsync(
             (reporter, cancellation) => scanner.ScanDetailed(scanOptions, reporter, cancellation),

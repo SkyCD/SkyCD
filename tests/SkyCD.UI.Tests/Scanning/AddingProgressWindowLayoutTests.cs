@@ -446,11 +446,7 @@ public sealed class AddingProgressWindowLayoutTests
 
     private static AddingProgressDialogViewModel CreateViewModel()
     {
-        var viewModel = new AddingProgressDialogViewModel
-        {
-            CanCancel = true,
-            SourceKind = AddingProgressSourceKind.Folder
-        };
+        var viewModel = new AddingProgressDialogViewModel { CanCancel = true };
         viewModel.ReportStage("Reading source file...", stagePercentage: 25, overallPercentage: 25);
         viewModel.ReportLog(OperationLogLevel.ItemProcessed, "Processed item", itemPath: "/source/item");
         return viewModel;

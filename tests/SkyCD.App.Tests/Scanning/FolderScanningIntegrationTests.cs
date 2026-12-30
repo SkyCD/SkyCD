@@ -46,7 +46,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         var parentId = viewModel.ResolveAddToListParentId(
             AddToListTargetPlacement.SelectedFolder, null);
         var scanOptions = new FolderScanOptions(scanTestDirectory, TargetParentId: parentId);
-        var progress = new AddingProgressDialogViewModel { SourceKind = AddingProgressSourceKind.Folder, CanCancel = true };
+        var progress = new AddingProgressDialogViewModel { CanCancel = true };
         var pipeline = new CatalogAddPipeline(viewModel, progress, () => true);
         var added = await pipeline.RunAsync(token => pipeline.ScanAndImportAsync((reporter, cancellation) =>
         {
@@ -79,7 +79,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         using var provider = new Container();
         HostDatabaseSetup.RegisterServices(provider);
         using var viewModel = MainWindowViewModel.CreateNewCatalog(provider.Resolve<RepositoryManager>());
-        var progress = new AddingProgressDialogViewModel { SourceKind = AddingProgressSourceKind.Folder, CanCancel = true };
+        var progress = new AddingProgressDialogViewModel { CanCancel = true };
         var targetIsCurrent = true;
         var pipeline = new CatalogAddPipeline(viewModel, progress, () => targetIsCurrent);
         var scanned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

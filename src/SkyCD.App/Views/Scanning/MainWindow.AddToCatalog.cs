@@ -25,22 +25,14 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
-    private void TrackAddingDialog(AddingProgressDialogViewModel progressVm) => openAddingDialogs.Add(progressVm);
-
-    private void UntrackAddingDialog(AddingProgressDialogViewModel progressVm) => openAddingDialogs.Remove(progressVm);
-
-    /// <summary>
-    /// Leaves the log open on errors or when the caller requests it.
-    /// </summary>
-    private void FinishAddingDialog(AddingProgressDialogViewModel progressVm, AddingProgressWindow progressDialog,
-        bool keepLogOpen = false)
+    private void FinishAddingDialog(AddingProgressDialogViewModel progressVm, AddingProgressWindow progressDialog)
     {
         progressVm.FlushPendingReports();
         progressVm.FinishCancellation();
-        UntrackAddingDialog(progressVm);
+        openAddingDialogs.Remove(progressVm);
         progressDialog.ClearTaskbarProgress();
 
-        if (keepLogOpen || progressVm.HasErrors)
+        if (progressVm.HasErrors)
         {
             progressVm.IsCloseMode = true;
             return;
@@ -349,40 +341,30 @@ public partial class MainWindow
             return;
         }
 
-        var sourceKind = source.SourceMode switch
-        {
-            AddToListSourceMode.Media => AddingProgressSourceKind.Media,
-            AddToListSourceMode.Folder => AddingProgressSourceKind.Folder,
-            AddToListSourceMode.Internet => AddingProgressSourceKind.Internet,
-            _ => throw new ArgumentOutOfRangeException(nameof(source.SourceMode))
-        };
         var options = LoadAppOptions();
         var drivePath = source.SelectedDrive?.RootDirectory ?? source.SelectedDrive?.Name ?? string.Empty;
-        var progress = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
-        {
-            CanCancel = true,
-            SourceKind = sourceKind
-        };
+        var progress = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger) { CanCancel = true };
         var dialog = new AddingProgressWindow { DataContext = progress };
         var pipeline = new CatalogAddPipeline(vm, progress, canAddToTarget);
 
-        TrackAddingDialog(progress);
+        openAddingDialogs.Add(progress);
         bool completed;
         try
         {
             dialog.Show(this);
-            completed = await pipeline.RunAsync(token => sourceKind switch
+            completed = await pipeline.RunAsync(token => source.SourceMode switch
             {
-                AddingProgressSourceKind.Media => ScanMediaAsync(pipeline, source, options, drivePath, parentId, token),
-                AddingProgressSourceKind.Folder => ScanFolderAsync(pipeline, source, options, parentId, token),
-                _ => pipeline.PublishLiveSourceAsync(cancellationToken =>
+                AddToListSourceMode.Media => ScanMediaAsync(pipeline, source, options, drivePath, parentId, token),
+                AddToListSourceMode.Folder => ScanFolderAsync(pipeline, source, options, parentId, token),
+                AddToListSourceMode.Internet => pipeline.PublishLiveSourceAsync(cancellationToken =>
                 {
                     var internet = source.SelectedInternetSource!;
                     return ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(internet.LiveSource,
                         generation, parentId, source.MediaName.Trim(), internet.FolderType,
                         source.AcceptedLiveInternetSettings!, physicalRoot: null, App.GetLiveSources(pluginManager),
                         cancellationToken);
-                }, token)
+                }, token),
+                _ => throw new ArgumentOutOfRangeException(nameof(source.SourceMode))
             });
         }
         finally

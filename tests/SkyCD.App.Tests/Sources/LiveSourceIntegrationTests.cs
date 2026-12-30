@@ -281,7 +281,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         using var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
         (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         var area = await source.CreateConfigurationAreaAsync("test.feed", null, parentId, null);
-        var progress = new AddingProgressDialogViewModel { SourceKind = AddingProgressSourceKind.Internet, CanCancel = true };
+        var progress = new AddingProgressDialogViewModel { CanCancel = true };
         var pipeline = new CatalogAddPipeline(viewModel, progress, () => true);
 
         var added = await pipeline.RunAsync(token => pipeline.PublishLiveSourceAsync(cancellation =>

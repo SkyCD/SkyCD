@@ -109,8 +109,6 @@ message:
     failed_to_export_catalog_staging_details: "„SkyCD“ negalėjo pakartoti eksporto administratoriaus teisėmis, nes nepavyko sukurti laikinojo failo aplanke {0}. Sistemos klaida: {1}"
     catalog_write_low_integrity: "„SkyCD“ veikia žemu „Windows“ vientisumo lygiu, todėl negali įrašyti į įprastus aplankus. Paleiskite „SkyCD“ versiją iš įprasto aplanko už apribotos darbo srities ribų arba pasirinkite aplanką, į kurį ši programa gali įrašyti."
     failed_to_export_catalog_no_export_format_check_plugin_settings: "Nepavyko eksportuoti katalogo: nėra eksporto formato. Patikrinkite papildinių nuostatas."
-    reading_directory_from_remote_server: "Skaitomas aplankas iš nuotolinio serverio..."
-    reading_source_folder: "Skaitomas šaltinio aplankas..."
     reading_media_metadata: "Skaitomi laikmenos metaduomenys..."
     select_plug_in_directory: "Pasirinkite papildinių aplanką"
     unknown_author: "Nežinomas autorius"
