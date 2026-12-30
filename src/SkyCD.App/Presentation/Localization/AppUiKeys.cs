@@ -371,14 +371,6 @@ public static class AppUiKeys
     public const string QuickFind = "core.window.general.quick_find";
     public const string WholeCatalog = "core.window.general.whole_catalog";
     public const string OpenResult = "core.window.general.open_result";
-    public const string Tags = "core.window.general.tags";
-    public const string ManageTags = "core.window.general.manage_tags";
-    public const string NewTag = "core.window.general.new_tag";
-    public const string TagName = "core.window.general.tag_name";
-    public const string RenameTag = "core.window.general.rename_tag";
-    public const string MergeTags = "core.window.general.merge_tags";
-    public const string MergeInto = "core.window.general.merge_into";
-    public const string DeleteTag = "core.window.general.delete_tag";
     public const string ShowItems = "core.window.general.show_items";
     public const string AssignedItems = "core.window.general.assigned_items";
     public const string Collections = "core.window.general.collections";

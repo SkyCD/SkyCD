@@ -719,12 +719,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Opens the tag repository on the catalog database without changing the
-    /// view-model constructor surface: persistence tests construct this type
-    /// through a fixed-arity private constructor, so new services must be wired
-    /// internally rather than as extra parameters.
-    /// </summary>
-    /// <summary>
     /// Builds the background-sync traversal policy from persisted scan settings, opening the
     /// sibling repositories on the catalog database for the active catalog.
     /// </summary>
