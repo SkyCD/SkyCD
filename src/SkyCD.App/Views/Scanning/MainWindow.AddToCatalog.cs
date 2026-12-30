@@ -21,6 +21,7 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Sources.Live;
+using SkyCD.UI.Controls.Tree;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
@@ -148,7 +149,7 @@ public partial class MainWindow
         if (hit is not null)
         {
             if (IsWithin(hit, MainTreeView) &&
-                FindAncestor<CatalogTreeItem>(hit) is { DataContext: BrowserTreeNode node } treeItem)
+                FindAncestor<VirtualizingTreeItem>(hit) is { DataContext: BrowserTreeNode node } treeItem)
             {
                 container = treeItem;
                 destination = DropDestination.FromTreeNode(node.Key, node.Title);
@@ -172,6 +173,14 @@ public partial class MainWindow
         dropDestination = destination;
         // The chip names the implicit parent only when no visible container is highlighted.
         DropHint.IsVisible = container is null;
+    }
+
+    private void OnTreeContainerClearing(object? sender, ContainerClearingEventArgs e)
+    {
+        if (ReferenceEquals(dropTargetContainer, e.Container))
+        {
+            ClearDropFeedback(clearDragDrives: false);
+        }
     }
 
     private void ClearDropFeedback(bool clearDragDrives)

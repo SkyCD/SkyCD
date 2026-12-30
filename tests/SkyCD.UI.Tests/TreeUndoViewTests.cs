@@ -17,12 +17,13 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Controls.Tree;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
 
 /// <summary>
-/// Reproduces catalog undo through the real <see cref="CatalogTreeView"/> wiring, because the view model can report a
+/// Reproduces catalog undo through the real <see cref="VirtualizingTreeView"/> wiring, because the view model can report a
 /// restored subtree while the pane the user is looking at stays unchanged.
 /// </summary>
 public sealed class TreeUndoViewTests : IDisposable
@@ -180,7 +181,7 @@ public sealed class TreeUndoViewTests : IDisposable
         window.Close();
     }
 
-    private static bool IsContainerRealized(CatalogTreeView treeView, BrowserTreeNode node) =>
+    private static bool IsContainerRealized(VirtualizingTreeView treeView, BrowserTreeNode node) =>
         treeView.ContainerFromItem(node) is not null;
 
     /// <summary>
@@ -206,7 +207,7 @@ public sealed class TreeUndoViewTests : IDisposable
         library!.IsExpanded = false;
         Dispatcher.UIThread.RunJobs();
 
-        var libraryContainer = treeView.ContainerFromItem(library) as CatalogTreeItem;
+        var libraryContainer = treeView.ContainerFromItem(library) as VirtualizingTreeItem;
         Assert.NotNull(libraryContainer);
         Assert.False(library.IsExpanded);
 
@@ -218,7 +219,7 @@ public sealed class TreeUndoViewTests : IDisposable
 
         var movies = FindNode(viewModel, "movies");
         Assert.NotNull(movies);
-        var moviesContainer = treeView.ContainerFromItem(movies) as CatalogTreeItem;
+        var moviesContainer = treeView.ContainerFromItem(movies) as VirtualizingTreeItem;
         Assert.NotNull(moviesContainer);
 
         treeView.SelectedItem = movies;
@@ -230,9 +231,9 @@ public sealed class TreeUndoViewTests : IDisposable
         window.Close();
     }
 
-    private static CatalogTreeView BuildTreeView(MainWindowViewModel viewModel)
+    private static VirtualizingTreeView BuildTreeView(MainWindowViewModel viewModel)
     {
-        var treeView = new CatalogTreeView
+        var treeView = new VirtualizingTreeView
         {
             Roots = viewModel.TreeNodes,
             AutoScrollToSelectedItem = true,

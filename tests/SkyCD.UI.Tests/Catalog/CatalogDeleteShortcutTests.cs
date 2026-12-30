@@ -17,6 +17,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.UI.Dialogs;
+using SkyCD.UI.Controls.Tree;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -51,11 +52,11 @@ public sealed class CatalogDeleteShortcutTests
             vm.SelectedTreeNode = target;
             Dispatcher.UIThread.RunJobs();
 
-            var tree = window.FindControl<CatalogTreeView>("MainTreeView")!;
+            var tree = window.FindControl<VirtualizingTreeView>("MainTreeView")!;
             var browser = window.FindControl<BrowserItemsView>("MainBrowserItemsView")!;
             if (treeFocused)
             {
-                var row = Assert.IsType<CatalogTreeItem>(tree.ContainerFromItem(target));
+                var row = Assert.IsType<VirtualizingTreeItem>(tree.ContainerFromItem(target));
                 Assert.True(row.Focus());
             }
             else

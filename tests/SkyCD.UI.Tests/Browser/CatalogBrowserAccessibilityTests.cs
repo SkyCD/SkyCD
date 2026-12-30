@@ -8,6 +8,7 @@ using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Grids;
+using SkyCD.UI.Controls.Tree;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -45,7 +46,7 @@ public sealed class CatalogBrowserAccessibilityTests
     {
         var arrival = new BrowserTreeNode("arrival", "Arrival.mkv", string.Empty);
         var movies = new BrowserTreeNode("movies", "Movies", string.Empty, [arrival]);
-        var tree = new CatalogTreeView
+        var tree = new VirtualizingTreeView
         {
             Roots = new[] { movies },
             ItemTemplate = new FuncDataTemplate<BrowserTreeNode>((node, _) => new TextBlock { Text = node.Title })
@@ -56,7 +57,7 @@ public sealed class CatalogBrowserAccessibilityTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var folder = Assert.IsType<CatalogTreeItem>(tree.ContainerFromItem(movies));
+            var folder = Assert.IsType<VirtualizingTreeItem>(tree.ContainerFromItem(movies));
             var peer = ControlAutomationPeer.CreatePeerForElement(folder);
             Assert.Equal(AutomationControlType.TreeItem, peer.GetAutomationControlType());
             Assert.Equal("Movies", peer.GetName());
@@ -66,7 +67,7 @@ public sealed class CatalogBrowserAccessibilityTests
             expand.Expand();
             Dispatcher.UIThread.RunJobs();
 
-            var child = Assert.IsType<CatalogTreeItem>(tree.ContainerFromItem(arrival));
+            var child = Assert.IsType<VirtualizingTreeItem>(tree.ContainerFromItem(arrival));
             Assert.Equal("Arrival.mkv", ControlAutomationPeer.CreatePeerForElement(child).GetName());
 
         }

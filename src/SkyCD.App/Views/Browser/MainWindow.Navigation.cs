@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Lists;
+using SkyCD.UI.Controls.Tree;
 
 namespace SkyCD.App.Views;
 
@@ -35,7 +36,7 @@ public partial class MainWindow
     {
         Dispatcher.UIThread.InvokeAsync(() =>
         {
-            var treeView = this.FindControl<CatalogTreeView>("MainTreeView");
+            var treeView = this.FindControl<VirtualizingTreeView>("MainTreeView");
             if (treeView is null || subscribedViewModel is null)
             {
                 return;
@@ -56,7 +57,7 @@ public partial class MainWindow
                 return;
             }
 
-            var treeView = this.FindControl<CatalogTreeView>("MainTreeView");
+            var treeView = this.FindControl<VirtualizingTreeView>("MainTreeView");
             if (treeView is null || subscribedViewModel?.SelectedTreeNode is not { IsRenaming: true } node)
             {
                 return;
@@ -134,7 +135,7 @@ public partial class MainWindow
 
     private void OnTreeContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is not CatalogTreeView treeView || subscribedViewModel is null)
+        if (sender is not VirtualizingTreeView treeView || subscribedViewModel is null)
         {
             return;
         }
@@ -146,7 +147,7 @@ public partial class MainWindow
         }
 
         var hit = treeView.InputHitTest(point) as Visual;
-        var treeViewItem = FindAncestor<CatalogTreeItem>(hit);
+        var treeViewItem = FindAncestor<VirtualizingTreeItem>(hit);
         if (treeViewItem?.DataContext is BrowserTreeNode node)
         {
             subscribedViewModel.ActivePane = ActivePane.Tree;
@@ -159,7 +160,7 @@ public partial class MainWindow
 
     private void AttachPaneFocusHandlers()
     {
-        var treeView = this.FindControl<CatalogTreeView>("MainTreeView");
+        var treeView = this.FindControl<VirtualizingTreeView>("MainTreeView");
         if (treeView is not null)
         {
             treeView.AddHandler(InputElement.PointerPressedEvent, (_, _) =>
@@ -261,7 +262,7 @@ public partial class MainWindow
             return null;
         }
 
-        var treeView = this.FindControl<CatalogTreeView>("MainTreeView");
+        var treeView = this.FindControl<VirtualizingTreeView>("MainTreeView");
         if (treeView is not null && (visual == treeView || treeView.IsVisualAncestorOf(visual)))
         {
             return ActivePane.Tree;

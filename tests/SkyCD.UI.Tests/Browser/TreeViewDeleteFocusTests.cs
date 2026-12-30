@@ -9,6 +9,7 @@ using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Tree;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -25,7 +26,7 @@ public class TreeViewDeleteFocusTests
         var menuBar = new Menu();
         menuBar.Items.Add(new MenuItem { Header = "File" });
 
-        var treeView = new CatalogTreeView
+        var treeView = new VirtualizingTreeView
         {
             Roots = viewModel.TreeNodes,
             ItemTemplate = new FuncDataTemplate<BrowserTreeNode>((node, _) => new TextBlock { Text = node?.Title })
@@ -43,8 +44,8 @@ public class TreeViewDeleteFocusTests
         var rootNode = viewModel.TreeNodes.Single();
         var moviesNode = rootNode.Children.Single(node => node.Key == "movies");
         var musicNode = rootNode.Children.Single(node => node.Key == "music");
-        var moviesContainer = Assert.IsType<CatalogTreeItem>(treeView.ContainerFromItem(moviesNode));
-        var musicContainerBefore = Assert.IsType<CatalogTreeItem>(treeView.ContainerFromItem(musicNode));
+        var moviesContainer = Assert.IsType<VirtualizingTreeItem>(treeView.ContainerFromItem(moviesNode));
+        var musicContainerBefore = Assert.IsType<VirtualizingTreeItem>(treeView.ContainerFromItem(musicNode));
 
         moviesContainer.Focus();
         Dispatcher.UIThread.RunJobs();
@@ -61,7 +62,7 @@ public class TreeViewDeleteFocusTests
         Assert.False(moviesContainer.IsAttachedToVisualTree());
 
         // The neighbour keeps the container it already had, which is what gives focus somewhere to land.
-        var musicContainerAfter = Assert.IsType<CatalogTreeItem>(treeView.ContainerFromItem(musicNode));
+        var musicContainerAfter = Assert.IsType<VirtualizingTreeItem>(treeView.ContainerFromItem(musicNode));
         Assert.Same(musicContainerBefore, musicContainerAfter);
 
         // This is what MainWindow.OnFocusTreeRequested does once the delete completes.
