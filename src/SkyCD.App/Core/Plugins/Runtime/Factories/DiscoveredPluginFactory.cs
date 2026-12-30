@@ -1,7 +1,6 @@
 using NuGet.Versioning;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Reflection;
@@ -11,14 +10,11 @@ using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Database.ActionLog;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.MimeTypes;
-
-using SkyCD.SDK.UI.Configuration;
 using SkyCD.SDK.UI.Catalog.Columns;
 using SkyCD.SDK.Database.Catalog.Properties.Security;
 using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.SDK.Scanning.Metadata.Gathering;
-using SkyCD.SDK.UI.Menu;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -34,7 +30,6 @@ using SkyCD.SDK.UI.Exceptions;
 using SkyCD.SDK.Attributes;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
-using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Hosting;
 using PackageDiscoveryFactory = SkyCD.Runtime.PluginMarketplace.Factories.DiscoveredPluginFactory;

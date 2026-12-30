@@ -9,12 +9,10 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
-using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.SDK.Database.MimeTypes;
-using SkyCD.SDK.Database.Catalog;
 using SkyCD.Documents;
 using Xunit;
 

@@ -8,7 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;

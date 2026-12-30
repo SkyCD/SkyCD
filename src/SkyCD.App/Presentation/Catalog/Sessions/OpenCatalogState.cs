@@ -1,14 +1,10 @@
 using System;
-using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;
-using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Attributes;
 using SkyCD.Documents;
-using SkyCD.Documents.Repository;
 
 namespace SkyCD.Presentation.Catalog;
 

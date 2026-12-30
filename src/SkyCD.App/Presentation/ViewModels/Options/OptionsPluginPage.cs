@@ -1,12 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.UI.Configuration;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;

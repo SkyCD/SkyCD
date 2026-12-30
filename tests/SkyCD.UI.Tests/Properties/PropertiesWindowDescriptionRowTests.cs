@@ -16,7 +16,6 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
-using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;

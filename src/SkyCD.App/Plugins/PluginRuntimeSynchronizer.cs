@@ -10,7 +10,6 @@ using SkyCD.App.DependencyInjection;
 using SkyCD.App.DependencyInjection.Scopes;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.BackgroundServices;
-using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;

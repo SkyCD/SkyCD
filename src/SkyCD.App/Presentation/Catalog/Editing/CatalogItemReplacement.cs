@@ -6,7 +6,6 @@ using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Writing;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
-using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.ViewModels;
 

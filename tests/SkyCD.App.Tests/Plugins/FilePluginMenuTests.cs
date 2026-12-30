@@ -3,7 +3,6 @@ using System;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;

@@ -4,7 +4,6 @@ using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.Documents;
-using SkyCD.Documents.Repository;
 using Xunit;
 
 namespace SkyCD.App.Tests;

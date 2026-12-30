@@ -3,7 +3,6 @@ using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using SkyCD.App.Views;
-using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 using Xunit;

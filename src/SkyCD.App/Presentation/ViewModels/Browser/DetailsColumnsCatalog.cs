@@ -6,7 +6,6 @@ using Avalonia.Layout;
 using SkyCD.Documents;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.Presentation.Localization;
-using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 

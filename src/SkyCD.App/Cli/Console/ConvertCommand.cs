@@ -1,6 +1,4 @@
-using System;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Core.Catalog.FileFormats;
@@ -10,9 +8,7 @@ using SkyCD.App.DependencyInjection;
 using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 using SkyCD.Cli.Execution;
 using SkyCD.Extensions.CommandDotNet.Output;
-using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.Console;
-using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Localization;
 
 namespace SkyCD.Cli.Console;

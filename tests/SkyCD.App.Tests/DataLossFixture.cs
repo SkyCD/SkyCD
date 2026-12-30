@@ -1,4 +1,3 @@
-using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.SDK.FileFormats.DataLoss;
 
 namespace SkyCD.App.Tests;

@@ -12,7 +12,6 @@ using Avalonia.Threading;
 using DryIoc;
 using SkyCD.App.Views;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;

@@ -9,7 +9,6 @@ using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Security;

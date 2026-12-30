@@ -17,7 +17,6 @@ using SkyCD.Cli;
 using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 using SkyCD.App.Views;
 using SkyCD.Logging;
-using SkyCD.Presentation.Operations;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App;

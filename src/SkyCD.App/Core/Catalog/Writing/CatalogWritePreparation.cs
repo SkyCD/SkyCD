@@ -1,7 +1,6 @@
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

@@ -11,7 +11,6 @@ using Avalonia.Controls;
 using Couchbase.Lite;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.App.DependencyInjection;
 using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;

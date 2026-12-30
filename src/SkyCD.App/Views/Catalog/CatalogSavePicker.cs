@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using Avalonia.Platform.Storage;
-using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.FileFormats;
 
 namespace SkyCD.App.Views;

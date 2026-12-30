@@ -6,8 +6,6 @@ using SkyCD.Core.Catalog.Writing;
 using Couchbase.Lite;
 using SkyCD.Documents.Collections;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Scanning;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 
 namespace SkyCD.Presentation.MediaCache;

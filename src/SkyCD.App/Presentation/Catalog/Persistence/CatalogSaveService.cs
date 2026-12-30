@@ -12,7 +12,6 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Database.Catalog;
 

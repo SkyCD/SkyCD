@@ -5,7 +5,6 @@ using SkyCD.Core.Catalog.Persistence;
 using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
 
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;

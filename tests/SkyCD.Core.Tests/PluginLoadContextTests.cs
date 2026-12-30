@@ -2,7 +2,6 @@ using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.Assembli
 using NuGet.Versioning;
 using System;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
@@ -10,7 +9,6 @@ using Couchbase.Lite;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
-using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Hosting;

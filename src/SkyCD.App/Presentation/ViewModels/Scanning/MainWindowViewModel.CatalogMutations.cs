@@ -8,12 +8,8 @@ using SkyCD.Core.Catalog.Writing;
 using Avalonia.Threading;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
-using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Exceptions;
 
 using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.Database.Catalog.Properties;

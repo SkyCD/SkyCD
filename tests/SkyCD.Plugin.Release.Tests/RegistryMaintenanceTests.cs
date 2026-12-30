@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Text.Json;
-using SkyCD.Plugin.Release;
 using Xunit;
 
 namespace SkyCD.Plugin.Release.Tests;

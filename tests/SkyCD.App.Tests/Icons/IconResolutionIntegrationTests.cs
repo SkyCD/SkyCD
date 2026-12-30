@@ -10,7 +10,6 @@ using Avalonia.Platform;
 using Microsoft.Win32;
 using SkyCD.App.Converters;
 using SkyCD.App.Icons;
-using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Imaging;

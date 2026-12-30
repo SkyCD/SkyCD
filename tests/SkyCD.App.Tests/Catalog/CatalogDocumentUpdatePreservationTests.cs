@@ -5,11 +5,9 @@ using System.Threading.Tasks;
 using SkyCD.Core.Catalog.Persistence;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
 using SkyCD.Presentation.UndoRedo.Actions;
 
 using SkyCD.TestSupport;

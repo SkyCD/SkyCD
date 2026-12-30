@@ -1,6 +1,5 @@
 using NuGet.Versioning;
 using SkyCD.Core.Localization;
-using System;
 using System.Globalization;
 using System.Linq;
 using DryIoc;
@@ -11,7 +10,6 @@ using SkyCD.App.DependencyInjection.Scopes;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.SDK.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 using SkyCD.TestSupport;

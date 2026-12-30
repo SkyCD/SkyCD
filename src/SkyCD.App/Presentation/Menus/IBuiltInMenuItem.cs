@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Database.Catalog;
-using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.UI;
 using SkyCD.SDK.UI.Menu;
 

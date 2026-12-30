@@ -1,14 +1,12 @@
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.SDK.FileFormats.DataLoss;
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Sample.CatalogFixture;
-using SkyCD.Plugin.Runtime.Managers;
 
 using SkyCD.TestSupport;
 using Xunit;

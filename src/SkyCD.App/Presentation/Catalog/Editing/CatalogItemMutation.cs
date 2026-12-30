@@ -4,7 +4,6 @@ using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Writing;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.ViewModels;

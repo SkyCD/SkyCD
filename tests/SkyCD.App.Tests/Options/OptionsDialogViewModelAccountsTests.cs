@@ -1,4 +1,3 @@
-using System.Linq;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 

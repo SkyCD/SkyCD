@@ -10,7 +10,6 @@ using Couchbase.Lite.Query;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
-using SkyCD.Documents.Repository;
 
 using SkyCD.SDK.Database.Catalog.Items;
 

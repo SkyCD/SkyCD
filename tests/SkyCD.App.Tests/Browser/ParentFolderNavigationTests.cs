@@ -1,13 +1,9 @@
-using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Input;
 using SkyCD.App.Views;
-using SkyCD.Documents;
-using SkyCD.Documents.Enum;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 

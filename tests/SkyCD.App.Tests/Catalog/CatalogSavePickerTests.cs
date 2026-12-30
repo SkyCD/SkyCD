@@ -1,26 +1,14 @@
 using SkyCD.Core.Plugins.Runtime.FileFormats;
-using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
-using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.Database.Catalog;
-
-using System.Collections.Generic;
 
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.Views;
-using SkyCD.Plugin.Sample.CatalogFixture;
-using SkyCD.Documents;
-using SkyCD.Documents.Enum;
-using SkyCD.TestSupport;
 using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.FileFormats.Writing;
-using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.Plugin.Runtime.Exceptions;
-using SkyCD.Presentation.ViewModels;
 using Xunit;
-using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 

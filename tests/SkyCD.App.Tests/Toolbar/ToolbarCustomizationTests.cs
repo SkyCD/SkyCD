@@ -3,7 +3,6 @@ using SkyCD.Presentation.UserInterfaceCommands.Tools;
 using SkyCD.Presentation.UserInterfaceCommands.File;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.Localization;
-using System;
 using System.Linq;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;

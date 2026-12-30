@@ -3,8 +3,6 @@ using System;
 using System.Linq;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.UndoRedo;
-using SkyCD.Documents.Repository;
-using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 
 namespace SkyCD.Presentation.UndoRedo.Actions

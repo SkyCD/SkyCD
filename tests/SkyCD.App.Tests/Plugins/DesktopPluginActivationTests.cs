@@ -15,7 +15,6 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.UI.Configuration;
 using SkyCD.TestSupport;
 using Xunit;
 

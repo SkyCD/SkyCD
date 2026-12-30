@@ -4,8 +4,6 @@ using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.Logging;
 using SkyCD.Plugin.Host.Modal;
-using SkyCD.Plugin.Runtime.Managers;
-using System;
 using System.Collections.Generic;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.FileFormats.Reading;

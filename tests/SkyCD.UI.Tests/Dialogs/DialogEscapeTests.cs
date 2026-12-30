@@ -3,10 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using SkyCD.App.Views;
-using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 

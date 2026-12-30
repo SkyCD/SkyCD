@@ -1,7 +1,6 @@
 using System;
 using System.Threading.Tasks;
 using SecureStore;
-using SkyCD.App;
 using Xunit;
 
 namespace SkyCD.App.Tests;

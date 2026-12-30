@@ -1,8 +1,5 @@
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.SDK.Database.Catalog;
-
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 

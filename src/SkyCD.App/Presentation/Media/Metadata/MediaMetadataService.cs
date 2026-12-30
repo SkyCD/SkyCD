@@ -5,7 +5,6 @@ using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -14,9 +13,7 @@ using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
-using SkyCD.Documents.Repository;
 using SkyCD.Documents.Enum;
-using SkyCD.Presentation.Catalog;
 
 using SkyCD.SDK.Sources;
 using SkyCD.SDK.Sources.Exceptions;

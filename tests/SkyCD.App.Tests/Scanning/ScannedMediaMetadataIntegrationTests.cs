@@ -1,28 +1,16 @@
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
-using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
-using Couchbase.Lite;
-using DryIoc;
-using SkyCD.Database.CouchbaseLite;
-using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
-using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
 using SkyCD.Presentation.MediaCache;
-using SkyCD.Presentation.MediaCache.Exceptions;
 
 using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.SDK.Scanning.Indexing;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.TestSupport;
 using Xunit;
-using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.App.Tests;
 

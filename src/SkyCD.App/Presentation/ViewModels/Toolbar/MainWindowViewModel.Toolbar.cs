@@ -14,7 +14,6 @@ using SkyCD.Presentation.Toolbars;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.SDK.UI.Toolbars;
 using SkyCD.UI.Localization;
-using SkyCD.Presentation.Menus;
 using SkyCD.Presentation.Menus.View;
 
 namespace SkyCD.Presentation.ViewModels;

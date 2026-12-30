@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using SkyCD.Plugin.Release;
 using Xunit;
 
 namespace SkyCD.Plugin.Release.Tests;

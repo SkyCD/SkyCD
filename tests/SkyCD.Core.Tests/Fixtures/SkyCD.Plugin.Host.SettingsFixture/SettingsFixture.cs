@@ -9,8 +9,6 @@ using SkyCD.SDK.Attributes;
 using SkyCD.SDK.UI.Menu;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.UI;
-using SkyCD.SDK.Database.Catalog;
-using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.Database.Collections;
 
 [assembly: PluginId(SkyCD.Plugin.Host.SettingsFixture.FixtureConfigurationCapability.Id)]

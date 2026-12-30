@@ -2,7 +2,6 @@ using SkyCD.App.DependencyInjection;
 using System;
 using Avalonia;
 using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml.Styling;
 using SkyCD.UI.Styles;
 using SkyCD.App.Icons;

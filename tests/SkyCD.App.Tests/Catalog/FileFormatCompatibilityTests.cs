@@ -3,7 +3,6 @@ using SkyCD.Core.Catalog.Writing;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
 using SkyCD.SDK.FileFormats.DataLoss;
-using SkyCD.Presentation.Catalog;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,7 +17,6 @@ using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKey
 using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.TestFixtures;

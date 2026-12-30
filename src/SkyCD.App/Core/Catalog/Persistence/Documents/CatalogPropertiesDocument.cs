@@ -2,7 +2,6 @@ using System.Linq;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Database.CouchbaseLite.Attributes;
 using SkyCD.Documents.Collections;
-using SkyCD.Documents.Repository;
 
 namespace SkyCD.Documents;
 

@@ -11,7 +11,6 @@ using SkyCD.Presentation.Localization;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
 
 using SkyCD.Presentation.Staging;

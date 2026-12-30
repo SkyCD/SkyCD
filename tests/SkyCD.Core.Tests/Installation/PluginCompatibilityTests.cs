@@ -2,8 +2,6 @@ using PluginCompatibilityEvaluator = SkyCD.Runtime.PluginMarketplace.Discovery.P
 using NuGet.Versioning;
 using System;
 using System.IO;
-using System.Reflection;
-using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using Xunit;

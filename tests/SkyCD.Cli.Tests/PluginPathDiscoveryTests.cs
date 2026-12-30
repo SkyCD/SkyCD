@@ -3,7 +3,6 @@ using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.Assembli
 using System;
 using System.IO;
 using System.Linq;
-using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.FileFormats.Reading;

@@ -1,6 +1,4 @@
 using System;
-using System.IO;
-using SkyCD.App;
 using SkyCD.Presentation.Scanning;
 using SkyCD.TestSupport;
 using Xunit;

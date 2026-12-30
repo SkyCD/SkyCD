@@ -1,9 +1,6 @@
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
-using System;
 using System.Collections.Generic;
-using System.Linq;
 using SkyCD.Documents;
-using SkyCD.Documents.Enum;
 
 namespace SkyCD.Presentation.ViewModels;
 

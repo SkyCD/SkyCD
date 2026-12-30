@@ -15,7 +15,6 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
-using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Rating;

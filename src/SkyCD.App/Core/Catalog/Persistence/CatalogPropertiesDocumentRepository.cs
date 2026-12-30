@@ -1,8 +1,6 @@
 using SkyCD.Documents;
 using System;
 using System.Collections.Generic;
-using Couchbase.Lite;
-using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents.Collections;
 using SkyCD.SDK.Database.ActionLog;
 

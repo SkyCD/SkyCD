@@ -3,7 +3,6 @@ using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.Assembli
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
-using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.Database.Catalog;
 
@@ -21,9 +20,7 @@ using SkyCD.App.PluginHost;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
-using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Sample.CatalogFixture;
-using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;

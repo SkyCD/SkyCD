@@ -11,7 +11,6 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Scanning.Metadata.Gathering;
 

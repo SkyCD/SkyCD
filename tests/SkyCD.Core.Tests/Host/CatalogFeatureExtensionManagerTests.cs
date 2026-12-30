@@ -1,14 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using SkyCD.SDK.UI.Catalog.Columns;
 using SkyCD.SDK.UI.Catalog.Decorations;
 using SkyCD.SDK.UI.Catalog.PropertiesTabs;
 using SkyCD.SDK.UI.Catalog.Columns.Exceptions;
 using SkyCD.SDK.UI.Menu;
-using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.UI.Toolbars;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.TestSupport;
