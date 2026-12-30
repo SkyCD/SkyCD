@@ -1,14 +1,12 @@
 using System;
 using System.IO;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using CommandDotNet;
-using SkyCD.Cli.Enum;
+using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 using SkyCD.Cli.Execution;
-using SkyCD.Cli.Extensions;
-using SkyCD.Cli.Exceptions;
+using SkyCD.Extensions.CommandDotNet.Output;
 using SkyCD.SDK.Console;
 using SkyCD.Plugin.Runtime.Managers;
 
@@ -22,15 +20,15 @@ internal sealed class OpenCommand : IConsolePluginCapability, IConsoleCommandJso
 
     [DefaultCommand]
     public async Task<int> Execute(
+        CliCommandExecutionContext context,
+        IConsole console,
         [Operand] string? file = null,
         [Option("format")] string? formatId = null)
     {
-        var context = CliCommandExecutionContextScope.Current
-                      ?? throw new CliCommandContextMissingException();
-        return (int)await ExecuteOpenAsync(
-            System.Console.Out,
-            System.Console.Error,
-            context.Host.JsonOptions,
+        return await ExecuteOpenAsync(
+            console.Out,
+            console.Error,
+            CliHost.JsonFormat,
             file,
             formatId,
             context.JsonOutput,
@@ -38,10 +36,10 @@ internal sealed class OpenCommand : IConsolePluginCapability, IConsoleCommandJso
             context.CancellationToken);
     }
 
-    private static async Task<CliExitCodes> ExecuteOpenAsync(
+    private static async Task<int> ExecuteOpenAsync(
         TextWriter stdout,
         TextWriter stderr,
-        JsonSerializerOptions jsonOptions,
+        OutputFormat jsonFormat,
         string? file,
         string? formatId,
         bool jsonOutput,
@@ -51,14 +49,14 @@ internal sealed class OpenCommand : IConsolePluginCapability, IConsoleCommandJso
         if (string.IsNullOrWhiteSpace(file))
         {
             await stderr.WriteLineAsync(CliText.Get("message.cli_open.missing_file"));
-            return CliExitCodes.InvalidArguments;
+            return ExitCodes.InvalidArguments;
         }
 
         var fullPath = Path.GetFullPath(file);
         if (!File.Exists(fullPath))
         {
             await stderr.WriteLineAsync(CliText.Format("message.cli_open.file_missing", fullPath));
-            return CliExitCodes.InvalidArguments;
+            return ExitCodes.InvalidArguments;
         }
 
         var resolvedFormat = fileFormatManager.ResolveFormatId(formatId, fullPath, forWrite: false);
@@ -70,19 +68,19 @@ internal sealed class OpenCommand : IConsolePluginCapability, IConsoleCommandJso
 
         if (jsonOutput)
         {
-            await stdout.WriteJsonAsync(new
+            await jsonFormat.WriteAsync(stdout, new
             {
                 success = true,
                 command = "open",
                 file = fullPath,
                 formatId = resolvedFormat
-            }, jsonOptions);
+            });
         }
         else
         {
             await stdout.WriteLineAsync(CliText.Format("message.cli_open.opened", fullPath, resolvedFormat));
         }
 
-        return CliExitCodes.Success;
+        return ExitCodes.Success;
     }
 }

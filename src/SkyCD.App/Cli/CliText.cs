@@ -12,11 +12,4 @@ internal static class CliText
 
     internal static string? ResolveHelp(string? text, CultureInfo? culture = null) =>
         string.IsNullOrWhiteSpace(text) ? text : LocalizationService.Current.Get(text, culture);
-
-    internal static string? ResolveResource(string memberName)
-    {
-        var key = "message.cli_framework." + memberName.ToLowerInvariant();
-        var value = Get(key);
-        return value == "core." + key ? null : value;
-    }
 }

@@ -9,7 +9,9 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
-using SkyCD.Cli.Enum;
+using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
+using SkyCD.Cli.Console.Plugins;
+using SkyCD.Cli.Execution;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Console;
@@ -46,7 +48,7 @@ public sealed class CliCommandService : IConsoleCommandService
 
         if (CliHost.HasSubcommands(commandType) && arguments?.ContainsKey("args") == true)
         {
-            throw new ConsoleCommandExecutionException(commandPath, (int)CliExitCodes.InvalidArguments,
+            throw new ConsoleCommandExecutionException(commandPath, ExitCodes.InvalidArguments,
                 "Invoke a subcommand by its full command path.");
         }
 
@@ -78,7 +80,7 @@ public sealed class CliCommandService : IConsoleCommandService
             }
         }
 
-        if (result.ExitCode != CliExitCodes.Success)
+        if (result.ExitCode != ExitCodes.Success)
         {
             var diagnostic = stderr.ToString().Trim();
             throw new ConsoleCommandExecutionException(commandPath, (int)result.ExitCode,
@@ -88,16 +90,16 @@ public sealed class CliCommandService : IConsoleCommandService
 
         if (invalidOutput is not null)
         {
-            throw new ConsoleCommandExecutionException(commandPath, (int)CliExitCodes.CommandFailed,
+            throw new ConsoleCommandExecutionException(commandPath, ExitCodes.CommandFailed,
                 "The command emitted invalid JSON.", innerException: invalidOutput);
         }
 
         return jsonOutput;
     }
 
-    private static string? GetCatalogValidationMessage(string commandPath, CliExitCodes exitCode, string errorText)
+    private static string? GetCatalogValidationMessage(string commandPath, int exitCode, string errorText)
     {
-        if (exitCode != CliExitCodes.InvalidArguments)
+        if (exitCode != ExitCodes.InvalidArguments)
         {
             return null;
         }
@@ -117,7 +119,7 @@ public sealed class CliCommandService : IConsoleCommandService
     }
 
     private static ConsoleCommandExecutionException UnknownCommand(string commandPath)
-        => new(commandPath, (int)CliExitCodes.InvalidArguments, $"Unknown command '{commandPath}'.");
+        => new(commandPath, ExitCodes.InvalidArguments, $"Unknown command '{commandPath}'.");
 
     private static ConsoleCommandDescriptor BuildDescriptor(string commandPath, Type commandType)
     {
@@ -243,6 +245,14 @@ public sealed class CliCommandService : IConsoleCommandService
         var properties = new JsonObject();
         foreach (var parameter in executeMethod.GetParameters())
         {
+            if (parameter.ParameterType == typeof(CliCommandExecutionContext) ||
+                parameter.ParameterType == typeof(CliPluginManagement) ||
+                parameter.ParameterType == typeof(IConsole) ||
+                parameter.ParameterType == typeof(CancellationToken))
+            {
+                continue;
+            }
+
             var optionAttribute = parameter.GetCustomAttribute<OptionAttribute>();
             var operandAttribute = parameter.GetCustomAttribute<OperandAttribute>();
             var inputName = optionAttribute?.LongName ?? operandAttribute?.Name ?? parameter.Name ?? "arg";
@@ -384,9 +394,9 @@ public sealed class CliCommandService : IConsoleCommandService
         using var registry = CliHost.CreateCommandRegistry(pluginManager?.Plugins ?? Array.Empty<DiscoveredPlugin>());
         foreach (var command in registry.RegisteredCommands)
         {
-            if (command.CommandInstance is IConsoleCommandJsonOutput && !BuiltInCommandTypeMap.ContainsKey(command.CommandPath))
+            if (command.Command is IConsoleCommandJsonOutput && !BuiltInCommandTypeMap.ContainsKey(command.CommandPath))
             {
-                commands.TryAdd(command.CommandPath, command.CommandInstance.GetType());
+                commands.TryAdd(command.CommandPath, command.CommandType);
             }
         }
 

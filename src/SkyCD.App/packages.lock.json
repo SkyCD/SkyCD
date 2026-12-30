@@ -60,15 +60,6 @@
           "Microsoft.IO.RecyclableMemoryStream": "3.0.1"
         }
       },
-      "CommandDotNet": {
-        "type": "Direct",
-        "requested": "[8.1.1, )",
-        "resolved": "8.1.1",
-        "contentHash": "9zdaVX7yKK6yFCP/9/hLBPv0KYuI4wy2wcFLtSAmBJNnqae8Pg5qWSm1XXtHp8Y/2+omC7OqDlZc26Jnntam4g==",
-        "dependencies": {
-          "JetBrains.Annotations": "2024.3.0"
-        }
-      },
       "CommunityToolkit.Mvvm": {
         "type": "Direct",
         "requested": "[8.4.2, )",
@@ -238,6 +229,35 @@
           "PerformanceStatistics": "2.2.1"
         }
       },
+      "SkyCD.Extensions.CommandDotNet": {
+        "type": "Direct",
+        "requested": "[0.2.0, 0.2.0]",
+        "resolved": "0.2.0",
+        "contentHash": "igPGmw5CCsoXXkjPqQPkHH1qjoL89wzvkml4CIqlU99CUw08+DqRrgbjStFt5qxAK3CfejOBPLuwm3oHt5ntpg==",
+        "dependencies": {
+          "CommandDotNet": "8.1.1"
+        }
+      },
+      "SkyCD.Extensions.CommandDotNet.DryIoc": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "fXh9jhUBsD1MTIDzwfF/EHWRhuahFPQCkEnxXQzfMjqvSHTm0MKmd8qXTykWjdlceiIOFGie/gCIklSGBTiQFg==",
+        "dependencies": {
+          "CommandDotNet": "[8.1.1, 10.0.0)",
+          "DryIoc.dll": "[5.4.3, 7.0.0)"
+        }
+      },
+      "SkyCD.Extensions.CommandDotNet.I18Next": {
+        "type": "Direct",
+        "requested": "[0.2.0, 0.2.0]",
+        "resolved": "0.2.0",
+        "contentHash": "02sGucdEHnlPDFcClHqqTC42uSU1C9p0EJopkO4CSqSGmIaVyPudLWTsA/JDRLRrKofHFUIDvJXEczuc7YlJmA==",
+        "dependencies": {
+          "CommandDotNet": "[8.1.1, 10.0.0)",
+          "I18Next.Net.Abstractions": "[2.0.0, 3.0.0)"
+        }
+      },
       "SkyCD.IO.FileSystem": {
         "type": "Direct",
         "requested": "[1.8.0, 1.8.0]",
@@ -354,9 +374,9 @@
       },
       "SkyCD.UI.Localization": {
         "type": "Direct",
-        "requested": "[0.2.1, 0.2.1]",
-        "resolved": "0.2.1",
-        "contentHash": "/UCUlp9RDJspbBy36AsLIDYklQs99C4sFOxKOBD1sULEBavapPWRk0Cd3oPqFKJ3CRIL5jgQKKQijb21vblrkQ==",
+        "requested": "[0.3.0, 0.3.0]",
+        "resolved": "0.3.0",
+        "contentHash": "NfJcKE9AJ9arASldRCn303T3CGk3DJ0FmH9Uujii0vbsRVNNDrMXMYKxIA4V5ZOpEYDILAcoIRO6i4MBuhraUA==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "I18Next.Net": "2.0.0",
@@ -488,6 +508,14 @@
         "type": "Transitive",
         "resolved": "2.4.660",
         "contentHash": "Drd0fDFVrR3v19IJtqiDVnjgcVZoGlzFw/CYni1OQ5/xVYvjPNp18E9eu+dH/RmpIUw6Pn/JhE/H+Yc3kHI89A=="
+      },
+      "CommandDotNet": {
+        "type": "Transitive",
+        "resolved": "8.1.1",
+        "contentHash": "9zdaVX7yKK6yFCP/9/hLBPv0KYuI4wy2wcFLtSAmBJNnqae8Pg5qWSm1XXtHp8Y/2+omC7OqDlZc26Jnntam4g==",
+        "dependencies": {
+          "JetBrains.Annotations": "2024.3.0"
+        }
       },
       "Couchbase.Lite.Support.NetDesktop": {
         "type": "Transitive",
@@ -1417,7 +1445,7 @@
         "dependencies": {
           "Avalonia.Themes.Simple": "[12.1.6, )",
           "SkyCD.UI.Components": "[0.2.1, 0.2.1]",
-          "SkyCD.UI.Localization": "[0.2.1, 0.2.1]",
+          "SkyCD.UI.Localization": "[0.3.0, 0.3.0]",
           "YamlDotNet": "[18.1.2, )"
         }
       }

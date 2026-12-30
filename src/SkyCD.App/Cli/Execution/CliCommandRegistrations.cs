@@ -2,39 +2,28 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using CommandDotNet;
-using CommandDotNet.Builders;
+using DryIoc;
 using SkyCD.SDK.Console;
 
 namespace SkyCD.Cli.Execution;
 
-internal sealed class CliContributionDependencyResolver(object commandInstance) : IDependencyResolver
+internal static class CliCommandRegistrations
 {
-    public object Resolve(Type type)
+    internal static void Register(IRegistrator container, AppRunner runner, object rootCommand)
     {
-        if (TryResolve(type, out var existing))
+        foreach (var (type, _) in runner.GetCommandClassTypes())
         {
-            return existing;
+            container.RegisterDelegate(type, _ => ResolveCommand(type, rootCommand),
+                setup: Setup.With(preventDisposal: true),
+                ifAlreadyRegistered: IfAlreadyRegistered.Keep);
         }
-
-        return ApplyJsonOutput(Activator.CreateInstance(type)!);
     }
 
-    public bool TryResolve(Type type, out object instance)
+    private static object ResolveCommand(Type type, object rootCommand)
     {
-        var existing = FindCommand(type, commandInstance, new HashSet<object>(ReferenceEqualityComparer.Instance));
-        if (existing is not null)
-        {
-            instance = ApplyJsonOutput(existing);
-            return true;
-        }
-
-        instance = null!;
-        return false;
-    }
-
-    private object ApplyJsonOutput(object instance)
-    {
-        if (commandInstance is IConsoleCommandJsonOutput root && instance is IConsoleCommandJsonOutput command)
+        var instance = FindCommand(type, rootCommand, new HashSet<object>(ReferenceEqualityComparer.Instance))
+                       ?? Activator.CreateInstance(type)!;
+        if (rootCommand is IConsoleCommandJsonOutput root && instance is IConsoleCommandJsonOutput command)
         {
             command.JsonOutput = root.JsonOutput;
         }
@@ -57,7 +46,8 @@ internal sealed class CliContributionDependencyResolver(object commandInstance) 
         foreach (var property in command.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public |
                                                                  BindingFlags.NonPublic))
         {
-            if (property.GetCustomAttribute<SubcommandAttribute>() is not null &&
+            if (property.GetIndexParameters().Length == 0 &&
+                property.GetCustomAttribute<SubcommandAttribute>() is not null &&
                 property.GetValue(command) is { } child &&
                 FindCommand(type, child, visited) is { } match)
             {

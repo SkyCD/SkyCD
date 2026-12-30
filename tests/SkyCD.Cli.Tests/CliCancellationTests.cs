@@ -7,8 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Cli.Enum;
-using SkyCD.Cli.Execution;
+using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -34,7 +33,7 @@ public sealed class CliCancellationTests
         var result = await host.TryRunAsync([command], new CancellationToken(canceled: true));
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Cancelled, result.ExitCode);
+        Assert.Equal(ExitCodes.Cancelled, result.ExitCode);
         Assert.Contains("cancel", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -72,7 +71,7 @@ public sealed class CliCancellationTests
         var result = await invocation;
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Cancelled, result.ExitCode);
+        Assert.Equal(ExitCodes.Cancelled, result.ExitCode);
         Assert.Contains("cancel", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -82,11 +81,10 @@ public sealed class CliCancellationTests
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         [DefaultCommand]
-        public async Task<int> Execute()
+        public async Task<int> Execute(CancellationToken cancellationToken)
         {
-            var token = CliCommandExecutionContextScope.Current!.CancellationToken;
             Started.SetResult();
-            await Task.Delay(Timeout.Infinite, token);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
             return 0;
         }
     }

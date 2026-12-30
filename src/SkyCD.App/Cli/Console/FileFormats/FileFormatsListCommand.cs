@@ -1,15 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using System.IO;
 using System.Threading.Tasks;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using CommandDotNet;
-using SkyCD.Cli.Enum;
+using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 using SkyCD.Cli.Execution;
-using SkyCD.Cli.Extensions;
-using SkyCD.Cli.Exceptions;
+using SkyCD.Extensions.CommandDotNet.Output;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Console;
 
@@ -22,22 +20,20 @@ internal sealed class FileFormatsListCommand : IConsolePluginCapability, IConsol
     bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
-    public async Task<int> Execute()
+    public async Task<int> Execute(CliCommandExecutionContext context, IConsole console)
     {
-        var context = CliCommandExecutionContextScope.Current
-                      ?? throw new CliCommandContextMissingException();
-        return (int)await ExecuteListFormatsAsync(
-            System.Console.Out,
+        return await ExecuteListFormatsAsync(
+            console.Out,
             context.JsonOutput,
-            context.Host.JsonOptions,
+            CliHost.JsonFormat,
             context.FileFormatManager,
             context.PluginDirectory);
     }
 
-    private static async Task<CliExitCodes> ExecuteListFormatsAsync(
+    private static async Task<int> ExecuteListFormatsAsync(
         TextWriter stdout,
         bool jsonOutput,
-        JsonSerializerOptions jsonOptions,
+        OutputFormat jsonFormat,
         FileFormatManager fileFormatManager,
         string? pluginDirectory)
     {
@@ -50,15 +46,15 @@ internal sealed class FileFormatsListCommand : IConsolePluginCapability, IConsol
 
         if (jsonOutput)
         {
-            await stdout.WriteJsonAsync(formats, jsonOptions);
-            return CliExitCodes.Success;
+            await jsonFormat.WriteAsync(stdout, formats);
+            return ExitCodes.Success;
         }
 
         if (formats.Count == 0)
         {
             await stdout.WriteLineAsync(CliText.Get("message.cli_file_formats.empty"));
             await stdout.WriteLineAsync(CliText.Format("message.cli_file_formats.directory", pluginDirectory ?? CliText.Get("message.cli.directory_not_configured")));
-            return CliExitCodes.Success;
+            return ExitCodes.Success;
         }
 
         foreach (var format in formats)
@@ -67,6 +63,6 @@ internal sealed class FileFormatsListCommand : IConsolePluginCapability, IConsol
                 $"{format.FormatId,-16} {format.DisplayName} [{string.Join(", ", format.Extensions)}]");
         }
 
-        return CliExitCodes.Success;
+        return ExitCodes.Success;
     }
 }

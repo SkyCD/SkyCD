@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using SkyCD.App.DependencyInjection.Registrators;
 using System.Reflection.PortableExecutable;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -94,6 +95,7 @@ public sealed class StartupSubsystemTests
     [InlineData("/?", 0, "Usage")]
     [InlineData("/h", 0, "Usage")]
     [InlineData("unknown-skycd-command", 2, "Unknown command 'unknown-skycd-command'")]
+    [InlineData("nežinomas-命令", 2, "Unknown command 'nežinomas-命令'")]
     public async Task WindowsDesktopExecutableHandlesTerminalCommands(string argument, int exitCode, string expectedText)
     {
         if (!OperatingSystem.IsWindows())
@@ -109,7 +111,9 @@ public sealed class StartupSubsystemTests
             {
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
-                RedirectStandardError = true
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
             };
             startInfo.ArgumentList.Add(argument);
 

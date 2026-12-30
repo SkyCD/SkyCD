@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using CommandDotNet;
 using Couchbase.Lite;
 using SkyCD.Plugin.Sample.CatalogFixture;
-using SkyCD.Cli.Enum;
+using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 
 using SkyCD.SDK.Console;
 
@@ -92,7 +92,7 @@ public sealed partial class CliHostTests
         using var error = new StringWriter();
         var result = await new CliHost(output, error).TryRunAsync(["open", inputPath, "--format", "advanced-skycd"]);
 
-        Assert.Equal(CliExitCodes.CommandFailed, result.ExitCode);
+        Assert.Equal(ExitCodes.CommandFailed, result.ExitCode);
         Assert.Contains("Line 2: Invalid JSON record.", error.ToString(), StringComparison.Ordinal);
     }
 
@@ -108,7 +108,7 @@ public sealed partial class CliHostTests
             ["convert", "--in", missingPath, "--out", outputPath]);
 
         Assert.True(result.Handled);
-        Assert.NotEqual(CliExitCodes.Success, result.ExitCode);
+        Assert.NotEqual(ExitCodes.Success, result.ExitCode);
         Assert.Contains(missingPath, error.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("Plugin command returned", error.ToString(), StringComparison.Ordinal);
     }
@@ -135,7 +135,7 @@ public sealed partial class CliHostTests
 
         var result = await host.TryRunAsync(args);
 
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         Assert.Empty(error.ToString());
         using var document = JsonDocument.Parse(stream.ToArray());
         var root = document.RootElement;
@@ -212,7 +212,7 @@ public sealed partial class CliHostTests
         var result = await host.TryRunAsync(["open", "--help"]);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         var text = output.ToString();
         Assert.Contains("Usage:", text, StringComparison.Ordinal);
         Assert.Contains("open <file> [--format <id>] [--json]", text, StringComparison.OrdinalIgnoreCase);
@@ -232,7 +232,7 @@ public sealed partial class CliHostTests
         var result = await host.TryRunAsync(["convert", "--help"]);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         var text = output.ToString();
         Assert.Contains("convert --in <file> --out <file>", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("[--json]", text, StringComparison.OrdinalIgnoreCase);
@@ -255,7 +255,7 @@ public sealed partial class CliHostTests
         var result = await host.TryRunAsync([group, "list", "--help"]);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         Assert.Contains($"{group} list [--json]", output.ToString(), StringComparison.OrdinalIgnoreCase);
         Assert.Empty(error.ToString());
     }
@@ -283,7 +283,7 @@ public sealed partial class CliHostTests
         var result = await host.TryRunAsync(["fileformats", "--help"]);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         var text = output.ToString();
         Assert.Contains("fileformats [command]", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("list", text, StringComparison.OrdinalIgnoreCase);
@@ -300,7 +300,7 @@ public sealed partial class CliHostTests
         var result = await host.TryRunAsync(["--help"]);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         var text = output.ToString();
         Assert.Contains("Usage:", text, StringComparison.Ordinal);
         Assert.Contains("[command]", text, StringComparison.Ordinal);
@@ -361,7 +361,7 @@ public sealed partial class CliHostTests
         var result = await host.TryRunAsync(["unregistered-plugin", "subcommand", "--help"]);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.InvalidArguments, result.ExitCode);
+        Assert.Equal(ExitCodes.InvalidArguments, result.ExitCode);
         Assert.Contains("Help is unavailable for 'unregistered-plugin'.", error.ToString(), StringComparison.Ordinal);
     }
 
@@ -401,7 +401,7 @@ public sealed partial class CliHostTests
         var result = await host.TryRunAsync(args);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.InvalidArguments, result.ExitCode);
+        Assert.Equal(ExitCodes.InvalidArguments, result.ExitCode);
         Assert.Contains(expectedError, error.ToString(), StringComparison.Ordinal);
     }
 
@@ -420,7 +420,7 @@ public sealed partial class CliHostTests
         var result = await new CliHost(output, error).TryRunAsync(args);
 
         Assert.True(result.Handled);
-        Assert.NotEqual(CliExitCodes.Success, result.ExitCode);
+        Assert.NotEqual(ExitCodes.Success, result.ExitCode);
         Assert.DoesNotContain("Opened", output.ToString(), StringComparison.Ordinal);
     }
 
@@ -450,7 +450,7 @@ public sealed partial class CliHostTests
             var result = await host.TryRunAsync(args);
 
             Assert.True(result.Handled);
-            Assert.Equal(CliExitCodes.Success, result.ExitCode);
+            Assert.Equal(ExitCodes.Success, result.ExitCode);
             Assert.Empty(error.ToString());
 
             if (jsonOutput)
@@ -484,13 +484,13 @@ public sealed partial class CliHostTests
 
         var protectedResult = await host.TryRunAsync(command);
 
-        Assert.Equal(CliExitCodes.InvalidArguments, protectedResult.ExitCode);
+        Assert.Equal(ExitCodes.InvalidArguments, protectedResult.ExitCode);
         Assert.Contains("--overwrite", error.ToString(), StringComparison.Ordinal);
         Assert.Equal("existing output", await File.ReadAllTextAsync(outputPath));
 
         var overwriteResult = await host.TryRunAsync([.. command, "--overwrite"]);
 
-        Assert.Equal(CliExitCodes.Success, overwriteResult.ExitCode);
+        Assert.Equal(ExitCodes.Success, overwriteResult.ExitCode);
         using var converted = JsonDocument.Parse(await File.ReadAllTextAsync(outputPath));
         Assert.Equal("skycd.catalog.v1", converted.RootElement.GetProperty("schemaVersion").GetString());
     }
@@ -516,9 +516,9 @@ public sealed partial class CliHostTests
             "--out", outputPath, "--format", "advanced-skycd"
         ]);
 
-        Assert.True(converted.ExitCode == CliExitCodes.Success, error.ToString());
+        Assert.True(converted.ExitCode == ExitCodes.Success, error.ToString());
         Assert.DoesNotContain("skycd.tag_definitions", error.ToString(), StringComparison.Ordinal);
-        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["open", outputPath])).ExitCode);
+        Assert.Equal(ExitCodes.Success, (await host.TryRunAsync(["open", outputPath])).ExitCode);
 
         await using (var file = File.OpenRead(outputPath))
         await using (var compressed = new DeflateStream(file, CompressionMode.Decompress))
@@ -529,7 +529,7 @@ public sealed partial class CliHostTests
 
         var roundTripPath = workspace.GetPath("round-trip.json");
         var exported = await host.TryRunAsync(["convert", "--in", outputPath, "--out", roundTripPath]);
-        Assert.True(exported.ExitCode == CliExitCodes.Success, error.ToString());
+        Assert.True(exported.ExitCode == ExitCodes.Success, error.ToString());
         using var roundTrip = JsonDocument.Parse(await File.ReadAllTextAsync(roundTripPath));
         var payload = roundTrip.RootElement.GetProperty("payload");
         Assert.Equal("Favorite", payload.GetProperty("skycd.tag_definitions")[0].GetProperty("name").GetString());
@@ -557,7 +557,7 @@ public sealed partial class CliHostTests
         ]);
 
         Assert.True(result.Handled);
-        Assert.NotEqual(CliExitCodes.Success, result.ExitCode);
+        Assert.NotEqual(ExitCodes.Success, result.ExitCode);
         Assert.False(File.Exists(outputPath));
     }
 
@@ -578,7 +578,7 @@ public sealed partial class CliHostTests
             "convert", "--in", inputPath, "--out", outputPath, "--in-format", "advanced-skycd", "--format", "skycd-json"
         ]);
 
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         using var converted = JsonDocument.Parse(await File.ReadAllTextAsync(outputPath));
         Assert.Equal("tag-favorites", converted.RootElement.GetProperty("payload")
             .GetProperty("skycd.tag_definitions")[0].GetProperty("id").GetString());
@@ -613,7 +613,7 @@ public sealed partial class CliHostTests
             var result = await host.TryRunAsync(args);
 
             Assert.True(result.Handled);
-            Assert.Equal(CliExitCodes.Success, result.ExitCode);
+            Assert.Equal(ExitCodes.Success, result.ExitCode);
             Assert.Empty(error.ToString());
             Assert.Contains(expectedPath, output.ToString(), StringComparison.Ordinal);
             if (convert)
@@ -638,7 +638,7 @@ public sealed partial class CliHostTests
         var result = await host.TryRunAsync(["plugins", "list"]);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         Assert.Contains("Plugin directories checked:", output.ToString(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, error.ToString());
     }
@@ -653,7 +653,7 @@ public sealed partial class CliHostTests
         var result = await host.TryRunAsync(["fileformats", "list"]);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         Assert.Contains("skycd-json", output.ToString(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, error.ToString());
     }
@@ -688,7 +688,7 @@ public sealed partial class CliHostTests
         using var json = JsonDocument.Parse(outputStream);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         Assert.Equal(JsonValueKind.Array, json.RootElement.ValueKind);
         Assert.Empty(consoleOutput.ToString());
     }
@@ -736,7 +736,7 @@ public sealed partial class CliHostTests
         var result = await host.TryRunAsync(args);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         Assert.Equal(string.Empty, error.ToString());
         return output.ToString();
     }
@@ -750,7 +750,7 @@ public sealed partial class CliHostTests
         var result = await host.TryRunAsync(args);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.InvalidArguments, result.ExitCode);
+        Assert.Equal(ExitCodes.InvalidArguments, result.ExitCode);
         Assert.Contains(expectedHint, error.ToString(), StringComparison.Ordinal);
     }
 }
