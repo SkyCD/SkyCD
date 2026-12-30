@@ -977,6 +977,15 @@
         "resolved": "13.0.3",
         "contentHash": "HrC5BXdl00IP9zeV+0Z848QWPAoCr9P3bDEZguI+gkLcBKAOxix/tLEAAHC+UvDNPv4a2d18lOReHMOagPa+zQ=="
       },
+      "Notify.NET": {
+        "type": "Transitive",
+        "resolved": "1.1.0",
+        "contentHash": "q8IRwGM4D6gTjwCi07UxTnSr8AmYmm3gS1ngLnFFX/BSj+HAKQHDtLndsni++U4d9EdRSQb35vMSAEUZBXTomw==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "2.1.0",
+          "Microsoft.Extensions.Options": "2.1.0"
+        }
+      },
       "NuGet.Common": {
         "type": "Transitive",
         "resolved": "8.0.0",
@@ -1526,6 +1535,7 @@
           "Microsoft.Extensions.Localization.Abstractions": "[11.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
           "MimeDb.Net": "[1.54.0, 1.54.0]",
+          "Notify.NET": "[1.1.0, )",
           "NuGet.Packaging": "[8.0.0, )",
           "NuGet.Versioning": "[8.0.0, )",
           "SkyCD.Database.CouchbaseLite": "[0.3.0, 0.3.0]",
