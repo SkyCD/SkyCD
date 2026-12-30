@@ -25,23 +25,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.FileFormats.Writing;
-#if MARKETPLACE_CONFORMANCE
-using SkyCD.Plugin.FileFormat.Csv.Export;
-using SkyCD.Plugin.FileFormat.Html.Export;
-#endif
 using SkyCD.Plugin.Sample.CatalogFixture;
-#if MARKETPLACE_CONFORMANCE
-using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
-using SkyCD.Plugin.FileFormat.Markdown.Export;
-using SkyCD.Plugin.FileFormat.PlainText.Export;
-using SkyCD.Plugin.FileFormat.Playlist.M3u;
-using SkyCD.Plugin.FileFormat.Playlist.Pls;
-using SkyCD.Plugin.FileFormat.Playlist.Xspf;
-using SkyCD.Plugin.FileFormat.Toml.Export;
-using SkyCD.Plugin.FileFormat.Xml.Export;
-using SkyCD.Plugin.FileFormat.Yaml.Export;
-#endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
@@ -54,30 +38,6 @@ namespace SkyCD.App.Tests;
 
 public sealed class SaveDataLossTests
 {
-#if MARKETPLACE_CONFORMANCE
-    [Theory]
-    [InlineData("x.txt", false)]
-    [InlineData("Library\\x.txt", true)]
-    public async Task CscdCollisionWarningUsesPreservedLibraryPath(string rootFileName, bool expectCollision)
-    {
-        using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("catalog.cscd");
-        var formats = new FileFormatManager([LegacyCscdFixture.Create()]);
-        CatalogDocument[] documents =
-        [
-            new() { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
-            new() { Id = "child", Name = "x.txt", ParentId = "library", Size = 12 },
-            new() { Id = "root-file", Name = rootFileName, Size = 12 }
-        ];
-        var warned = false;
-        await new CatalogSaveService(formats).SaveAsync(target, documents, new FileFormatDataLossCollection(), preview =>
-        {
-            warned = preview.Items.CustomReasonCounts.Values.Any(count => count > 0);
-            return Task.FromResult(false);
-        }, selectedFormatId: "legacy-cscd");
-        Assert.Equal(expectCollision, warned);
-    }
-#endif
 
     private const string FileId = "file-1";
     private const string ParentId = "root-1";
@@ -87,28 +47,9 @@ public sealed class SaveDataLossTests
     private const string PropertyMarker = "property-marker";
 
     [Theory]
-    [InlineData("skycd-json", ".json", "")]
-    [InlineData("advanced-skycd", ".ascd", "")]
-#if MARKETPLACE_CONFORMANCE
-    [InlineData("legacy-scd", ".scd", "id|parentId|status|property:custom-property|property:Path")]
-    [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path")]
-    [InlineData("skycd-csv", ".csv", "status|property:custom-property|property:Path")]
-    [InlineData("skycd-yaml", ".yaml", "status|property:custom-property|property:Path")]
-    [InlineData("skycd-toml", ".toml", "status|property:custom-property|property:Path")]
-    [InlineData("skycd-m3u", ".m3u",
-        "id|parentId|kind|size|status|property:custom-property|property:Path")]
-    [InlineData("skycd-pls", ".pls", "id|parentId|kind|status|property:custom-property|property:Path")]
-    [InlineData("skycd-xspf", ".xspf",
-        "id|parentId|kind|size|status|property:custom-property|property:Path")]
-    [InlineData("skycd-html", ".html", "status|property:custom-property|property:Path")]
-    [InlineData("skycd-md", ".md", "status|property:custom-property|property:Path")]
-    [InlineData("skycd-txt-list", ".txt",
-        "id|parentId|status|property:custom-property|property:Path")]
-    [InlineData("skycd-xml-catalog", ".xml", "")]
-    [InlineData("skycd-xml-list", ".xml", "id|parentId")]
-#endif
-    public async Task DeclaredLoss_MatchesWhatTheWriterActuallyDrops(string formatId, string extension,
-        string expectedLostText)
+    [InlineData("skycd-json", ".json")]
+    [InlineData("advanced-skycd", ".ascd")]
+    public async Task DeclaredLoss_MatchesWhatTheWriterActuallyDrops(string formatId, string extension)
     {
         using var workspace = new TestWorkspace();
         var manager = new FileFormatManager(CreateProviders());
@@ -117,22 +58,8 @@ public sealed class SaveDataLossTests
         var rows = BuildRows();
 
         var loss = await manager.AssessDataLossAsync(formatId, "catalog" + extension, entries, scope, CancellationToken.None);
-        var lost = expectedLostText.Length == 0
-            ? Array.Empty<string>()
-            : expectedLostText.Split('|', StringSplitOptions.RemoveEmptyEntries);
-        var expectedCategories = lost.Where(name => name != "parentId" || formatId is not ("legacy-scd" or "legacy-cscd")).Select(name => name switch
-        {
-            "id" => FileFormatDataLossCategories.EntryIds,
-            "parentId" => FileFormatDataLossCategories.EntryParentIds,
-            "kind" => FileFormatDataLossCategories.EntryKinds,
-            "size" => FileFormatDataLossCategories.EntrySizes,
-            "status" => FileFormatDataLossCategories.EntryStatuses,
-            _ => FileFormatDataLossCategories.EntryProperties
-        }).ToHashSet();
-        if (formatId is "skycd-m3u" or "skycd-pls" or "skycd-xspf") expectedCategories.Add(FileFormatDataLossCategories.Entries);
-        var declared = loss.CategoryCounts.Where(pair => pair.Value > 0 && pair.Key is not FileFormatDataLossCategories.CatalogMetadata
-            and not FileFormatDataLossCategories.Statuses).Select(pair => pair.Key).Order().ToArray();
-        Assert.Equal(expectedCategories.Order(), declared);
+        Assert.DoesNotContain(loss.CategoryCounts, pair => pair.Value > 0 &&
+            pair.Key is not FileFormatDataLossCategories.CatalogMetadata and not FileFormatDataLossCategories.Statuses);
         Assert.Equal(2, loss["Virtual collections"]);
         Assert.Equal(1, loss["Active loans"]);
 
@@ -142,15 +69,13 @@ public sealed class SaveDataLossTests
         await manager.WriteCatalogFileAsync(formatId, path, new CatalogItemCollection(output.Records, output.Properties));
         var text = await ReadOutputAsync(formatId, path);
         Assert.Contains("Track.mp3", text);
-        AssertField(text, "Root Folder", formatId is not ("skycd-m3u" or "skycd-pls" or "skycd-xspf"));
-        AssertField(text, FileId, !lost.Contains("id"));
-        AssertField(text, ParentId, !lost.Contains("parentId"));
-        var sizeMarker = formatId is "legacy-scd" or "legacy-cscd" ? "12.0556640" : SizeMarker;
-        AssertField(text, sizeMarker, !lost.Contains("size"));
-        AssertField(text, StatusMarker, !lost.Contains("status"));
-        AssertField(text, PropertyKey, !lost.Contains("property:" + PropertyKey));
-        AssertField(text, PropertyMarker,
-            !lost.Contains("property:" + PropertyKey));
+        Assert.Contains("Root Folder", text);
+        Assert.Contains(FileId, text);
+        Assert.Contains(ParentId, text);
+        Assert.Contains(SizeMarker, text);
+        Assert.Contains(StatusMarker, text);
+        Assert.Contains(PropertyKey, text);
+        Assert.Contains(PropertyMarker, text);
         Assert.DoesNotContain("Wishlist", text);
     }
 
@@ -237,40 +162,6 @@ public sealed class SaveDataLossTests
         Assert.Equal("2", definition["floor"]);
     }
 
-#if MARKETPLACE_CONFORMANCE
-    [Theory]
-    [InlineData("legacy-scd", ".scd")]
-    [InlineData("legacy-cscd", ".cscd")]
-    public async Task LegacyTextSaveWarnsAboutMediaKindLoss(string formatId, string extension)
-    {
-        using var workspace = new TestWorkspace();
-        var manager = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
-        var service = new CatalogSaveService(manager);
-        var target = workspace.GetPath("catalog" + extension);
-        CatalogDocument[] documents =
-        [
-            new() { Id = "disc", Name = "Demo disc", Type = CatalogDocumentType.Media },
-            new() { Id = "folder", Name = "Regular folder", Type = CatalogDocumentType.Folder },
-            new() { Id = "file", ParentId = "folder", Name = "Track.mp3", Type = CatalogDocumentType.File, Size = 24 }
-        ];
-        CatalogSavePreview? warning = null;
-
-        var saved = await service.SaveAsync(target, documents, new FileFormatDataLossCollection(), preview =>
-        {
-            warning = preview;
-            return Task.FromResult(true);
-        });
-
-        Assert.True(saved);
-        Assert.NotNull(warning);
-        Assert.Equal(1, warning.Items[FileFormatDataLossCategories.EntryKinds]);
-
-        var import = await CatalogFileImport.ReadAsync(await manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None);
-        var disc = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { }),
-            entry => entry.Name == "Demo disc");
-        Assert.Equal(CatalogDocumentType.Folder, disc.Type);
-    }
-#endif
 
     [Fact]
     public void LossLines_LocalizeEveryCategoryFieldAndLabel()
@@ -468,12 +359,9 @@ public sealed class SaveDataLossTests
         Assert.Equal(scope.CustomReasonCounts, loss.CustomReasonCounts);
     }
 
-    private static void AssertField(string text, string marker, bool expected) =>
-        Assert.Equal(expected, text.Contains(marker, StringComparison.Ordinal));
-
     private static async Task<string> ReadOutputAsync(string formatId, string path)
     {
-        if (formatId is "legacy-cscd" or "advanced-skycd")
+        if (formatId == "advanced-skycd")
         {
             await using var file = File.OpenRead(path);
             using var deflate = new DeflateStream(file, CompressionMode.Decompress);
@@ -580,21 +468,6 @@ public sealed class SaveDataLossTests
     [
         LegacyAscdReaderFixture.CreateReader(),
         new JsonWriterFixture(),
-#if MARKETPLACE_CONFORMANCE
-        new LegacyScdPlugin(),
-        LegacyCscdFixture.Create(),
-        new CsvCatalogPlugin(),
-        new YamlCatalogPlugin(),
-        new TomlCatalogPlugin(),
-        new M3uCatalogPlugin(),
-        new PlsCatalogPlugin(),
-        new XspfCatalogPlugin(),
-        new HtmlCatalogExportPlugin(),
-        new MarkdownCatalogExportPlugin(new TestTranslationRegistry()),
-        new PlainTextListExportPlugin(new TestTranslationRegistry()),
-        new XmlCatalogExportPlugin(new TestTranslationRegistry()),
-        new XmlListExportPlugin()
-#endif
     ];
 
     [Fact]

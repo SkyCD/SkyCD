@@ -40,7 +40,7 @@ internal sealed class CatalogItemReplacement(OpenCatalogState catalog, bool allo
 
         ValidateHierarchy(staged, cancellationToken, allowArchiveParent);
         var database = repository.Collection.Database;
-        DatabaseGate.Run(database, () =>
+        CatalogTransactions.Run(database, () =>
         {
             if (catalog.Generation != generation || !ReferenceEquals(catalog.Repository, repository))
             {
@@ -50,7 +50,7 @@ internal sealed class CatalogItemReplacement(OpenCatalogState catalog, bool allo
             try
             {
                 DatabaseGate.InBatch(database, () => CatalogImport.WriteEntriesInBatch(repository, staged.Values, cancellationToken));
-                catalog.AdvanceGeneration();
+                CatalogTransactions.AfterCommit(database, catalog.AdvanceGeneration);
             }
             finally
             {

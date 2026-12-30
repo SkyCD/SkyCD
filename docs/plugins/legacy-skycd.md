@@ -84,6 +84,4 @@ The Native SkyCD Format plugin handles ASCD separately.
 
 ## Tests
 
-`tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests` covers the owned text/binary `.scd` fixtures, the
-historical `gamez.scd` sample, malformed binary trees, size parsing and padding, and registration of
-the SCD, CSCD and ASCD capabilities. CSCD format tests live in the standalone plugin repository.
+SCD and CSCD format tests live in their respective standalone plugin repositories.

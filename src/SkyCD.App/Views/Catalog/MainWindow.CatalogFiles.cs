@@ -22,6 +22,7 @@ using SkyCD.App.DependencyInjection;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
+using SkyCD.IO.FileSystem.Exceptions;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Media;
@@ -416,8 +417,8 @@ public partial class MainWindow
             catch (CatalogSaveStagingException ex)
             {
                 window.logger.LogError(ex, "Catalog save failed.");
-                await ShowSaveErrorAsync(LocalizationService.Current.Format(
-                    TextKeys.FailedToSaveCatalogStaging, ex.DirectoryPath));
+                await ShowSaveErrorAsync(AppendWriteDiagnostic(LocalizationService.Current.Format(
+                    TextKeys.FailedToSaveCatalogStaging, ex.DirectoryPath), ex.DestinationError));
                 if (!saveAs)
                 {
                     return await SaveCatalogAsync(vm, saveAs: true);
@@ -428,11 +429,11 @@ public partial class MainWindow
             catch (CatalogSaveIOException ex)
             {
                 window.logger.LogError(ex, "Catalog save failed.");
-                await ShowSaveErrorAsync(LocalizationService.Current.Format(
+                await ShowSaveErrorAsync(AppendWriteDiagnostic(LocalizationService.Current.Format(
                     OperatingSystem.IsWindows()
                         ? TextKeys.FailedToSaveCatalogAccessDenied
                         : TextKeys.FailedToSaveCatalogAccessDeniedUnix,
-                    ex.DirectoryPath));
+                    ex.DirectoryPath), ex));
                 if (!saveAs)
                 {
                     return await SaveCatalogAsync(vm, saveAs: true);
@@ -536,15 +537,14 @@ public partial class MainWindow
             var cause = error.GetBaseException();
             var localization = LocalizationService.Current;
             var message = localization.Format(TextKeys.FailedToExportCatalogWriteDetails, targetPath, localization.DescribeException(cause));
-            if (cause is UnauthorizedAccessException && OperatingSystem.IsWindows() &&
-                WindowsProcessIntegrity.IsBelowMedium())
-            {
-                message += Environment.NewLine + Environment.NewLine +
-                           localization.Get(TextKeys.FailedToExportCatalogLowIntegrity);
-            }
-
-            return message;
+            return AppendWriteDiagnostic(message, error);
         }
+
+        private static string AppendWriteDiagnostic(string message, IOException? failure) =>
+            failure is FileSystemWriteException { IsWindowsProcessBelowMediumIntegrity: true }
+                ? message + Environment.NewLine + Environment.NewLine +
+                  LocalizationService.Current.Get(TextKeys.CatalogWriteLowIntegrity)
+                : message;
 
         private Task ShowExportErrorAsync(string message, params Exception[] failures)
         {

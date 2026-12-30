@@ -46,6 +46,81 @@ public sealed class CatalogItemSaveTests : IDisposable
         CatalogPropertyProtection.NextSavePassword = null;
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DisplayedCatalogTransactionPublishesItemAndPropertyChangesTogether(bool commit)
+    {
+        using var workspace = new TestWorkspace();
+        using var manager = new DatabaseManager();
+        using var connection = manager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(manager);
+        var entries = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        using var viewModel = MainWindowViewModel.CreateNewCatalog(repositories);
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        entries.Save("entry", new CatalogDocument { Id = "entry", Name = "Entry", Type = CatalogDocumentType.Media });
+        state.HasUnsavedChanges = false;
+        using var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        var catalogs = host.ForPlugin("transaction-test");
+        using var catalog = catalogs.Active;
+        using var observer = catalogs.Active;
+        var observerQuery = observer.Items.Where(item => item.Id == "entry");
+        var query = catalog.Items.Where(item => item.Id == "entry");
+        var item = Assert.Single(query);
+        var cleanedUp = false;
+
+        var transaction = catalog.Items.InTransactionAsync(async token =>
+        {
+            await Task.Yield();
+            item.Properties[NoteKey] = "Item note";
+            await item.SaveAsync(token);
+            Assert.Equal(1, await query.ExecuteUpdateAsync(
+                setters => setters.SetProperty(entry => entry.Properties["plugin.flag"], "yes"), token));
+            catalog.Properties[NoteKey] = "Catalog note";
+            await catalog.SaveAsync(token);
+
+            var saved = Assert.Single(query);
+            Assert.Equal("Item note", saved.Properties[NoteKey]);
+            Assert.Equal("yes", saved.Properties["plugin.flag"]);
+            Assert.Equal("Catalog note", catalog.Properties[NoteKey]);
+            Assert.Throws<InvalidOperationException>(() => observerQuery.ToArray());
+            Assert.False(state.HasUnsavedChanges);
+            if (!commit) throw new InvalidOperationException("Roll back the catalog.");
+            return query.Count();
+        }, onRollback: () =>
+        {
+            var restored = Assert.Single(observerQuery);
+            Assert.False(restored.Properties.ContainsKey(NoteKey));
+            Assert.False(restored.Properties.ContainsKey("plugin.flag"));
+            Assert.False(observer.Properties.ContainsKey(NoteKey));
+            Assert.False(catalog.Properties.ContainsKey(NoteKey));
+            cleanedUp = true;
+            return Task.CompletedTask;
+        });
+
+        if (commit)
+        {
+            Assert.Equal(1, await transaction.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Equal("Item note", Assert.Single(observerQuery).Properties[NoteKey]);
+            Assert.Equal("Catalog note", observer.Properties[NoteKey]);
+            Assert.True(state.HasUnsavedChanges);
+            Assert.False(cleanedUp);
+        }
+        else
+        {
+            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                transaction.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Equal("Roll back the catalog.", failure.Message);
+            Assert.False(state.HasUnsavedChanges);
+            Assert.True(cleanedUp);
+
+            // The same edited record can retry after rollback.
+            await item.SaveAsync();
+            Assert.Equal("Item note", Assert.Single(observerQuery).Properties[NoteKey]);
+        }
+    }
+
     [Fact]
     public async Task PropertiesTransactionUndoPreservesTypedModelStorageFields()
     {

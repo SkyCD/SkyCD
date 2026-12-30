@@ -25,18 +25,7 @@ dotnet format SkyCD.slnx --verify-no-changes
 ```
 
 The default host suite uses repository fixtures for host behavior. Format-specific
-regressions belong in the plugin repositories. To additionally exercise standalone
-Marketplace plugins, stage compatible built plugin files in separate directories named
-after their assemblies, such as `/path/to/plugins/SkyCD.Plugin.FileFormat.LegacySkyCD/`.
-Include each plugin's runtime dependencies beside its entry assembly. The four test
-projects that import `tests/MarketplaceConformance.targets` list the required assemblies.
-
-```powershell
-dotnet test SkyCD.slnx --configuration Release -p:SkyCDMarketplaceTestPlugins=/path/to/plugins
-```
-
-The optional suite references those files directly and uses the formatter version required by the staged writers.
-Its restore locks are generated under each project's `obj/` directory, keeping the normal host lock files unchanged.
+regressions belong in the plugin repositories.
 
 Build output is regenerable, so it is always safe to reclaim. Each host copies only its own
 platform's native assets and no native debug symbols, which keeps a Release build of `tests/` around

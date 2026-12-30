@@ -99,7 +99,7 @@ internal sealed class CatalogItemSave
         CatalogDocument? previous = null;
         CatalogDocument? updated = null;
         var database = repository.Collection.Database;
-        DatabaseGate.Run(database, () =>
+        CatalogTransactions.Run(database, () =>
         {
             verifyAvailable?.Invoke();
             if (!IsCurrent())
@@ -159,6 +159,16 @@ internal sealed class CatalogItemSave
             return;
         }
 
+        if (CatalogTransactions.IsActiveFor(database))
+        {
+            var previousBaseline = new Dictionary<string, CapturedValue>(baseline);
+            CatalogTransactions.OnRollback(database, () =>
+            {
+                baseline.Clear();
+                foreach (var (key, value) in previousBaseline) baseline[key] = value;
+            });
+        }
+
         foreach (var (key, snapshot) in applied)
         {
             if (snapshot is { } captured)
@@ -173,11 +183,12 @@ internal sealed class CatalogItemSave
 
         if (recordChanges is not null && previous is not null && updated is not null)
         {
-            recordChanges(updated, previous.Properties);
+            CatalogTransactions.AfterCommit(database, () => recordChanges(updated, previous.Properties));
         }
         else
         {
-            afterSave?.Invoke(repository, generation);
+            if (afterSave is not null)
+                CatalogTransactions.AfterCommit(database, () => afterSave(repository, generation));
         }
     }
 

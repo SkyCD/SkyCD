@@ -14,9 +14,6 @@ using SkyCD.SDK.Console;
 using SkyCD.SDK.Console.Exceptions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
-#if MARKETPLACE_CONFORMANCE
-using SkyCD.Plugin.Feature.LicenseInventory;
-#endif
 using SkyCD.Plugin.Sample.HostFixture;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -53,9 +50,6 @@ public sealed class CliCommandServiceTests
 
     [Theory]
     [InlineData(false)]
-#if MARKETPLACE_CONFORMANCE
-    [InlineData(true)]
-#endif
     public async Task Execute_ExecutesAnAdvertisedPluginCommand(bool marketplace)
     {
         using var workspace = new TestWorkspace();
@@ -67,12 +61,6 @@ public sealed class CliCommandServiceTests
             new DiscoveredPluginFactory(), (IRepository<PluginDocument>)repositories.For<PluginDocument>());
         var pluginPath = workspace.CreateDirectory("plugins");
         var assemblyPath = typeof(HostFixtureCliCommand).Assembly.Location;
-#if MARKETPLACE_CONFORMANCE
-        if (marketplace)
-        {
-            assemblyPath = typeof(LicensesListCommand).Assembly.Location;
-        }
-#endif
         File.Copy(assemblyPath, Path.Combine(pluginPath, Path.GetFileName(assemblyPath)));
         var version = new NuGetVersion(3, 0, 0);
         var pluginId = marketplace ? "SkyCD.Plugin.Accounts" : "skycd.translation";

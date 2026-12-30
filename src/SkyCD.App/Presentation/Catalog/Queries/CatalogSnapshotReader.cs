@@ -19,7 +19,8 @@ namespace SkyCD.Presentation.Catalog;
 internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
     Func<IReadOnlySet<string>>? resolveSecretNames = null, int? boundGeneration = null, Func<bool>? isAvailable = null, Func<CatalogDocument, CatalogItem>? projectRecord = null,
     Action? verifySource = null,
-    Func<CatalogItem, CatalogDocumentRepository, int, CatalogItem>? bindItem = null)
+    Func<CatalogItem, CatalogDocumentRepository, int, CatalogItem>? bindItem = null,
+    Action? verifyAccess = null)
 {
     private static readonly ConditionalWeakTable<CatalogItem, Capture> Captures = new();
 
@@ -37,6 +38,7 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        verifyAccess?.Invoke();
         ObjectDisposedException.ThrowIf(isAvailable?.Invoke() == false, this);
         var repository = catalog.Repository;
         var generation = catalog.Generation;
