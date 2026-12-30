@@ -241,7 +241,7 @@ window:
       scheduled: "The MIME type update was scheduled."
       progress: "Updating MIME types"
     invalid_mime_type: "Enter a valid MIME type."
-    invalid_mime_extensions: "Enter one or more valid extensions separated by commas."
+    invalid_mime_extensions: "Enter valid extensions, separated by commas."
     invalid_required_field_type: "Enter a unique MIME type or wildcard."
     invalid_required_field_names: "Use editable property names."
     invalid_mime_mapping: "Enter a MIME type and one or more valid extensions separated by commas."

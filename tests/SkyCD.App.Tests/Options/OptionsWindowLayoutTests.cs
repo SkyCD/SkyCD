@@ -73,16 +73,10 @@ public class OptionsWindowLayoutTests
         var section = GetCustomPropertiesSection();
         var toolbar = Assert.Single(section.Descendants(Avalonia + "StackPanel"),
             panel => (string?)panel.Attribute("HorizontalAlignment") == "Right");
-        var buttons = toolbar.Elements(Avalonia + "Button").ToArray();
+        var add = Assert.Single(toolbar.Elements(Avalonia + "Button"));
 
-        Assert.Single(buttons);
-        Assert.All(buttons, button =>
-        {
-            Assert.Equal("icon-action", (string?)button.Attribute("Classes"));
-            Assert.Equal("28", (string?)button.Attribute("Height"));
-            Assert.Equal("{DynamicResource SkyFontSubtitle}", (string?)button.Attribute("FontSize"));
-        });
-        Assert.Contains("AddCustomPropertyCommand", buttons[0].ToString(), StringComparison.Ordinal);
+        Assert.Contains("icon-action", ((string?)add.Attribute("Classes"))?.Split(' ') ?? []);
+        Assert.Contains("AddCustomPropertyCommand", add.ToString(), StringComparison.Ordinal);
         AssertRowAction(section, "RemoveCustomPropertyCommand");
         Assert.DoesNotContain(section.Elements(Avalonia + "Border"),
             border => (string?)border.Attribute("Height") == "1" && (string?)border.Attribute("Background") == "{DynamicResource ThemeBorderLowBrush}");
@@ -116,10 +110,10 @@ public class OptionsWindowLayoutTests
     }
 
     [Fact]
-    public void CustomPropertiesSection_UsesAFieldTooltipForNameErrors()
+    public void CustomPropertiesSection_UsesAValidationCalloutForNameErrors()
     {
         var section = GetCustomPropertiesSection();
-        AssertGridValidationTooltip(section, "NameValidationMessage");
+        AssertRuleEditorValidationBinding(section, "NameValidationMessage");
     }
 
     [Fact]
@@ -130,12 +124,18 @@ public class OptionsWindowLayoutTests
     }
 
     [Fact]
-    public void RequiredFieldsSection_UsesFieldTooltipsForBothEditors()
+    public void RequiredFieldsSection_UsesValidationCalloutsForBothEditors()
     {
         var section = GetSection("ShowRequiredFieldsSection");
-        AssertGridValidationTooltip(section, "FileTypeValidationMessage");
-        AssertGridValidationTooltip(section, "FieldNamesValidationMessage");
+        AssertRuleEditorValidationBinding(section, "FileTypeValidationMessage");
+        AssertRuleEditorValidationBinding(section, "FieldNamesValidationMessage");
     }
+
+    private static void AssertRuleEditorValidationBinding(XElement host, string binding) =>
+        Assert.Single(host.Descendants(),
+            element => (string?)element.Attribute("Tooltip") == $"{{Binding {binding}}}" &&
+                (string?)element.Attribute("State") ==
+                    "{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}");
 
     private static void AssertGridValidationTooltip(XElement host, string binding)
     {
@@ -396,7 +396,7 @@ public class OptionsWindowLayoutTests
         Assert.Equal("ScanExclusionRulesList", (string?)rules.Attribute(Xaml2006 + "Name"));
         Assert.Equal("{Binding ScanExclusionRules}", (string?)rules.Attribute("ItemsSource"));
 
-        AssertGridValidationTooltip(rules, "PatternValidationMessage");
+        AssertRuleEditorValidationBinding(rules, "PatternValidationMessage");
     }
 
     [Fact]

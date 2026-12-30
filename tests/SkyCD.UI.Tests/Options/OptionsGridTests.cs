@@ -1,9 +1,13 @@
 using SkyCD.Core.Media;
+using System.Globalization;
 using System.Linq;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.Layout;
 using SkyCD.Documents;
@@ -12,12 +16,67 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Grids;
+using SkyCD.UI.Localization;
+using IconPacks.Avalonia;
+using IconPacks.Avalonia.Lucide;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
 
 public sealed class OptionsGridTests
 {
+    [AvaloniaTheory]
+    [InlineData("mime-types")]
+    [InlineData("required-fields")]
+    [InlineData("custom-properties")]
+    [InlineData("scan-rules")]
+    public void RuleRowRemoveIsLocalizedAndRemovesTheFocusedRowWithTheKeyboard(string category)
+    {
+        using var model = new OptionsDialogViewModel(["English"]);
+        model.SetMimeTypes(new MimeTypeRegistry());
+        model.MimeTypeFilter = "image/jpeg";
+        model.AddRequiredFieldRuleCommand.Execute(null);
+        model.AddCustomPropertyCommand.Execute(null);
+        model.AddScanExclusionRuleCommand.Execute(null);
+        model.RestoreSettingCategory(category);
+
+        var previousCulture = LocalizationService.Current.CurrentCulture;
+        var window = new OptionsWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var table = Assert.Single(window.GetVisualDescendants().OfType<SkyGrid>(), grid => grid.IsEffectivelyVisible);
+            var row = table.GetRealizedContainers().OfType<ListBoxItem>().First();
+            var remove = Assert.Single(row.GetVisualDescendants().OfType<Button>(),
+                button => ReferenceEquals(row.DataContext, button.CommandParameter));
+            Assert.Same(row.DataContext, remove.CommandParameter);
+            Assert.Equal(PackIconLucideKind.Trash2, Assert.IsType<PackIconControl>(remove.Content).Kind);
+
+            LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo("en"));
+            var englishName = AutomationProperties.GetName(remove);
+            LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo("lt"));
+            Dispatcher.UIThread.RunJobs();
+            var localizedName = AutomationProperties.GetName(remove);
+            Assert.False(string.IsNullOrWhiteSpace(localizedName));
+            Assert.NotEqual(englishName, localizedName);
+            Assert.Equal(localizedName, ToolTip.GetTip(remove));
+
+            var target = remove.CommandParameter;
+            Assert.True(remove.Focus());
+            window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.DoesNotContain(target, table.ItemsSource!.Cast<object>());
+        }
+        finally
+        {
+            window.Close();
+            LocalizationService.Current.SetCulture(previousCulture);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(1.0)]
     [InlineData(1.5)]

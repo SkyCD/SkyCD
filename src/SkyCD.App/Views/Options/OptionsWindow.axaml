@@ -36,6 +36,38 @@
     </Design.DataContext>
 
     <Window.Styles>
+        <!-- The column header already labels these inline fields. -->
+        <Style Selector="input|LabeledInput.rule-field TextBlock#FieldLabel, input|LabeledSelect.rule-field input|LabeledInput TextBlock#FieldLabel">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <!-- Reserve the shared callout spacing so the editor stays in place when validation changes. -->
+        <Style Selector="input|LabeledInput.rule-field > Grid.field.no-feedback, input|LabeledSelect.rule-field input|LabeledInput > Grid.field.no-feedback">
+            <Setter Property="RowSpacing" Value="{DynamicResource SkySpaceXs}" />
+        </Style>
+        <Style Selector="Button.rule-add, Button.rule-reset, Button.rule-remove">
+            <Setter Property="ToolTip.Tip" Value="{Binding $self.(AutomationProperties.Name)}" />
+        </Style>
+        <Style Selector="Button.rule-add">
+            <Setter Property="Content" Value="+" />
+        </Style>
+        <Style Selector="Button.rule-reset">
+            <Setter Property="Content" Value="↺" />
+        </Style>
+        <Style Selector="Button.rule-compact-action">
+            <Setter Property="FontSize" Value="{DynamicResource SkyFontSubtitle}" />
+            <Setter Property="Height" Value="28" />
+        </Style>
+        <Style Selector="Button.rule-remove">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Content">
+                <Template>
+                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                              Width="{DynamicResource SkyIconSize}"
+                                              Height="{DynamicResource SkyIconSize}" />
+                </Template>
+            </Setter>
+        </Style>
         <Style Selector="ContentControl.marketplace-row-icon iconPacks|PackIconControl">
             <Setter Property="Margin" Value="{DynamicResource SkyInsetXxs}" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -948,31 +980,24 @@
                                         Command="{Binding UpdateMimeCatalogCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.UpdateMimeTypes}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.UpdateMimeTypes}}" />
-                                <Button Classes="icon-action" Content="↺" Command="{Binding ResetMimeMappingsCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetMimeMappings}}"
+                                <Button Classes="icon-action rule-reset" Command="{Binding ResetMimeMappingsCommand}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetMimeMappings}}" />
-                                <Button Classes="icon-action" Content="+" Command="{Binding BeginAddMimeMappingCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddMimeType}}"
+                                <Button Classes="icon-action rule-add" Command="{Binding BeginAddMimeMappingCommand}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddMimeType}}" />
                             </StackPanel>
                         </Grid>
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsAddingMimeType}" Spacing="{DynamicResource SkySpaceSm}">
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                <TextBox Text="{Binding NewMimeType}" PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
-                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
-                                         Classes.invalid="{Binding MimeTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                         ToolTip.Tip="{Binding MimeTypeValidationMessage}"
-                                         AutomationProperties.HelpText="{Binding MimeTypeValidationMessage}"
-                                         LostFocus="OnMimeTypeLostFocus" />
-                                <TextBox Grid.Column="1" Text="{Binding NewMimeExtensions}"
-                                         PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.FileExtensions}}"
-                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.FileExtensions}}"
-                                         Classes.invalid="{Binding MimeExtensionsValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                         ToolTip.Tip="{Binding MimeExtensionsValidationMessage}"
-                                         AutomationProperties.HelpText="{Binding MimeExtensionsValidationMessage}"
-                                         LostFocus="OnMimeExtensionsLostFocus" />
-                            </Grid>
-                            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
+                            <input:LabeledInput Label="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
+                                                Tooltip="{Binding MimeTypeValidationMessage}"
+                                                State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                <TextBox Text="{Binding NewMimeType}" LostFocus="OnMimeTypeLostFocus" />
+                            </input:LabeledInput>
+                            <input:LabeledInput Label="{i18n:Translate {x:Static appLoc:AppUiKeys.FileExtensions}}"
+                                                Tooltip="{Binding MimeExtensionsValidationMessage}"
+                                                State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                <TextBox Text="{Binding NewMimeExtensions}" LostFocus="OnMimeExtensionsLostFocus" />
+                            </input:LabeledInput>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceXs}">
                                 <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Ok}}" Command="{Binding ApplyMimeMappingCommand}" />
                                 <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}" Command="{Binding CancelMimeMappingCommand}" />
                             </StackPanel>
@@ -1010,15 +1035,10 @@
                                             <TextBlock Text="{Binding Extensions}" TextWrapping="Wrap" />
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell last editor">
-                                            <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                            <Button Classes="grid-editor rule-remove"
                                                     AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveMimeType}}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveMimeType}}"
                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveMimeMappingCommand}"
-                                                    CommandParameter="{Binding}">
-                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
-                                                                          Width="{DynamicResource SkyIconSize}"
-                                                                          Height="{DynamicResource SkyIconSize}" />
-                                            </Button>
+                                                    CommandParameter="{Binding}" />
                                         </Border>
                                     </Grid>
                                 </DataTemplate>
@@ -1030,18 +1050,10 @@
                           RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
                         <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RequiredFieldsDescription}}" TextWrapping="Wrap" />
                         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceSm}">
-                            <Button Classes="icon-action" Content="↺"
-                                    FontSize="{DynamicResource SkyFontSubtitle}"
-                                    Height="28"
-                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetRequiredFields}}"
-                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetRequiredFields}}}"
-                                    Command="{Binding ResetRequiredFieldRulesCommand}" />
-                            <Button Classes="icon-action" Content="+"
-                                    FontSize="{DynamicResource SkyFontSubtitle}"
-                                    Height="28"
-                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddRule}}"
-                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddRule}}"
-                                    Command="{Binding AddRequiredFieldRuleCommand}" />
+                            <Button Classes="icon-action rule-reset rule-compact-action" Command="{Binding ResetRequiredFieldRulesCommand}"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetRequiredFields}}" />
+                            <Button Classes="icon-action rule-add rule-compact-action" Command="{Binding AddRequiredFieldRuleCommand}"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddRule}}" />
                         </StackPanel>
                         <sg:SkyGrid Grid.Row="2" ItemsSource="{Binding RequiredFieldRows}"
                                     SelectedItem="{Binding SelectedRequiredFieldRow}" AutoScrollToSelectedItem="True">
@@ -1070,35 +1082,29 @@
                                             <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
-                                            <TextBox Classes="grid-editor" Text="{Binding FileType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
-                                                     Classes.invalid="{Binding FileTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                                     ToolTip.Tip="{Binding FileTypeValidationMessage}"
-                                                     AutomationProperties.HelpText="{Binding FileTypeValidationMessage}"
-                                                     LostFocus="OnRequiredFieldTypeLostFocus" />
+                                            <input:LabeledInput Classes="rule-field" Tooltip="{Binding FileTypeValidationMessage}"
+                                                                State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                                <TextBox Classes="grid-editor" Text="{Binding FileType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
+                                                         LostFocus="OnRequiredFieldTypeLostFocus" />
+                                            </input:LabeledInput>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
-                                            <input:LabeledSelect Classes="grid-editor" Multiple="True" UseInput="True"
+                                            <input:LabeledSelect Classes="grid-editor rule-field" Multiple="True" UseInput="True"
                                                                  AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RequiredFields}}"
                                                                  ItemsSource="{Binding FieldOptions}"
                                                                  SelectedValues="{Binding SelectedFieldValues}"
                                                                  DisplayMemberBinding="{ReflectionBinding Label}"
-                                                                 Classes.invalid="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                                                 ToolTip.Tip="{Binding FieldNamesValidationMessage}"
-                                                                 AutomationProperties.HelpText="{Binding FieldNamesValidationMessage}"
+                                                                 Tooltip="{Binding FieldNamesValidationMessage}"
+                                                                 State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}"
                                                                  LostFocus="OnRequiredFieldNamesLostFocus"
                                                                  PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.SelectRequiredFields}}" />
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell last editor">
-                                            <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                            <Button Classes="grid-editor rule-remove"
                                                     AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveRequiredFieldRuleCommand}"
-                                                    CommandParameter="{Binding}">
-                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
-                                                                          Width="{DynamicResource SkyIconSize}"
-                                                                          Height="{DynamicResource SkyIconSize}" />
-                                            </Button>
+                                                    CommandParameter="{Binding}" />
                                         </Border>
                                     </Grid>
                                 </DataTemplate>
@@ -1117,12 +1123,8 @@
                                         Orientation="Horizontal"
                                         HorizontalAlignment="Right"
                                         Spacing="{DynamicResource SkySpaceSm}">
-                                <Button Classes="icon-action" Content="+"
-                                        FontSize="{DynamicResource SkyFontSubtitle}"
-                                        Height="28"
-                                        Command="{Binding AddCustomPropertyCommand}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddProperty}}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddProperty}}" />
+                                <Button Classes="icon-action rule-add rule-compact-action" Command="{Binding AddCustomPropertyCommand}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddProperty}}" />
                             </StackPanel>
                         </Grid>
 
@@ -1154,26 +1156,21 @@
                                             <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
-                                            <TextBox Classes="grid-editor" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            <input:LabeledInput Classes="rule-field" Tooltip="{Binding NameValidationMessage}"
+                                                                State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                                <TextBox Classes="grid-editor" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PropertyName}}"
-                                                         Classes.invalid="{Binding NameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                                         ToolTip.Tip="{Binding NameValidationMessage}"
-                                                         AutomationProperties.HelpText="{Binding NameValidationMessage}"
                                                          LostFocus="OnOptionFieldLostFocus" />
+                                            </input:LabeledInput>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
                                             <TextBox Classes="grid-editor" Text="{Binding DefaultValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell last editor">
-                                            <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                            <Button Classes="grid-editor rule-remove"
                                                     AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveProperty}}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveProperty}}"
                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveCustomPropertyCommand}"
-                                                    CommandParameter="{Binding}">
-                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
-                                                                          Width="{DynamicResource SkyIconSize}"
-                                                                          Height="{DynamicResource SkyIconSize}" />
-                                            </Button>
+                                                    CommandParameter="{Binding}" />
                                         </Border>
                                     </Grid>
                                 </DataTemplate>
@@ -1240,18 +1237,10 @@
                                         Orientation="Horizontal"
                                         HorizontalAlignment="Right"
                                         Spacing="{DynamicResource SkySpaceSm}">
-                                <Button Classes="icon-action" Content="↺"
-                                        FontSize="{DynamicResource SkyFontSubtitle}"
-                                        Height="28"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetRulesTooltip}}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetRulesTooltip}}"
-                                        Command="{Binding ResetScanExclusionRulesCommand}" />
-                                <Button Classes="icon-action" Content="+"
-                                        FontSize="{DynamicResource SkyFontSubtitle}"
-                                        Height="28"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddRule}}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddRule}}"
-                                        Command="{Binding AddScanExclusionRuleCommand}" />
+                                <Button Classes="icon-action rule-reset rule-compact-action" Command="{Binding ResetScanExclusionRulesCommand}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetRulesTooltip}}" />
+                                <Button Classes="icon-action rule-add rule-compact-action" Command="{Binding AddScanExclusionRuleCommand}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddRule}}" />
                             </StackPanel>
                         </Grid>
 
@@ -1288,12 +1277,12 @@
                                             <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
-                                            <TextBox Classes="grid-editor" Text="{Binding Pattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            <input:LabeledInput Classes="rule-field" Tooltip="{Binding PatternValidationMessage}"
+                                                                State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                                <TextBox Classes="grid-editor" Text="{Binding Pattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Pattern}}"
-                                                         Classes.invalid="{Binding PatternValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                                         ToolTip.Tip="{Binding PatternValidationMessage}"
-                                                         AutomationProperties.HelpText="{Binding PatternValidationMessage}"
                                                          LostFocus="OnOptionFieldLostFocus" />
+                                            </input:LabeledInput>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
                                             <input:LabeledSelect Classes="grid-editor"
@@ -1307,15 +1296,10 @@
                                                       ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.IncludeByMask}}" />
                                         </Border>
                                         <Border Grid.Column="3" Classes="grid-cell last editor">
-                                            <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                            <Button Classes="grid-editor rule-remove"
                                                     AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveScanExclusionRuleCommand}"
-                                                    CommandParameter="{Binding}">
-                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
-                                                                          Width="{DynamicResource SkyIconSize}"
-                                                                          Height="{DynamicResource SkyIconSize}" />
-                                            </Button>
+                                                    CommandParameter="{Binding}" />
                                         </Border>
                                     </Grid>
                                 </DataTemplate>
