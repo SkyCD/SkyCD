@@ -1,3 +1,8 @@
+using CommandDotNet;
+using CommandDotNet.Execution;
+using SkyCD.Extensions.CommandDotNet.Console;
+using SkyCD.Cli.Console;
+using System.Threading.Tasks;
 using NuGet.Versioning;
 using System.Reflection;
 using SkyCD.App.DependencyInjection;
@@ -9,7 +14,7 @@ using Avalonia;
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.Cli;
-using SkyCD.Extensions.CommandDotNet.Execution;
+using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
@@ -34,44 +39,23 @@ sealed class Program
 
         var localizer = AppContainer.CreateContainer().Resolve<ILocalizationService>();
 
-        var windowsConsoleAvailable = args.Length > 0 && CliStdIo.TryAttachWindowsConsole();
-
-        if (!TryParseLogLevel(args, out args, out var minimumLogLevel))
-        {
-            CliStdIo.CreateErrorWriter().WriteLine(
-                localizer.Get("core.message.cli.invalid_log_level"));
-            Environment.ExitCode = ExitCodes.InvalidArguments;
-            return;
-        }
-
-        PlatformLoggerFactory.DefaultMinimumLevel = minimumLogLevel;
+        PlatformLoggerFactory.DefaultMinimumLevel = LogLevel.Information;
         if (args.Length > 0)
         {
-            var stdout = CliStdIo.CreateOutputWriter();
-            var stderr = CliStdIo.CreateErrorWriter();
-            using var output = OperatingSystem.IsWindows() && stdout == TextWriter.Null && stderr == TextWriter.Null
-                ? new StringWriter()
-                : null;
-            using var capturedWriter = output is null ? null : TextWriter.Synchronized(output);
-            var cliResult = CliEntryPoint.TryRun(
-                args,
-                capturedWriter ?? stdout,
-                capturedWriter ?? stderr);
-            if (cliResult.Handled)
-            {
-                if (output is not null)
+            var startupArgs = args;
+            int? cliExitCode = null;
+            new AppRunner<RootCommand>()
+                .ApplyConsoleFixes()
+                .Configure(config => config.UseMiddleware((context, _) =>
                 {
-                    CliOutputWindow.ShowOutput(output.ToString());
-                }
+                    cliExitCode = TryRunStartupCli(startupArgs, context.Console, localizer, out args);
+                    return Task.FromResult(cliExitCode ?? ExitCodes.Success);
+                }, MiddlewareSteps.OnRunCompleted + 1))
+                .Run();
 
-                Environment.ExitCode = cliResult.ExitCode;
-                return;
-            }
-
-            if (windowsConsoleAvailable)
+            if (cliExitCode is { } exitCode)
             {
-                stderr.WriteLine(localizer.Format("core.message.cli.unknown_command", args[0]));
-                Environment.ExitCode = ExitCodes.InvalidArguments;
+                Environment.ExitCode = exitCode;
                 return;
             }
         }
@@ -85,6 +69,47 @@ sealed class Program
             LogDesktopFailure(LogLevel.Critical, "desktop lifetime", exception);
             throw;
         }
+    }
+
+    private static int? TryRunStartupCli(string[] args, IConsole console, ILocalizationService localizer,
+        out string[] remainingArgs)
+    {
+        if (!TryParseLogLevel(args, out remainingArgs, out var minimumLogLevel))
+        {
+            console.Error.WriteLine(localizer.Get("core.message.cli.invalid_log_level"));
+            return ExitCodes.InvalidArguments;
+        }
+
+        PlatformLoggerFactory.DefaultMinimumLevel = minimumLogLevel;
+        if (remainingArgs.Length == 0)
+        {
+            return null;
+        }
+
+        var stdout = console.Out;
+        var stderr = console.Error;
+        var windows = OperatingSystem.IsWindows();
+        var hasOutput = stdout != TextWriter.Null || stderr != TextWriter.Null;
+        using var output = windows && !hasOutput ? new StringWriter() : null;
+        using var capturedWriter = output is null ? null : TextWriter.Synchronized(output);
+        var cliResult = CliEntryPoint.TryRun(remainingArgs, capturedWriter ?? stdout, capturedWriter ?? stderr);
+        if (cliResult.Handled)
+        {
+            if (output is not null)
+            {
+                CliOutputWindow.ShowOutput(output.ToString());
+            }
+
+            return cliResult.ExitCode;
+        }
+
+        if (windows && hasOutput)
+        {
+            stderr.WriteLine(localizer.Format("core.message.cli.unknown_command", remainingArgs[0]));
+            return ExitCodes.InvalidArguments;
+        }
+
+        return null;
     }
 
     internal static bool TryParseLogLevel(string[] args, out string[] remainingArgs, out LogLevel level)

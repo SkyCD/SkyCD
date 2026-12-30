@@ -163,7 +163,6 @@ public partial class MainWindow
 
     private sealed class CatalogFileActions(MainWindow window)
     {
-        private static readonly Lazy<TextWriter> exportErrorWriter = new(CliStdIo.CreateErrorWriter);
         private static readonly IStringLocalizer PickerLocalizer = new PropertyValueLocalizer();
 
         public Task? LoadTask { get; private set; }
@@ -550,7 +549,7 @@ public partial class MainWindow
         {
             try
             {
-                var stderr = exportErrorWriter.Value;
+                var stderr = System.Console.Error;
                 stderr.WriteLine(message);
                 foreach (var failure in failures)
                     stderr.WriteLine(failure);
