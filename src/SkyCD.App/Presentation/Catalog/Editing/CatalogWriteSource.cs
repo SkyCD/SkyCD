@@ -32,6 +32,7 @@ internal sealed class CatalogWriteSource
     private readonly CatalogPropertiesDocumentRepository? propertiesRepository;
     private readonly DocumentProperties? catalogProperties;
     private readonly int generation;
+    private readonly string? fileName;
     private readonly (long Count, long Sequence) version;
     private readonly (long Count, long Sequence) propertiesVersion;
     private readonly Action? verifyAccess;
@@ -42,18 +43,20 @@ internal sealed class CatalogWriteSource
     private readonly SdkProperties assessmentProperties;
     private readonly SdkProperties outputProperties;
 
-    public CatalogWriteSource(OpenCatalogState state,
+    public CatalogWriteSource(OpenCatalogState state, RepositoryManager repositories,
         IReadOnlySet<string>? secretNames = null, IWorkingCatalogRepository? working = null)
     {
         this.state = state;
         verifyAccess = working is null ? null : working.VerifyAccess;
+        generation = state.Generation;
         verifyAccess?.Invoke();
+        fileName = state.FileName;
+        var fileFormatId = state.FileFormatId;
         documents = state.Repository ?? throw new CatalogSaveSourceChangedException();
         propertiesRepository = state.PropertiesRepository;
-        catalogProperties = propertiesRepository?.ReadProperties();
-        generation = state.Generation;
         version = ReadVersion(documents.Collection);
         propertiesVersion = propertiesRepository is null ? default : ReadVersion(propertiesRepository.Collection);
+        catalogProperties = propertiesRepository?.ReadProperties();
         standalone = working?.IsTemporary == true;
         this.secretNames = secretNames;
         assessmentProjection = document =>
@@ -89,14 +92,16 @@ internal sealed class CatalogWriteSource
         outputProperties = CatalogWritePreparation.BuildProperties(catalogProperties is null
             ? new SdkProperties()
             : CatalogPropertiesProjection.ProjectForOutput(catalogProperties));
-        Assessment = CreateView(assessmentProjection, originalParents: standalone, assessmentProperties, state.FileFormatId);
-        Output = CreateView(outputProjection, originalParents: false, outputProperties, state.FileFormatId);
-        TypedPropertyLoss = CatalogWritePreparation.TypedPropertyLoss(documents.GetAll(), catalogProperties);
+        Assessment = CreateAssessmentView(fileFormatId);
+        Output = CreateOutputView(fileFormatId);
+        AssessmentLoss = CatalogScopeDataService.Collect(repositories);
+        AssessmentLoss.AddRange(CatalogWritePreparation.TypedPropertyLoss(documents.GetAll(), catalogProperties));
+        VerifyCurrent();
     }
 
     public ICatalog Assessment { get; }
     public ICatalog Output { get; }
-    public FileFormatDataLossCollection TypedPropertyLoss { get; }
+    public FileFormatDataLossCollection AssessmentLoss { get; }
 
     public ICatalog CreateAssessmentView(string? fileFormatId) =>
         CreateView(assessmentProjection, originalParents: standalone, assessmentProperties, fileFormatId);
@@ -108,7 +113,7 @@ internal sealed class CatalogWriteSource
         SdkProperties properties, string? fileFormatId) =>
         new WriterView(new CatalogSnapshotReader(state, secretNames is null ? null : () => secretNames, generation,
             projectRecord: project, verifySource: VerifyCurrent), standalone, originalParents,
-            properties, state.FileName, fileFormatId);
+            properties, fileName, fileFormatId);
 
     public void VerifyCurrent()
     {

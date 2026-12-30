@@ -12,6 +12,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
@@ -161,6 +162,95 @@ public sealed class CatalogSaveHostApiTests
         var output = workspace.GetPath("accepted.txt");
         await writer.WriteAsync(output, catalog);
         Assert.Equal("Changed", await File.ReadAllTextAsync(output));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CatalogSwitchDuringPlanningKeepsPluginWriteBoundToItsSource(bool temporary)
+    {
+        using var workspace = new TestWorkspace();
+        using var databaseManager = new DatabaseManager();
+        databaseManager.Connect("default", workspace.Root);
+        // Give the host fallback its own statuses so the test can identify the working catalog's scope.
+        var repositories = new RepositoryManager(databaseManager, null,
+            (type, name) => type == typeof(StatusVariantDocument) ? "host_" + name : name);
+        var repository = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        var statuses = (StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>();
+        statuses.Save("active-status", new StatusVariantDocument { Id = "active-status", Name = "Active status" });
+        var state = new OpenCatalogState { Path = workspace.GetPath("original.scd") };
+        state.Attach(repository);
+        state.FileFormatId = "original-format";
+        using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception, catalogDatabases: databaseManager);
+        var catalogService = catalogHost.ForPlugin("planning-test");
+        using var catalog = temporary ? catalogService.CreateTemporary() : catalogService.Active;
+        if (temporary)
+        {
+            var partRepositories = ((IWorkingCatalogRepository)catalog).Repositories!;
+            var partStatuses = (StatusVariantDocumentRepository)partRepositories.For<StatusVariantDocument>();
+            partStatuses.Save("part-first", new StatusVariantDocument { Id = "part-first", Name = "Part first" });
+            partStatuses.Save("part-second", new StatusVariantDocument { Id = "part-second", Name = "Part second" });
+        }
+
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var metadata = temporary ? default : ("original.scd", "original-format");
+        var formats = new FileFormatManager([new PlanningWriter("planned", "original writer", resume.Task, metadata)]);
+        var fileFormats = CreateFileFormats(repositories, state, () => formats);
+        var writer = fileFormats.GetWriter("planned");
+        var assessment = writer.AssessDataLossAsync("planned.txt", catalog);
+        Assert.False(assessment.IsCompleted);
+
+        state.AdvanceGeneration();
+        state.Path = workspace.GetPath("replacement.scd");
+        state.FileFormatId = "replacement-format";
+        formats = new FileFormatManager([
+            new PlanningWriter("planned", "replacement writer", Task.CompletedTask),
+            new PlanningWriter("other", "other writer", Task.CompletedTask)
+        ]);
+        resume.SetResult();
+
+        var loss = await assessment;
+        Assert.Equal(temporary ? 2 : 1, loss[FileFormatDataLossCategories.Statuses]);
+        var destination = workspace.GetPath("planned.txt");
+        if (temporary)
+        {
+            var other = fileFormats.GetWriter("other");
+            await other.AssessDataLossAsync("other.txt", catalog);
+            await writer.WriteAsync(destination, catalog);
+            Assert.Equal("original writer", await File.ReadAllTextAsync(destination));
+
+            var otherDestination = workspace.GetPath("other.txt");
+            await other.WriteAsync(otherDestination, catalog);
+            Assert.Equal("other writer", await File.ReadAllTextAsync(otherDestination));
+        }
+        else
+        {
+            await Assert.ThrowsAsync<CatalogSaveSourceChangedException>(() => writer.WriteAsync(destination, catalog));
+            Assert.False(File.Exists(destination));
+        }
+    }
+
+    private sealed class PlanningWriter(string formatId, string contents, Task resume,
+        (string? FileName, string? FormatId) metadata = default) : IFileWriterCapability
+    {
+        public FileFormatDescriptor SupportedFormat { get; } = new(formatId, formatId, [".txt"], [], false, true);
+
+        public async Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName, ICatalog catalog,
+            CancellationToken cancellationToken = default)
+        {
+            await resume.WaitAsync(cancellationToken);
+            Assert.Equal(metadata.FileName, catalog.FileName);
+            Assert.Equal(metadata.FormatId, catalog.FileFormatId);
+
+            return new FileFormatDataLossCollection();
+        }
+
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
+        {
+            await File.WriteAllTextAsync(destinationPath, contents, cancellationToken);
+            return new FileInfo(destinationPath).Length;
+        }
     }
 
     private static IFileFormatService CreateFileFormats(RepositoryManager repositories, OpenCatalogState state, Func<FileFormatManager> formats)

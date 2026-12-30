@@ -46,7 +46,7 @@ public sealed class CatalogSaveMissingFormatTests
         window.Show();
         try
         {
-            PrepareUnavailableFormatSave(viewModel, state, services, target);
+            PrepareCatalogSave(viewModel, state, services, target, "removed-format");
             Dispatcher.UIThread.RunJobs();
 
             viewModel.SaveCatalogCommand.Execute(null);
@@ -86,7 +86,7 @@ public sealed class CatalogSaveMissingFormatTests
         window.Show();
         try
         {
-            PrepareUnavailableFormatSave(viewModel, state, services, target);
+            PrepareCatalogSave(viewModel, state, services, target, "removed-format");
             Dispatcher.UIThread.RunJobs();
 
             viewModel.SaveCatalogCommand.Execute(null);
@@ -110,6 +110,56 @@ public sealed class CatalogSaveMissingFormatTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SaveAndExportKeepTheirCatalogStateBehavior(bool export)
+    {
+        using var workspace = new TestWorkspace();
+        var original = workspace.CreateFile("original.new", "old");
+        var exported = workspace.GetPath("report.txt");
+        using var sandbox = new AppDataSandbox();
+        using var services = AppContainer.CreateContainer(AppContainerKind.Desktop);
+        var (window, viewModel, state) = CreateWindow(services, out var pickerCalls, out _, exported);
+        using var viewModelScope = viewModel;
+        window.Show();
+        try
+        {
+            PrepareCatalogSave(viewModel, state, services, original, "new-format");
+            Dispatcher.UIThread.RunJobs();
+
+            if (export)
+            {
+                viewModel.ExportCatalogCommand.Execute(null);
+                var status = LocalizationService.Current.Format(TextKeys.ExportedCatalogTo, "report.txt");
+                PumpUntil(() => viewModel.StatusText == status);
+
+                Assert.Equal(1, pickerCalls());
+                Assert.Equal("exported", File.ReadAllText(exported));
+                Assert.Equal("old", File.ReadAllText(original));
+                Assert.True(viewModel.IsDirtyDocument);
+            }
+            else
+            {
+                viewModel.SaveCatalogCommand.Execute(null);
+                PumpUntil(() => !viewModel.IsDirtyDocument);
+
+                Assert.Equal(0, pickerCalls());
+                Assert.Equal("new", File.ReadAllText(original));
+            }
+
+            Assert.Equal(original, viewModel.CurrentCatalogPath);
+            Assert.Equal("new-format", viewModel.CurrentCatalogFormatId);
+            Assert.Equal(original, state.Path);
+            Assert.Equal("new-format", state.FileFormatId);
+        }
+        finally
+        {
+            window.DataContext = null;
+            window.Close();
+        }
+    }
+
     private static (MainWindow Window, MainWindowViewModel ViewModel, OpenCatalogState State) CreateWindow(
         DryIoc.IContainer services, out Func<int> pickerCalls, out Func<FilePickerSaveOptions?> pickedOptions,
         string? pickedPath = null)
@@ -125,11 +175,10 @@ public sealed class CatalogSaveMissingFormatTests
         pickerCalls = () => calls;
         pickedOptions = () => options;
 
-        var format = new PickedFormat();
         var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
         var window = services.Resolve<MainWindow>();
         typeof(MainWindow).GetField("fileFormatManager", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(window, new FileFormatManager([format]));
+            .SetValue(window, new FileFormatManager([new PickedFormat(), new PickedExporter()]));
         typeof(TopLevel).GetField("_storageProvider", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(window, provider);
         window.DataContext = viewModel;
@@ -159,15 +208,15 @@ public sealed class CatalogSaveMissingFormatTests
         }
     }
 
-    private static void PrepareUnavailableFormatSave(MainWindowViewModel viewModel, OpenCatalogState state,
-        DryIoc.IContainer services, string target)
+    private static void PrepareCatalogSave(MainWindowViewModel viewModel, OpenCatalogState state,
+        DryIoc.IContainer services, string target, string formatId)
     {
         var repository = (CatalogDocumentRepository)services.Resolve<RepositoryManager>().For<CatalogDocument>();
         state.Attach(repository);
         state.Path = target;
-        state.FileFormatId = "removed-format";
+        state.FileFormatId = formatId;
         viewModel.CurrentCatalogPath = target;
-        viewModel.CompleteOpenCatalog("removed-format");
+        viewModel.CompleteOpenCatalog(formatId);
         viewModel.IsDirtyDocument = true;
     }
 
@@ -220,6 +269,19 @@ public sealed class CatalogSaveMissingFormatTests
             const string content = "new";
             File.WriteAllText(destinationPath, content);
             return Task.FromResult((long)content.Length);
+        }
+    }
+
+    private sealed class PickedExporter : IFileExporterCapability
+    {
+        public FileFormatDescriptor SupportedFormat { get; } =
+            new("test-export", "Test export", [".txt"], [], false, true);
+
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
+            CancellationToken cancellationToken = default)
+        {
+            await File.WriteAllTextAsync(destinationPath, "exported", cancellationToken);
+            return new FileInfo(destinationPath).Length;
         }
     }
 }

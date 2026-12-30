@@ -21,7 +21,7 @@ namespace SkyCD.App.PluginHost;
 
 public sealed partial class CatalogSaveHostApi
 {
-    private readonly ConditionalWeakTable<ICatalog, ExportContext> exportContexts = new();
+    private readonly ConditionalWeakTable<ICatalog, Dictionary<string, ExportContext>> exportContexts = new();
     private readonly object contextGate = new();
     private FileFormatManager? fileFormats;
 
@@ -35,8 +35,8 @@ public sealed partial class CatalogSaveHostApi
         var context = CreateContext(catalog);
         lock (contextGate)
         {
-            exportContexts.Remove(catalog);
-            exportContexts.Add(catalog, context);
+            var plans = exportContexts.GetValue(catalog, _ => new(StringComparer.OrdinalIgnoreCase));
+            plans[formatId] = context;
         }
 
         return context.Formats.AssessDataLossAsync(formatId, fileName, context.Assessment, context.Loss,
@@ -47,18 +47,21 @@ public sealed partial class CatalogSaveHostApi
         string destinationPath, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ExportContext context;
+        ExportContext? assessed = null;
         lock (contextGate)
         {
-            context = exportContexts.GetValue(catalog, CreateContext);
-            exportContexts.Remove(catalog);
+            if (exportContexts.TryGetValue(catalog, out var plans))
+            {
+                plans.Remove(formatId, out assessed);
+            }
         }
 
+        var context = assessed ?? CreateContext(catalog);
+        context.Verify?.Invoke();
         var path = Path.GetFullPath(destinationPath);
         var destinationDirectory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(destinationDirectory);
         using var staging = FsDirectory.CreateTempDirectory(".skycd-part-", destinationDirectory);
-        context.Verify?.Invoke();
         var stagePath = Path.Combine(staging.Path, Path.GetFileName(fileName));
         var length = await context.Formats.WriteCatalogPartAsync(formatId, stagePath, context.Output,
             context.Password, cancellationToken).ConfigureAwait(false);
@@ -70,20 +73,17 @@ public sealed partial class CatalogSaveHostApi
 
     private ExportContext CreateContext(ICatalog repository)
     {
+        var formatManager = formats();
+        var password = CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword;
         if (repository is not IWorkingCatalogRepository working)
-            return new ExportContext(formats(), repository, repository, new FileFormatDataLossCollection(), null,
+            return new ExportContext(formatManager, repository, repository, new FileFormatDataLossCollection(), null,
                 CatalogPropertyProtection.DefaultPassword);
 
         working.VerifyAccess();
-        var scope = CaptureScope(working.Repositories ?? repositories);
-        var source = new CatalogWriteSource(working.State,
+        var source = new CatalogWriteSource(working.State, working.Repositories ?? repositories,
             GetCatalogSecretPropertyNames(pluginManager()), working);
-        var scopeItems = new FileFormatDataLossCollection();
-        scopeItems.AddRange(scope.Items);
-        scopeItems.AddRange(source.TypedPropertyLoss);
-        return new ExportContext(formats(), source.Assessment, source.Output, scopeItems,
-            source.VerifyCurrent,
-            CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword);
+        return new ExportContext(formatManager, source.Assessment, source.Output, source.AssessmentLoss,
+            source.VerifyCurrent, password);
     }
 
     internal static IReadOnlySet<string> GetCatalogSecretPropertyNames(PluginManager manager) =>

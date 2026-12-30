@@ -144,8 +144,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     }
 
     internal async Task<string?> SaveRepositoryAsync(string path, string? selectedFormatId, CatalogWriteSource source,
-        FileFormatDataLossCollection catalogScopeItems, Func<CatalogSavePreview, Task<bool>>? confirmLoss,
-        Func<string, string, Task<bool>>? commitElevated, bool forExport,
+        Func<CatalogSavePreview, Task<bool>>? confirmLoss, Func<string, string, Task<bool>>? commitElevated, bool forExport,
         CancellationToken cancellationToken = default, Func<CatalogSavePreview, Task<bool>>? confirmCustomWarnings = null)
     {
         var formatId = forExport ? formats.ResolveExportFormatId(path, selectedFormatId) :
@@ -153,9 +152,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
 
         if (confirmLoss is not null || !forExport)
         {
-            var scopeItems = new FileFormatDataLossCollection();
-            scopeItems.AddRange(catalogScopeItems);
-            scopeItems.AddRange(source.TypedPropertyLoss);
+            var scopeItems = source.AssessmentLoss;
             var assessment = source.CreateAssessmentView(formatId);
             var loss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), assessment,
                 scopeItems, cancellationToken, requireSuccessfulAssessment: true);
