@@ -67,9 +67,6 @@ public static class TextKeys
     public const string DeleteItemsTitle = "core.message.shell.delete_items_title";
     public const string DeleteItemConfirm = "core.message.shell.delete_item_confirm";
     public const string DeleteItemsConfirm = "core.message.shell.delete_items_confirm";
-    public const string DeleteTagTitle = "core.message.shell.delete_tag_title";
-    public const string DeleteTagConfirm = "core.message.shell.delete_tag_confirm";
-    public const string DeleteTagInUseConfirm = "core.message.shell.delete_tag_in_use_confirm";
     public const string RemoveCustomPropertyConfirm = "core.message.shell.remove_custom_property_confirm";
     public const string RemoveStatusVariantConfirm = "core.message.shell.remove_status_variant_confirm";
     public const string RemoveMimeMappingConfirm = "core.message.shell.remove_mime_mapping_confirm";
@@ -206,15 +203,6 @@ public static class TextKeys
     public const string FindNoMatches = "core.dialog.find.no_matches";
     public const string SearchFailed = "core.dialog.find.failed";
     public const string FindMatchCount = "core.dialog.find.match_count";
-    public const string Tags = "core.message.shell.tags";
-    public const string TagAddedToItems = "core.message.shell.tag_added_to_items";
-    public const string TagRemovedFromItems = "core.message.shell.tag_removed_from_items";
-    public const string TagCreated = "core.message.shell.tag_created";
-    public const string TagRenamed = "core.message.shell.tag_renamed";
-    public const string TagMerged = "core.message.shell.tag_merged";
-    public const string TagDeleted = "core.message.shell.tag_deleted";
-    public const string TagFilterMatchCount = "core.message.shell.tag_filter_match_count";
-    public const string TagNameRequired = "core.message.shell.tag_name_required";
     public const string Collections = "core.message.shell.collections";
     public const string CollectionCreated = "core.message.shell.collection_created";
     public const string CollectionRenamed = "core.message.shell.collection_renamed";
