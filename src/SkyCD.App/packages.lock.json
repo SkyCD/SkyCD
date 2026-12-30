@@ -192,6 +192,12 @@
         "resolved": "1.54.0",
         "contentHash": "t2xYpKw08W/vjLrhg2jrN8NugvjMWWFpZbLPE9hzztlmYbG+EtJt7uJsi1sjH8ttuwOq7wpo1uCj0eLBVv9UuA=="
       },
+      "Notify.NET": {
+        "type": "Direct",
+        "requested": "[1.1.0, )",
+        "resolved": "1.1.0",
+        "contentHash": "q8IRwGM4D6gTjwCi07UxTnSr8AmYmm3gS1ngLnFFX/BSj+HAKQHDtLndsni++U4d9EdRSQb35vMSAEUZBXTomw=="
+      },
       "NuGet.Packaging": {
         "type": "Direct",
         "requested": "[8.0.0, )",

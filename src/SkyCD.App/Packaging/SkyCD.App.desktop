@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SkyCD
+Exec=SkyCD.App
+Icon=drive-optical
+Terminal=false
+StartupWMClass=SkyCD.App
+Categories=Utility;

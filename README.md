@@ -32,6 +32,16 @@ platform's native assets and no native debug symbols, which keeps a Release buil
 15 GB; if the disk still gets tight, `dotnet clean SkyCD.slnx --configuration Release` (or deleting
 `tests/**/bin`) removes it.
 
+## Desktop progress
+
+The publish scripts in `tools/scripts/` create a `SkyCD.app` bundle for macOS. Open the bundle
+to see add and scan progress on the Dock icon.
+
+On Linux, use a launcher that supports the Unity LauncherEntry protocol, such as KDE Plasma.
+Put the published `SkyCD.App` on your desktop session's `PATH` and install the accompanying
+`SkyCD.App.desktop` in `~/.local/share/applications/`. If you use an absolute path in the
+launcher's `Exec` field, keep the desktop file name so SkyCD can address it.
+
 ## Local persistence
 SkyCD stores local data in Couchbase Lite under the platform application data directory (`%APPDATA%/SkyCD` on Windows).
 - `catalog` collection: browser/catalog seed data.
