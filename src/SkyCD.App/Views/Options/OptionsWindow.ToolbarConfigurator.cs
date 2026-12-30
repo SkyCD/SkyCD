@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Specialized;
+using System.Linq;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Toolbars;
 
 namespace SkyCD.App.Views;
 
@@ -12,6 +14,7 @@ public partial class OptionsWindow
     private void InitializeToolbarConfigurator()
     {
         ToolbarEditor.ConfiguredButtons.CollectionChanged += OnToolbarConfiguredButtonsChanged;
+        ToolbarEditor.DropRequested += OnToolbarDropRequested;
         ToolbarEditor.ResetRequested += OnToolbarResetRequested;
     }
 
@@ -57,6 +60,54 @@ public partial class OptionsWindow
         }
 
         observedToolbarEditor.ReplaceConfiguredButtons(ToolbarEditor.ConfiguredButtons);
+    }
+
+    private void OnToolbarDropRequested(object? sender, ToolbarDropRequestedEventArgs e)
+    {
+        if (loadingToolbarEditor || observedToolbarEditor is null)
+        {
+            return;
+        }
+
+        var buttons = ToolbarEditor.ConfiguredButtons;
+        if (e.SourceIndex is { } sourceIndex)
+        {
+            if (sourceIndex < 0 || sourceIndex >= buttons.Count || !ReferenceEquals(buttons[sourceIndex], e.Item))
+            {
+                return;
+            }
+
+            if (e.TargetIndex is not { } targetIndex)
+            {
+                buttons.RemoveAt(sourceIndex);
+            }
+            else if (targetIndex >= 0 && targetIndex < buttons.Count && targetIndex != sourceIndex)
+            {
+                buttons.Move(sourceIndex, targetIndex);
+            }
+            else
+            {
+                return;
+            }
+        }
+        else
+        {
+            if (e.TargetIndex is not { } insertIndex || insertIndex < 0 || insertIndex > buttons.Count
+                || !ToolbarEditor.AvailableButtons.Contains(e.Item)
+                || (!e.Item.IsSeparator && buttons.Any(item => !item.IsSeparator
+                    && string.Equals(item.Id, e.Item.Id, StringComparison.OrdinalIgnoreCase))))
+            {
+                return;
+            }
+
+            var entry = e.Item.IsSeparator
+                ? ToolbarConfiguratorItem.Separator(
+                    string.IsNullOrWhiteSpace(e.Item.Label) ? ToolbarEditor.SeparatorText : e.Item.Label)
+                : e.Item;
+            buttons.Insert(insertIndex, entry);
+        }
+
+        e.Accepted = true;
     }
 
     private void OnToolbarResetRequested(object? sender, EventArgs e)

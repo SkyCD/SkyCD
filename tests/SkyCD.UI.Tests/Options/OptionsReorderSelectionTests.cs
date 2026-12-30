@@ -264,6 +264,46 @@ public sealed class OptionsReorderSelectionTests
         }
     }
 
+    [AvaloniaFact]
+    public void ToolbarRejectsADropFromThePreviouslySelectedToolbar()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        var main = new ToolbarCustomizationTarget("main", "Main",
+            new ToolbarCustomizationViewModel([Command("open")], [ToolbarItemDocument.Separator()]));
+        var other = new ToolbarCustomizationTarget("other", "Other",
+            new ToolbarCustomizationViewModel([Command("find")], [ToolbarItemDocument.Command("find")]));
+        vm.SetToolbarCustomization([main, other], main.Id);
+        SelectCategory(vm, "toolbar");
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var configurator = window.FindControl<ToolbarConfigurator>("ToolbarEditor")!;
+            var commands = configurator.FindControl<ListBox>("AvailableList")!;
+            var layout = configurator.FindControl<ListBox>("ConfiguredList")!;
+            var start = ListRowPoint(commands, 0, window, 0.5);
+            var end = ListRowPoint(layout, 0, window, 0.75);
+
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            Assert.True(configurator.FindControl<Border>("InsertionMarker")!.IsVisible);
+
+            vm.SelectedToolbarTarget = other;
+            Dispatcher.UIThread.RunJobs();
+            window.MouseUp(ListRowPoint(layout, 0, window, 0.75), MouseButton.Left);
+
+            Assert.True(Assert.Single(main.Editor.ConfiguredButtons).IsSeparator);
+            Assert.Same(Assert.Single(other.Editor.ConfiguredButtons), Assert.Single(configurator.ConfiguredButtons));
+            Assert.Equal("find", other.Editor.ConfiguredButtons[0].Id);
+            Assert.False(configurator.FindControl<Border>("DragPreview")!.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static Point ListRowPoint(ListBox list, int index, Window window, double fraction) =>
         RowPoint(Assert.IsType<ListBoxItem>(list.ContainerFromIndex(index)), window, fraction);
 
