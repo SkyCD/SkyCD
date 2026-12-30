@@ -14,20 +14,16 @@ namespace SkyCD.Core.Plugins.Runtime.FileFormats;
 
 public sealed partial class FileFormatManager : IFileFormatService
 {
-    private static Task<FileFormatDataLossCollection> AssessEntryLossAsync(IFileWriterCapability writer,
-        string fileName, ICatalog catalog, CancellationToken cancellationToken) =>
-        writer.AssessDataLossAsync(fileName, catalog, cancellationToken);
-
     private readonly Func<FileFormatManager>? resolveCurrentFormats;
     private readonly Func<string?>? resolveCatalogPath;
     private readonly Func<string, string, ICatalog,
         CancellationToken, Task<FileFormatDataLossCollection>>? assessCatalogParts;
-    private readonly Func<string, string, ICatalog, string, CancellationToken, Task<long>>? writeCatalogPart;
+    private readonly Func<string, ICatalog, string, CancellationToken, Task<long>>? writeCatalogPart;
 
-    public FileFormatManager(Func<FileFormatManager> resolveCurrentFormats, Func<string?> resolveCatalogPath,
+    internal FileFormatManager(Func<FileFormatManager> resolveCurrentFormats, Func<string?> resolveCatalogPath,
         Func<string, string, ICatalog,
             CancellationToken, Task<FileFormatDataLossCollection>> assessCatalogParts,
-        Func<string, string, ICatalog, string, CancellationToken, Task<long>> writeCatalogPart)
+        Func<string, ICatalog, string, CancellationToken, Task<long>> writeCatalogPart)
         : this([])
     {
         this.resolveCurrentFormats = resolveCurrentFormats;
@@ -72,12 +68,12 @@ public sealed partial class FileFormatManager : IFileFormatService
         var selectedFormatId = capability.SupportedFormat.FormatId;
         Task<FileFormatDataLossCollection> Assess(string fileName, ICatalog catalog,
             CancellationToken token) =>
-            assessCatalogParts is null ? AssessEntryLossAsync(capability, fileName, catalog, token) :
+            assessCatalogParts is null ? capability.AssessDataLossAsync(fileName, catalog, token) :
                 assessCatalogParts(selectedFormatId, fileName, catalog, token);
 
         Task<long> Write(string destination, ICatalog catalog, CancellationToken token) =>
             writeCatalogPart is null ? manager.WriteCatalogAsync(selectedFormatId, destination, catalog, token) :
-                writeCatalogPart(selectedFormatId, Path.GetFileName(destination), catalog, destination, token);
+                writeCatalogPart(selectedFormatId, catalog, destination, token);
 
         return capability is IFileExporterCapability
             ? new SelectedExporter(capability.SupportedFormat, Assess, Write)

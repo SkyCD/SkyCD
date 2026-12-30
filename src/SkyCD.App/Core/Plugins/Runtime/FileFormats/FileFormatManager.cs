@@ -41,6 +41,8 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
 
     private static readonly ConditionalWeakTable<Exception, string> FailurePluginIds = new();
 
+    internal IReadOnlySet<string> SecretPropertyNames => secretPropertyNames;
+
     /// <summary>Returns the discovered plugin that failed while reading or writing a catalog.</summary>
     public static string? GetFailurePluginId(Exception exception) =>
         FailurePluginIds.TryGetValue(exception, out var pluginId) ? pluginId : null;
@@ -540,22 +542,47 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         bool allowInPlaceFallback = true, Action? verifySource = null)
     {
         var destination = Path.GetFullPath(path);
-        var directory = Path.GetDirectoryName(destination)!;
-        TemporaryDirectory? staging = null;
         try
         {
-            try
-            {
-                Directory.CreateDirectory(directory);
-                staging = FsDirectory.CreateTempDirectory(".skycd-save-", directory);
-            }
-            catch (UnauthorizedAccessException) when (allowInPlaceFallback && overwrite && IsReplaceOnly(destination))
-            {
-                staging = FsDirectory.CreateTempDirectory("skycd-save-");
-            }
+            await WriteCatalogFileCoreAsync(destination,
+                staged => WriteCatalogAsync(formatId, staged, catalog, cancellationToken),
+                overwrite, allowInPlaceFallback, verifySource, cancellationToken).ConfigureAwait(false);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            throw new CatalogSaveIOException(Path.GetDirectoryName(destination)!, exception);
+        }
+    }
 
+    internal Task<long> WriteNewCatalogFileAsync(string formatId, string path, ICatalog catalog,
+        string? snapshotPassword, Action? verifySource, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        verifySource?.Invoke();
+        return WriteCatalogFileCoreAsync(Path.GetFullPath(path),
+            staged => WriteCatalogPartAsync(formatId, staged, catalog, snapshotPassword, cancellationToken),
+            overwrite: false, allowInPlaceFallback: false, verifySource, cancellationToken);
+    }
+
+    private static async Task<long> WriteCatalogFileCoreAsync(string destination, Func<string, Task<long>> writeStage,
+        bool overwrite, bool allowInPlaceFallback, Action? verifySource, CancellationToken cancellationToken)
+    {
+        var directory = Path.GetDirectoryName(destination)!;
+        TemporaryDirectory staging;
+        try
+        {
+            Directory.CreateDirectory(directory);
+            staging = FsDirectory.CreateTempDirectory(".skycd-save-", directory);
+        }
+        catch (UnauthorizedAccessException) when (allowInPlaceFallback && overwrite && IsReplaceOnly(destination))
+        {
+            staging = FsDirectory.CreateTempDirectory("skycd-save-");
+        }
+
+        using (staging)
+        {
             var target = Path.Combine(staging.Path, Path.GetFileName(destination));
-            await WriteCatalogAsync(formatId, target, catalog, cancellationToken).ConfigureAwait(false);
+            var length = await writeStage(target).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
             verifySource?.Invoke();
@@ -572,14 +599,8 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
                 await source.CopyToAsync(output).ConfigureAwait(false);
                 output.SetLength(output.Position);
             }
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            throw new CatalogSaveIOException(directory, exception);
-        }
-        finally
-        {
-            staging?.Dispose();
+
+            return length;
         }
     }
 

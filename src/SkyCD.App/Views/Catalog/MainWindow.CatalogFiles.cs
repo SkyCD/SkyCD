@@ -1,8 +1,6 @@
 using SkyCD.Core.Catalog.FileFormats;
-using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
-using SkyCD.App.PluginHost;
 using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Core.Localization;
@@ -370,15 +368,8 @@ public partial class MainWindow
             window.logger.LogInformation("Saving catalog ({Extension}).", Path.GetExtension(targetPath));
             try
             {
-                var scopeItems = CatalogScopeDataService.Collect(
-                    window.statusVariantRepository.GetOrdered());
-                var source = new CatalogWriteSource(window.openCatalogState,
-                    CatalogSaveHostApi.GetCatalogSecretPropertyNames(window.pluginManager));
-                var savedFormatId = await new CatalogSaveService(window.fileFormatManager).SaveRepositoryAsync(
-                    targetPath, selectedFormatId, source, scopeItems,
-                    choosingDestination ? preview => ConfirmSaveDataLossAsync(preview) : null,
-                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null, forExport: false,
-                    confirmCustomWarnings: ConfirmSaveDataLossAsync);
+                var savedFormatId = await WriteCatalogAsync(window.fileFormatManager, targetPath, selectedFormatId,
+                    forExport: false, confirmAllLoss: choosingDestination);
                 if (savedFormatId is null)
                 {
                     window.logger.LogInformation("Catalog save was declined.");
@@ -480,14 +471,8 @@ public partial class MainWindow
             try
             {
                 var selectedIndex = result.SelectedFileType is { } fileType ? filters.IndexOf(fileType) : -1;
-                var scopeItems = CatalogScopeDataService.Collect(
-                    window.statusVariantRepository.GetOrdered());
-                var source = new CatalogWriteSource(window.openCatalogState,
-                    CatalogSaveHostApi.GetCatalogSecretPropertyNames(window.pluginManager));
-                var exportedFormatId = await new CatalogSaveService(manager).SaveRepositoryAsync(
-                    targetPath, selectedIndex >= 0 ? formats[selectedIndex].FormatId : null, source, scopeItems,
-                    preview => ConfirmSaveDataLossAsync(preview),
-                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null, forExport: true);
+                var exportedFormatId = await WriteCatalogAsync(manager, targetPath,
+                    selectedIndex >= 0 ? formats[selectedIndex].FormatId : null, forExport: true, confirmAllLoss: true);
                 if (exportedFormatId is null)
                     return;
 
@@ -521,6 +506,15 @@ public partial class MainWindow
                 await ShowExportErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToExportCatalog,
                     DescribeCatalogFileFailure(ex) ?? LocalizationService.Current.DescribeException(ex)), ex);
             }
+        }
+
+        private Task<string?> WriteCatalogAsync(FileFormatManager formats, string path, string? selectedFormatId,
+            bool forExport, bool confirmAllLoss)
+        {
+            var source = new CatalogWriteSource(window.openCatalogState, window.repositoryManager, formats.SecretPropertyNames);
+            return new CatalogSaveService(formats).SaveRepositoryAsync(path, selectedFormatId, source,
+                ConfirmSaveDataLossAsync, ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null,
+                forExport, confirmAllLoss);
         }
 
         private static string FormatExportWriteError(string targetPath, IOException error)

@@ -32,6 +32,8 @@ internal sealed class CatalogWriteSource
     private readonly CatalogPropertiesDocumentRepository? propertiesRepository;
     private readonly DocumentProperties? catalogProperties;
     private readonly int generation;
+    private readonly string? fileName;
+    private readonly string? sourceFormatId;
     private readonly (long Count, long Sequence) version;
     private readonly (long Count, long Sequence) propertiesVersion;
     private readonly Action? verifyAccess;
@@ -41,19 +43,22 @@ internal sealed class CatalogWriteSource
     private readonly Func<CatalogDocument, CatalogItem> outputProjection;
     private readonly SdkProperties assessmentProperties;
     private readonly SdkProperties outputProperties;
+    private readonly FileFormatDataLossCollection scopeLoss;
 
-    public CatalogWriteSource(OpenCatalogState state,
+    public CatalogWriteSource(OpenCatalogState state, RepositoryManager repositories,
         IReadOnlySet<string>? secretNames = null, IWorkingCatalogRepository? working = null)
     {
         this.state = state;
         verifyAccess = working is null ? null : working.VerifyAccess;
+        generation = state.Generation;
         verifyAccess?.Invoke();
+        fileName = state.FileName;
+        sourceFormatId = state.FileFormatId;
         documents = state.Repository ?? throw new CatalogSaveSourceChangedException();
         propertiesRepository = state.PropertiesRepository;
-        catalogProperties = propertiesRepository?.ReadProperties();
-        generation = state.Generation;
         version = ReadVersion(documents.Collection);
         propertiesVersion = propertiesRepository is null ? default : ReadVersion(propertiesRepository.Collection);
+        catalogProperties = propertiesRepository?.ReadProperties();
         standalone = working?.IsTemporary == true;
         this.secretNames = secretNames;
         assessmentProjection = document =>
@@ -89,28 +94,27 @@ internal sealed class CatalogWriteSource
         outputProperties = CatalogWritePreparation.BuildProperties(catalogProperties is null
             ? new SdkProperties()
             : CatalogPropertiesProjection.ProjectForOutput(catalogProperties));
-        Assessment = CreateView(assessmentProjection, originalParents: standalone, assessmentProperties, state.FileFormatId);
-        Output = CreateView(outputProjection, originalParents: false, outputProperties, state.FileFormatId);
-        TypedPropertyLoss = CatalogWritePreparation.TypedPropertyLoss(documents.GetAll(), catalogProperties);
+        scopeLoss = CatalogScopeDataService.Collect(repositories);
+        scopeLoss.AddRange(CatalogWritePreparation.TypedPropertyLoss(documents.GetAll(), catalogProperties));
+        VerifyCurrent();
     }
 
-    public ICatalog Assessment { get; }
-    public ICatalog Output { get; }
-    public FileFormatDataLossCollection TypedPropertyLoss { get; }
-
-    public ICatalog CreateAssessmentView(string? fileFormatId) =>
-        CreateView(assessmentProjection, originalParents: standalone, assessmentProperties, fileFormatId);
-
-    public ICatalog CreateOutputView(string? fileFormatId) =>
-        CreateView(outputProjection, originalParents: false, outputProperties, fileFormatId);
+    public CatalogWritePlan Prepare(string formatId, bool preserveSourceFormat = false)
+    {
+        var projectedFormatId = preserveSourceFormat ? sourceFormatId : formatId;
+        return new CatalogWritePlan(formatId,
+            CreateView(assessmentProjection, originalParents: standalone, assessmentProperties, projectedFormatId),
+            CreateView(outputProjection, originalParents: false, outputProperties, projectedFormatId),
+            scopeLoss, VerifyCurrent);
+    }
 
     private ICatalog CreateView(Func<CatalogDocument, CatalogItem> project, bool originalParents,
         SdkProperties properties, string? fileFormatId) =>
         new WriterView(new CatalogSnapshotReader(state, secretNames is null ? null : () => secretNames, generation,
             projectRecord: project, verifySource: VerifyCurrent), standalone, originalParents,
-            properties, state.FileName, fileFormatId);
+            properties, fileName, fileFormatId);
 
-    public void VerifyCurrent()
+    private void VerifyCurrent()
     {
         verifyAccess?.Invoke();
         if (!ReferenceEquals(state.Repository, documents) || state.Generation != generation ||

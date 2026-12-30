@@ -17,6 +17,8 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Repositories;
 
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+
 namespace SkyCD.Plugin.Runtime.Managers;
 
 /// <summary>
@@ -57,6 +59,10 @@ public sealed class PluginManager(
             .OfType<TCapability>()
             .ToList();
     }
+
+    internal IReadOnlySet<string> GetCatalogSecretPropertyNames() =>
+        plugins.SelectMany(plugin => plugin.Capabilities).OfType<IHasSecretProperties>()
+            .SelectMany(plugin => plugin.SecretPropertiesNames).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Walks the given folders and returns the discovered plugin set without touching live plugin state.

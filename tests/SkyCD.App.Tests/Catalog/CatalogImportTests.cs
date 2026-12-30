@@ -1,5 +1,3 @@
-using SkyCD.Plugin.Runtime.Hosting;
-using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
@@ -16,13 +14,9 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Couchbase.Lite;
-using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Plugin.Runtime.Documents;
-using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
@@ -79,10 +73,7 @@ public sealed partial class CatalogImportTests
         var formats = new FileFormatManager([new JsonWriterFixture(), LegacyAscdReaderFixture.CreateReader()]);
         var state = new OpenCatalogState();
         state.Attach(source);
-        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
-            repositories.For<PluginDocument>());
-        var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
+        var host = new CatalogSaveHostApi(repositories, state, () => formats);
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: sourceManager);
         var catalogService = catalogHost.ForPlugin("writer-test");
