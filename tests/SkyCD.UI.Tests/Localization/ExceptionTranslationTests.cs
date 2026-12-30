@@ -62,7 +62,8 @@ public sealed class ExceptionTranslationTests
     {
         var localizer = CreateLocalizer("lt");
 
-        Assert.StartsWith("Išsaugota paieška sugadinta", localizer.DescribeException(new SavedSearchException()));
+        Assert.Equal("Tiesioginio šaltinio registracija šiam katalogo aplankui nebegalioja.",
+            localizer.DescribeException(new InvalidLiveSourceRegistrationException()));
     }
 
     [Fact]

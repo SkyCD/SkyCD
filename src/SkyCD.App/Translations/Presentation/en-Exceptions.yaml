@@ -8,5 +8,4 @@ exceptions:
         media_drive_inaccessible_exception: "The media drive '{0}' cannot be accessed because its root directory is missing or inaccessible."
         media_drive_not_found_exception: "The specified media drive was not found: '{0}'."
         media_drive_not_ready_exception: "The media drive '{0}' is not ready or has been ejected."
-        saved_search_exception: "Saved search is corrupt or unsupported. Edit or delete the saved search and create it again."
         scan_retry_exhausted_exception: "Scan operation '{0}' failed after {1} attempt(s) for '{2}'."

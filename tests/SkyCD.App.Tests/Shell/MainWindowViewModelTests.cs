@@ -2240,8 +2240,7 @@ public class MainWindowViewModelTests
     public void EditMenu_SearchPluginContributionAppearsBetweenFindAndProperties()
     {
         using var vm = CreateViewModel();
-        var localization = LocalizationService.Current;
-        Assert.DoesNotContain(vm.EditMenuItems, item => item.Header == localization.Get(TextKeys.AdvancedFind));
+        Assert.DoesNotContain(vm.EditMenuItems, item => item.BuiltInItem?.CommandId == "skycd.advanced-find");
 
         var contribution = new TestMenuItem("test.advanced-find", "Advanced Find", "Edit.Search", 0);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));

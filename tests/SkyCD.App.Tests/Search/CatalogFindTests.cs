@@ -1,9 +1,11 @@
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Core.Catalog.Persistence;
+using Couchbase.Lite;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
@@ -14,6 +16,7 @@ using SkyCD.TestSupport;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.App.Tests;
 
@@ -149,6 +152,25 @@ public sealed class CatalogFindTests
             Assert.Equal(fileName, match.Name);
             Assert.Equal(title, match.DisplayName);
         }
+    }
+
+    [Fact]
+    public async Task QuickFind_ShowsTheHostSearchFailureWhenTheCatalogReadFails()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new CblDatabase("quick-find", new DatabaseConfiguration { Directory = workspace.Root });
+        var collection = database.CreateCollection("catalog");
+        var repository = new SearchFailureCatalogRepository();
+        repository.Initialize(typeof(CatalogDocument), "catalog", collection);
+        using var catalog = MainWindowViewModel.CreateForRepository(repository);
+
+        catalog.SearchWholeCatalog = true;
+        repository.FailReads = true;
+        catalog.QuickFindQuery = "sunset";
+
+        await WaitForAsync(() => catalog.QuickFindStatus != LocalizationService.Current.Get(TextKeys.FindSearching));
+        Assert.Equal("Search failed: The catalog could not be read.", catalog.QuickFindStatus);
+        Assert.Empty(catalog.QuickFindResults);
     }
 
     [Fact]
@@ -298,4 +320,14 @@ public sealed class CatalogFindTests
         Assert.True(catalog.TreeNodes.Single(node => node.Key == "disc-a").IsExpanded);
         Assert.False(catalog.IsDirtyDocument);
     }
+
+    private sealed class SearchFailureCatalogRepository : CatalogDocumentRepository
+    {
+        public bool FailReads { get; set; }
+
+        public override IReadOnlyList<CatalogDocument> GetAll() =>
+            FailReads ? throw new CatalogReadException() : base.GetAll();
+    }
+
+    private sealed class CatalogReadException() : Exception("The catalog could not be read.");
 }
