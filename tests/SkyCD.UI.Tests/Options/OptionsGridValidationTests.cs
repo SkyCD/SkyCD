@@ -3,10 +3,14 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
+using SkyCD.Core.Media;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Grids;
 using Xunit;
@@ -18,6 +22,36 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class OptionsGridValidationTests
 {
+    [AvaloniaFact]
+    public void MimeTypeFormValidatesEachFieldWhenTabLeavesIt()
+    {
+        using var model = new OptionsDialogViewModel(["English"]);
+        model.SetMimeTypes(new MimeTypeRegistry());
+        model.RestoreSettingCategory("mime-types");
+        model.BeginAddMimeMappingCommand.Execute(null);
+
+        using var fixture = ShowWindow(model);
+        var window = fixture.Window;
+        var fields = window.GetVisualDescendants().OfType<TextBox>()
+            .Where(field => field.IsEffectivelyVisible && field.PlaceholderText is "MIME type" or "File extensions")
+            .ToArray();
+        Assert.Equal(2, fields.Length);
+        Assert.True(fields[0].Focus());
+
+        window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(fields[1].IsFocused);
+        AssertValidationFeedback(fields[0], model.MimeTypeValidationMessage);
+        Assert.Null(model.MimeExtensionsValidationMessage);
+
+        window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(fields[1].IsFocused);
+        AssertValidationFeedback(fields[1], model.MimeExtensionsValidationMessage);
+    }
+
     [AvaloniaFact]
     public void CustomPropertyNameErrorKeepsTheRowAndNeighbourStable()
     {
@@ -35,7 +69,7 @@ public sealed class OptionsGridValidationTests
         var neighbourBounds = BoundsRelativeTo(ContainerFor(table, neighbour), table);
         var height = rowItem.Bounds.Height;
 
-        model.ValidateCustomProperty(row);
+        TabFromFirstField(window, rowItem);
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
 
@@ -77,7 +111,7 @@ public sealed class OptionsGridValidationTests
         var table = VisibleGrid(window);
         var height = ContainerFor(table, row).Bounds.Height;
 
-        model.ValidateRequiredFieldType(row);
+        TabFromFirstField(window, ContainerFor(table, row));
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
 
@@ -98,7 +132,7 @@ public sealed class OptionsGridValidationTests
         var table = VisibleGrid(window);
         var height = ContainerFor(table, row).Bounds.Height;
 
-        model.ValidateScanRule(row);
+        TabFromFirstField(window, ContainerFor(table, row));
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
 
@@ -125,14 +159,31 @@ public sealed class OptionsGridValidationTests
         AssertFieldShowsMessage(ContainerFor(table, row), height, row.Error);
     }
 
-    private static void AssertFieldShowsMessage(ListBoxItem row, double heightBefore, string? message)
+    private static void TabFromFirstField(Window window, ListBoxItem row)
+    {
+        var field = row.GetVisualDescendants().OfType<TextBox>().First();
+        Assert.True(field.Focus());
+        Assert.DoesNotContain("invalid", field.Classes);
+        window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(field.IsFocused);
+    }
+
+    private static void AssertValidationFeedback(Control editor, string? message)
     {
         Assert.False(string.IsNullOrEmpty(message));
+        Assert.Contains("invalid", editor.Classes);
+        Assert.Equal(message, ToolTip.GetTip(editor));
+        Assert.Equal(message, AutomationProperties.GetHelpText(editor));
+    }
+
+    private static void AssertFieldShowsMessage(ListBoxItem row, double heightBefore, string? message)
+    {
         Assert.Equal(heightBefore, row.Bounds.Height, 1);
 
         var editor = Assert.Single(row.GetVisualDescendants().OfType<Control>(),
             control => control.Classes.Contains("grid-editor") && control.Classes.Contains("invalid"));
-        Assert.Equal(message, ToolTip.GetTip(editor));
+        AssertValidationFeedback(editor, message);
         Assert.Equal(PlacementMode.Top, ToolTip.GetPlacement(editor));
 
         if (editor is TextBox textBox)
@@ -145,8 +196,6 @@ public sealed class OptionsGridValidationTests
             Assert.True(textBox.TryFindResource("SkyErrorForeground", textBox.ActualThemeVariant, out var errorBrush));
             Assert.Equal(errorBrush, outline.BorderBrush);
         }
-
-        Assert.Equal(message, AutomationProperties.GetHelpText(editor));
     }
 
     private static OptionsWindowFixture ShowWindow(OptionsDialogViewModel model)
