@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SkyCD.App.Views.DiagnosticDialogContent"
+             x:ClassModifier="internal">
+    <Grid RowDefinitions="Auto,*,Auto,Auto"
+          RowSpacing="{DynamicResource SkySpaceSm}"
+          Margin="{DynamicResource SkyInsetLg}">
+        <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+            <TextBlock Name="Heading" Classes="h1" TextWrapping="Wrap" />
+            <TextBlock Name="Introduction" TextWrapping="Wrap" />
+        </StackPanel>
+        <ContentControl Name="Details" Grid.Row="1"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+        <WrapPanel Name="Actions" Grid.Row="2" ItemsAlignment="End"
+                   ItemSpacing="{DynamicResource SkySpaceSm}" LineSpacing="{DynamicResource SkySpaceSm}" />
+        <TextBlock Name="Feedback" Grid.Row="3" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+</UserControl>

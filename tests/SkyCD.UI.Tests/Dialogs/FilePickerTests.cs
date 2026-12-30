@@ -138,7 +138,7 @@ public sealed class FilePickerTests
         }
     }
 
-    private static T CreateProxy<T>(Func<MethodInfo, object?[]?, object?> invoke) where T : class
+    internal static T CreateProxy<T>(Func<MethodInfo, object?[]?, object?> invoke) where T : class
     {
         var proxy = DispatchProxy.Create<T, StorageProxy>();
         ((StorageProxy)(object)proxy).Call = invoke;
