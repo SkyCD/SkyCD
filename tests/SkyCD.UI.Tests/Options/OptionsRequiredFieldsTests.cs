@@ -173,8 +173,8 @@ public sealed class OptionsRequiredFieldsTests
             Assert.Equal("full_name, Owner", dropdown.FindControl<TextBlock>("SelectionText")!.Text);
 
             model.ValidateRequiredFieldNames(row);
-            Assert.Contains("invalid", dropdown.Classes);
-            Assert.Equal(row.FieldNamesValidationMessage, ToolTip.GetTip(dropdown));
+            Assert.Equal(LabeledTextBoxState.Error, dropdown.State);
+            AssertFieldNamesCallout(dropdown, row.FieldNamesValidationMessage);
             Assert.False(string.IsNullOrEmpty(row.FieldNamesValidationMessage));
 
             model.ConfirmCommand.Execute(null);
@@ -209,15 +209,18 @@ public sealed class OptionsRequiredFieldsTests
         {
             window.UpdateLayout();
             var dropdown = FindFieldDropdown(window, row);
-            Assert.DoesNotContain("invalid", dropdown.Classes);
+            Assert.Equal(LabeledTextBoxState.Normal, dropdown.State);
+            var height = dropdown.Bounds.Height;
 
             var field = dropdown.FindControl<TextBox>("SearchBox")!;
             Assert.True(field.Focus());
             FocusMimeCell(window, "video/*");
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Contains("invalid", dropdown.Classes);
-            Assert.Equal(row.FieldNamesValidationMessage, ToolTip.GetTip(dropdown));
+            Assert.Equal(LabeledTextBoxState.Error, dropdown.State);
+            AssertFieldNamesCallout(dropdown, row.FieldNamesValidationMessage);
+            window.UpdateLayout();
+            Assert.Equal(height, dropdown.Bounds.Height, 1);
 
             model.RestoreSettingCategory("custom-properties");
             model.RestoreSettingCategory("required-fields");
@@ -293,6 +296,14 @@ public sealed class OptionsRequiredFieldsTests
         {
             window.Close();
         }
+    }
+
+    private static void AssertFieldNamesCallout(LabeledSelect dropdown, string? message)
+    {
+        var field = Assert.Single(dropdown.GetVisualDescendants().OfType<LabeledInput>());
+        Assert.True(field.FindControl<Popup>("FeedbackPopup")!.IsOpen);
+        Assert.Equal(message, field.FindControl<TextBlock>("FeedbackText")!.Text);
+        Assert.Equal(message, AutomationProperties.GetHelpText(dropdown.FindControl<TextBox>("SearchBox")!));
     }
 
     private static LabeledSelect FindFieldDropdown(Window window, RequiredFieldRuleRow row) =>

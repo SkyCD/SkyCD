@@ -3,6 +3,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -13,6 +14,7 @@ using SkyCD.App.Views;
 using SkyCD.Core.Media;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Grids;
+using SkyCD.UI.Controls.Inputs;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -33,7 +35,7 @@ public sealed class OptionsGridValidationTests
         using var fixture = ShowWindow(model);
         var window = fixture.Window;
         var fields = window.GetVisualDescendants().OfType<TextBox>()
-            .Where(field => field.IsEffectivelyVisible && field.PlaceholderText is "MIME type" or "File extensions")
+            .Where(field => field.IsEffectivelyVisible && AutomationProperties.GetName(field) is "MIME type" or "File extensions")
             .ToArray();
         Assert.Equal(2, fields.Length);
         Assert.True(fields[0].Focus());
@@ -42,14 +44,14 @@ public sealed class OptionsGridValidationTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(fields[1].IsFocused);
-        AssertValidationFeedback(fields[0], model.MimeTypeValidationMessage);
+        AssertValidationCallout(fields[0], model.MimeTypeValidationMessage);
         Assert.Null(model.MimeExtensionsValidationMessage);
 
         window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(fields[1].IsFocused);
-        AssertValidationFeedback(fields[1], model.MimeExtensionsValidationMessage);
+        AssertValidationCallout(fields[1], model.MimeExtensionsValidationMessage);
     }
 
     [AvaloniaFact]
@@ -169,11 +171,14 @@ public sealed class OptionsGridValidationTests
         Assert.False(field.IsFocused);
     }
 
-    private static void AssertValidationFeedback(Control editor, string? message)
+    private static void AssertValidationCallout(Control editor, string? message)
     {
         Assert.False(string.IsNullOrEmpty(message));
         Assert.Contains("invalid", editor.Classes);
-        Assert.Equal(message, ToolTip.GetTip(editor));
+        var field = Assert.Single(editor.GetVisualAncestors().OfType<LabeledInput>());
+        var popup = field.FindControl<Popup>("FeedbackPopup")!;
+        Assert.True(popup.IsOpen);
+        Assert.Equal(message, field.FindControl<TextBlock>("FeedbackText")!.Text);
         Assert.Equal(message, AutomationProperties.GetHelpText(editor));
     }
 
@@ -183,14 +188,27 @@ public sealed class OptionsGridValidationTests
 
         var editor = Assert.Single(row.GetVisualDescendants().OfType<Control>(),
             control => control.Classes.Contains("grid-editor") && control.Classes.Contains("invalid"));
-        AssertValidationFeedback(editor, message);
-        Assert.Equal(PlacementMode.Top, ToolTip.GetPlacement(editor));
+        var usesCallout = editor.GetVisualAncestors().OfType<LabeledInput>().Any();
+        if (usesCallout)
+        {
+            AssertValidationCallout(editor, message);
+        }
+        else
+        {
+            Assert.False(string.IsNullOrEmpty(message));
+            Assert.Equal(message, ToolTip.GetTip(editor));
+            Assert.Equal(message, AutomationProperties.GetHelpText(editor));
+            Assert.Equal(PlacementMode.Top, ToolTip.GetPlacement(editor));
+        }
 
         if (editor is TextBox textBox)
         {
             Assert.True(textBox.Focus());
             Dispatcher.UIThread.RunJobs();
-            Assert.True(ToolTip.GetIsOpen(textBox));
+            if (!usesCallout)
+            {
+                Assert.True(ToolTip.GetIsOpen(textBox));
+            }
             var outline = Assert.Single(textBox.GetVisualDescendants().OfType<Border>(),
                 border => border.Name == "border");
             Assert.True(textBox.TryFindResource("SkyErrorForeground", textBox.ActualThemeVariant, out var errorBrush));

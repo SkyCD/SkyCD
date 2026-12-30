@@ -110,7 +110,7 @@ public class OptionsWindowLayoutTests
     }
 
     [Fact]
-    public void CustomPropertiesSection_UsesAFieldTooltipForNameErrors()
+    public void CustomPropertiesSection_UsesAValidationCalloutForNameErrors()
     {
         var section = GetCustomPropertiesSection();
         AssertRuleEditorValidationBinding(section, "NameValidationMessage");
@@ -124,7 +124,7 @@ public class OptionsWindowLayoutTests
     }
 
     [Fact]
-    public void RequiredFieldsSection_UsesFieldTooltipsForBothEditors()
+    public void RequiredFieldsSection_UsesValidationCalloutsForBothEditors()
     {
         var section = GetSection("ShowRequiredFieldsSection");
         AssertRuleEditorValidationBinding(section, "FileTypeValidationMessage");
@@ -133,8 +133,9 @@ public class OptionsWindowLayoutTests
 
     private static void AssertRuleEditorValidationBinding(XElement host, string binding) =>
         Assert.Single(host.Descendants(),
-            element => (string?)element.Attribute(XName.Get("RuleEditorField.ValidationMessage", "using:SkyCD.App.Views"))
-                == $"{{Binding {binding}}}");
+            element => (string?)element.Attribute("Tooltip") == $"{{Binding {binding}}}" &&
+                (string?)element.Attribute("State") ==
+                    "{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}");
 
     private static void AssertGridValidationTooltip(XElement host, string binding)
     {

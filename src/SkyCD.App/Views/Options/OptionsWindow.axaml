@@ -7,7 +7,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
-        xmlns:options="using:SkyCD.App.Views"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels"
         xmlns:marketplace="clr-namespace:SkyCD.Presentation.Marketplace"
         xmlns:hostmedia="clr-namespace:SkyCD.Plugin.Host.Media;assembly=SkyCD.Plugin.Host"
@@ -37,6 +36,14 @@
     </Design.DataContext>
 
     <Window.Styles>
+        <!-- The column header already labels these inline fields. -->
+        <Style Selector="input|LabeledInput.rule-field TextBlock#FieldLabel, input|LabeledSelect.rule-field input|LabeledInput TextBlock#FieldLabel">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <!-- Reserve the shared callout spacing so the editor stays in place when validation changes. -->
+        <Style Selector="input|LabeledInput.rule-field > Grid.field.no-feedback, input|LabeledSelect.rule-field input|LabeledInput > Grid.field.no-feedback">
+            <Setter Property="RowSpacing" Value="{DynamicResource SkySpaceXs}" />
+        </Style>
         <Style Selector="Button.rule-add, Button.rule-reset, Button.rule-remove">
             <Setter Property="ToolTip.Tip" Value="{Binding $self.(AutomationProperties.Name)}" />
         </Style>
@@ -1318,18 +1325,17 @@
                             </StackPanel>
                         </Grid>
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsAddingMimeType}" Spacing="{DynamicResource SkySpaceSm}">
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                <TextBox Text="{Binding NewMimeType}" PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
-                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
-                                         options:RuleEditorField.ValidationMessage="{Binding MimeTypeValidationMessage}"
-                                         LostFocus="OnMimeTypeLostFocus" />
-                                <TextBox Grid.Column="1" Text="{Binding NewMimeExtensions}"
-                                         PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.FileExtensions}}"
-                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.FileExtensions}}"
-                                         options:RuleEditorField.ValidationMessage="{Binding MimeExtensionsValidationMessage}"
-                                         LostFocus="OnMimeExtensionsLostFocus" />
-                            </Grid>
-                            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
+                            <input:LabeledInput Label="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
+                                                Tooltip="{Binding MimeTypeValidationMessage}"
+                                                State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                <TextBox Text="{Binding NewMimeType}" LostFocus="OnMimeTypeLostFocus" />
+                            </input:LabeledInput>
+                            <input:LabeledInput Label="{i18n:Translate {x:Static appLoc:AppUiKeys.FileExtensions}}"
+                                                Tooltip="{Binding MimeExtensionsValidationMessage}"
+                                                State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                <TextBox Text="{Binding NewMimeExtensions}" LostFocus="OnMimeExtensionsLostFocus" />
+                            </input:LabeledInput>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceXs}">
                                 <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Ok}}" Command="{Binding ApplyMimeMappingCommand}" />
                                 <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}" Command="{Binding CancelMimeMappingCommand}" />
                             </StackPanel>
@@ -1414,18 +1420,21 @@
                                             <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
-                                            <TextBox Classes="grid-editor" Text="{Binding FileType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
-                                                     options:RuleEditorField.ValidationMessage="{Binding FileTypeValidationMessage}"
-                                                     LostFocus="OnRequiredFieldTypeLostFocus" />
+                                            <input:LabeledInput Classes="rule-field" Tooltip="{Binding FileTypeValidationMessage}"
+                                                                State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                                <TextBox Classes="grid-editor" Text="{Binding FileType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
+                                                         LostFocus="OnRequiredFieldTypeLostFocus" />
+                                            </input:LabeledInput>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
-                                            <input:LabeledSelect Classes="grid-editor" Multiple="True" UseInput="True"
+                                            <input:LabeledSelect Classes="grid-editor rule-field" Multiple="True" UseInput="True"
                                                                  AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RequiredFields}}"
                                                                  ItemsSource="{Binding FieldOptions}"
                                                                  SelectedValues="{Binding SelectedFieldValues}"
                                                                  DisplayMemberBinding="{ReflectionBinding Label}"
-                                                                 options:RuleEditorField.ValidationMessage="{Binding FieldNamesValidationMessage}"
+                                                                 Tooltip="{Binding FieldNamesValidationMessage}"
+                                                                 State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}"
                                                                  LostFocus="OnRequiredFieldNamesLostFocus"
                                                                  PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.SelectRequiredFields}}" />
                                         </Border>
@@ -1485,10 +1494,12 @@
                                             <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
-                                            <TextBox Classes="grid-editor" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            <input:LabeledInput Classes="rule-field" Tooltip="{Binding NameValidationMessage}"
+                                                                State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                                <TextBox Classes="grid-editor" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PropertyName}}"
-                                                         options:RuleEditorField.ValidationMessage="{Binding NameValidationMessage}"
                                                          LostFocus="OnOptionFieldLostFocus" />
+                                            </input:LabeledInput>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
                                             <TextBox Classes="grid-editor" Text="{Binding DefaultValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -1604,10 +1615,12 @@
                                             <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
-                                            <TextBox Classes="grid-editor" Text="{Binding Pattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            <input:LabeledInput Classes="rule-field" Tooltip="{Binding PatternValidationMessage}"
+                                                                State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                                <TextBox Classes="grid-editor" Text="{Binding Pattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Pattern}}"
-                                                         options:RuleEditorField.ValidationMessage="{Binding PatternValidationMessage}"
                                                          LostFocus="OnOptionFieldLostFocus" />
+                                            </input:LabeledInput>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
                                             <input:LabeledSelect Classes="grid-editor"

@@ -249,7 +249,7 @@ window:
       scheduled: "MIME tipų atnaujinimas suplanuotas."
       progress: "Atnaujinami MIME tipai"
     invalid_mime_type: "Įveskite tinkamą MIME tipą."
-    invalid_mime_extensions: "Įveskite vieną ar daugiau galimų plėtinių, atskirtų kableliais."
+    invalid_mime_extensions: "Įveskite tinkamus plėtinius, atskirtus kableliais."
     invalid_required_field_type: "Įveskite unikalų MIME tipą arba šabloną."
     invalid_required_field_names: "Nurodykite redaguojamų savybių pavadinimus."
     invalid_mime_mapping: "Įveskite MIME tipą ir vieną ar daugiau galimų plėtinių, atskirtų kableliais."
