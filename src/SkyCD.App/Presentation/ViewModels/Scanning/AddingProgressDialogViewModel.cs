@@ -119,9 +119,6 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     private bool errorsSeen;
 
     [ObservableProperty]
-    private AddingProgressSourceKind sourceKind;
-
-    [ObservableProperty]
     private string operationText = LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications);
 
     [ObservableProperty]
@@ -211,21 +208,6 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
             : OperationText;
 
     public string StageCaptionText => string.IsNullOrEmpty(CurrentStageText) ? OperationText : CurrentStageText;
-
-    /// <summary>Localized name of the active add-source, shown inline on the filtering line.</summary>
-    public string SourceLabel => SourceKind switch
-    {
-        AddingProgressSourceKind.Media => LocalizationService.Current.Get(AppUiKeys.FromMedia),
-        AddingProgressSourceKind.Folder => LocalizationService.Current.Get(AppUiKeys.FromFolder),
-        AddingProgressSourceKind.Internet => LocalizationService.Current.Get(AppUiKeys.FromInternet),
-        _ => string.Empty
-    };
-
-    public bool IsMediaSource => SourceKind == AddingProgressSourceKind.Media;
-
-    public bool IsFolderSource => SourceKind == AddingProgressSourceKind.Folder;
-
-    public bool IsInternetSource => SourceKind == AddingProgressSourceKind.Internet;
 
     public bool IsAnalysisRunning => analysisStartedAt.HasValue;
 
@@ -335,14 +317,6 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     {
         OnPropertyChanged(nameof(FilteringText));
         OnPropertyChanged(nameof(StageCaptionText));
-    }
-
-    partial void OnSourceKindChanged(AddingProgressSourceKind value)
-    {
-        OnPropertyChanged(nameof(SourceLabel));
-        OnPropertyChanged(nameof(IsMediaSource));
-        OnPropertyChanged(nameof(IsFolderSource));
-        OnPropertyChanged(nameof(IsInternetSource));
     }
 
     /// <summary>

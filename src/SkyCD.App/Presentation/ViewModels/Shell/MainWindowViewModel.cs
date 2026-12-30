@@ -2067,28 +2067,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Added, rootImported.Name));
     }
 
-    public void AddImportedItem(string? suggestedName)
-    {
-        var nodeKey = SelectedTreeNode?.Key;
-        var itemName = string.IsNullOrWhiteSpace(suggestedName)
-            ? $"Imported Item {DateTime.Now:HHmmss}"
-            : suggestedName.Trim();
-
-        var importedItem = new CatalogDocument
-        {
-            Id = $"imported-{Guid.NewGuid():N}",
-            Name = itemName,
-            ParentId = nodeKey,
-            Type = CatalogDocumentType.Folder,
-            Size = 0,
-            ChildrenCount = 0,
-            // A folder entered by hand has no measured contents; a zero here would claim an empty folder.
-            Properties = new PropertiesCollection { [CatalogDocument.SizeKnownPropertyKey] = false }
-        };
-
-        PublishImportedDocuments([importedItem], CancellationToken.None);
-    }
-
     /// <summary>
     /// Sets the Yes/No delete confirmation shown before catalog entries are deleted. The callback
     /// receives the dialog title and the question naming the selected items; when it is not set (for

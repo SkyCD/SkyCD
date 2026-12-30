@@ -175,8 +175,6 @@ public static class TextKeys
     public const string FailedToExportCatalogStagingDetails = "core.message.shell.failed_to_export_catalog_staging_details";
     public const string CatalogWriteLowIntegrity = "core.message.shell.catalog_write_low_integrity";
     public const string FailedToExportCatalogNoExportFormatCheckPluginSettings = "core.message.shell.failed_to_export_catalog_no_export_format_check_plugin_settings";
-    public const string ReadingDirectoryFromRemoteServer = "core.message.shell.reading_directory_from_remote_server";
-    public const string ReadingSourceFolder = "core.message.shell.reading_source_folder";
     public const string ReadingMediaMetadata = "core.message.shell.reading_media_metadata";
     public const string SelectPlugInDirectory = "core.message.shell.select_plug_in_directory";
     public const string UnknownAuthor = "core.message.shell.unknown_author";
