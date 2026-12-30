@@ -11,7 +11,6 @@ using SkyCD.App.DependencyInjection;
 using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
-using SkyCD.Cli.Exceptions;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.Console;
 using SkyCD.Plugin.Runtime.Managers;
@@ -27,17 +26,17 @@ internal sealed class ConvertCommand : IConsolePluginCapability, IConsoleCommand
 
     [DefaultCommand]
     public async Task<int> Execute(
+        CliCommandExecutionContext context,
+        IConsole console,
         [Option("in")] string? inputPath = null,
         [Option("out")] string? outputPath = null,
         [Option("in-format")] string? inputFormat = null,
         [Option("format")] string? outputFormat = null,
         [Option("overwrite", Description = "core.message.cli_help.convert.overwrite")] bool overwrite = false)
     {
-        var context = CliCommandExecutionContextScope.Current
-                      ?? throw new CliCommandContextMissingException();
         return (int)await ExecuteConvertAsync(
-            System.Console.Out,
-            System.Console.Error,
+            console.Out,
+            console.Error,
             context.Host.JsonOptions,
             inputPath,
             outputPath,

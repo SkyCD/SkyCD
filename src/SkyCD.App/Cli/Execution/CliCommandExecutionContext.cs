@@ -1,4 +1,5 @@
 using System;
+using CommandDotNet;
 using System.Collections.Generic;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Cli.Console.Plugins;
@@ -15,4 +16,4 @@ internal sealed record CliCommandExecutionContext(
     IReadOnlyList<CliPluginInventoryEntry> PluginInventory,
     string? PluginDirectory,
     CancellationToken CancellationToken,
-    Func<CliPluginManagement>? CreatePluginManagement = null);
+    Func<CliCommandExecutionContext, IConsole, CliPluginManagement> CreatePluginManagement);

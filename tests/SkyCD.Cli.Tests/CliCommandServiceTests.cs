@@ -46,6 +46,9 @@ public sealed class CliCommandServiceTests
         Assert.Contains("catalog file", openTool.Description);
         Assert.Equal("Open command result.", openTool.OutputSchema["description"]?.GetValue<string>());
         Assert.NotNull(openTool.OutputSchema["properties"]?["file"]);
+        Assert.NotNull(openTool.InputSchema["properties"]?["file"]);
+        Assert.Null(openTool.InputSchema["properties"]?["context"]);
+        Assert.Null(openTool.InputSchema["properties"]?["console"]);
     }
 
     [Theory]

@@ -9,7 +9,6 @@ using CommandDotNet;
 using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
-using SkyCD.Cli.Exceptions;
 using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.Plugin.Runtime.Managers;
@@ -24,12 +23,10 @@ internal sealed class PluginsListSubcommand : IConsolePluginCapability, IConsole
     bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
-    public async Task<int> Execute()
+    public async Task<int> Execute(CliCommandExecutionContext context, IConsole console)
     {
-        var context = CliCommandExecutionContextScope.Current
-                      ?? throw new CliCommandContextMissingException();
         return (int)await ExecutePluginsListAsync(
-            System.Console.Out,
+            console.Out,
             context.JsonOutput,
             context.Host.JsonOptions,
             context.Registry,

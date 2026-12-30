@@ -10,6 +10,6 @@ internal sealed class PluginsUpgradeSubcommand : IConsoleCommandJsonOutput
     bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
-    public async Task<int> Execute([Operand] string? pluginId = null) =>
-        (int)await CliPluginManagement.Current.UpgradeAsync(pluginId);
+    public async Task<int> Execute(CliPluginManagement management, [Operand] string? pluginId = null) =>
+        (int)await management.UpgradeAsync(pluginId);
 }

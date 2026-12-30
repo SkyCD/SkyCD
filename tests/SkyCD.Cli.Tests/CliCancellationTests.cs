@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using CommandDotNet;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.Enum;
-using SkyCD.Cli.Execution;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -82,11 +81,10 @@ public sealed class CliCancellationTests
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         [DefaultCommand]
-        public async Task<int> Execute()
+        public async Task<int> Execute(CancellationToken cancellationToken)
         {
-            var token = CliCommandExecutionContextScope.Current!.CancellationToken;
             Started.SetResult();
-            await Task.Delay(Timeout.Infinite, token);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
             return 0;
         }
     }

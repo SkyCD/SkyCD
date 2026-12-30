@@ -10,6 +10,6 @@ internal sealed class PluginsUninstallSubcommand : IConsoleCommandJsonOutput
     bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
-    public async Task<int> Execute([Operand] string pluginId) =>
-        (int)await CliPluginManagement.Current.UninstallAsync(pluginId);
+    public async Task<int> Execute(CliPluginManagement management, [Operand] string pluginId) =>
+        (int)await management.UninstallAsync(pluginId);
 }

@@ -9,7 +9,6 @@ using CommandDotNet;
 using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
-using SkyCD.Cli.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Console;
 
@@ -22,12 +21,10 @@ internal sealed class FileFormatsListCommand : IConsolePluginCapability, IConsol
     bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
-    public async Task<int> Execute()
+    public async Task<int> Execute(CliCommandExecutionContext context, IConsole console)
     {
-        var context = CliCommandExecutionContextScope.Current
-                      ?? throw new CliCommandContextMissingException();
         return (int)await ExecuteListFormatsAsync(
-            System.Console.Out,
+            console.Out,
             context.JsonOutput,
             context.Host.JsonOptions,
             context.FileFormatManager,

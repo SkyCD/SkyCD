@@ -10,6 +10,6 @@ internal sealed class PluginsSearchSubcommand : IConsoleCommandJsonOutput
     bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
-    public async Task<int> Execute([Operand] string? query = null) =>
-        (int)await CliPluginManagement.Current.SearchAsync(query);
+    public async Task<int> Execute(CliPluginManagement management, [Operand] string? query = null) =>
+        (int)await management.SearchAsync(query);
 }

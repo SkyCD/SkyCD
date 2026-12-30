@@ -10,6 +10,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
 using SkyCD.Cli.Enum;
+using SkyCD.Cli.Console.Plugins;
+using SkyCD.Cli.Execution;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Console;
@@ -243,6 +245,14 @@ public sealed class CliCommandService : IConsoleCommandService
         var properties = new JsonObject();
         foreach (var parameter in executeMethod.GetParameters())
         {
+            if (parameter.ParameterType == typeof(CliCommandExecutionContext) ||
+                parameter.ParameterType == typeof(CliPluginManagement) ||
+                parameter.ParameterType == typeof(IConsole) ||
+                parameter.ParameterType == typeof(CancellationToken))
+            {
+                continue;
+            }
+
             var optionAttribute = parameter.GetCustomAttribute<OptionAttribute>();
             var operandAttribute = parameter.GetCustomAttribute<OperandAttribute>();
             var inputName = optionAttribute?.LongName ?? operandAttribute?.Name ?? parameter.Name ?? "arg";

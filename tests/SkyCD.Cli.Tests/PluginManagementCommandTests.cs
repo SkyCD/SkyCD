@@ -48,7 +48,7 @@ public sealed class PluginManagementCommandTests : IDisposable
         catalog = Catalog(Release("2.0.0", Feed));
         host = new CliHost(stdout, stderr, manager)
         {
-            CreatePluginManagementOverride = () =>
+            CreatePluginManagementOverride = (context, console) =>
             {
                 var index = new CliMarketplaceCatalog(workspace.GetPath("marketplace-index.json"), "fixture",
                     _ =>
@@ -56,7 +56,7 @@ public sealed class PluginManagementCommandTests : IDisposable
                         catalogFetches++;
                         return Task.FromResult(catalog);
                     });
-                return new CliPluginManagement(index.LoadAsync, operations, operations, operations, manager);
+                return new CliPluginManagement(index.LoadAsync, operations, operations, operations, manager, context, console);
             }
         };
     }

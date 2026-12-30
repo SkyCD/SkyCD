@@ -8,7 +8,6 @@ using CommandDotNet;
 using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
-using SkyCD.Cli.Exceptions;
 using SkyCD.SDK.Console;
 using SkyCD.Plugin.Runtime.Managers;
 
@@ -22,14 +21,14 @@ internal sealed class OpenCommand : IConsolePluginCapability, IConsoleCommandJso
 
     [DefaultCommand]
     public async Task<int> Execute(
+        CliCommandExecutionContext context,
+        IConsole console,
         [Operand] string? file = null,
         [Option("format")] string? formatId = null)
     {
-        var context = CliCommandExecutionContextScope.Current
-                      ?? throw new CliCommandContextMissingException();
         return (int)await ExecuteOpenAsync(
-            System.Console.Out,
-            System.Console.Error,
+            console.Out,
+            console.Error,
             context.Host.JsonOptions,
             file,
             formatId,

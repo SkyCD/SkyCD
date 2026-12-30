@@ -10,6 +10,6 @@ internal sealed class PluginsInstallSubcommand : IConsoleCommandJsonOutput
     bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
-    public async Task<int> Execute([Operand] string packageId) =>
-        (int)await CliPluginManagement.Current.InstallAsync(packageId);
+    public async Task<int> Execute(CliPluginManagement management, [Operand] string packageId) =>
+        (int)await management.InstallAsync(packageId);
 }
