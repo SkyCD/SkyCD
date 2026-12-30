@@ -1,7 +1,6 @@
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
-using SkyCD.App.PluginHost;
 using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Core.Localization;
@@ -512,8 +511,7 @@ public partial class MainWindow
         private Task<string?> WriteCatalogAsync(FileFormatManager formats, string path, string? selectedFormatId,
             bool forExport, bool confirmAllLoss)
         {
-            var source = new CatalogWriteSource(window.openCatalogState, window.repositoryManager,
-                CatalogSaveHostApi.GetCatalogSecretPropertyNames(window.pluginManager));
+            var source = new CatalogWriteSource(window.openCatalogState, window.repositoryManager, formats.SecretPropertyNames);
             return new CatalogSaveService(formats).SaveRepositoryAsync(path, selectedFormatId, source,
                 ConfirmSaveDataLossAsync, ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null,
                 forExport, confirmAllLoss);

@@ -205,11 +205,10 @@ public partial class App : Avalonia.Application
             ?? appServiceProvider!.Resolve<MainWindowViewModel>();
 
         var catalogState = appServiceProvider!.Resolve<OpenCatalogState>();
-        var exportHost = new CatalogSaveHostApi(repositoryManager, catalogState,
-            ServiceProvider.Resolve<PluginManager>, ServiceProvider.Resolve<FileFormatManager>);
+        var exportHost = new CatalogSaveHostApi(repositoryManager, catalogState, ServiceProvider.Resolve<FileFormatManager>);
         var catalogHost = new CatalogServiceHost(catalogState,
             ResolveActiveCatalog, (source, exception) => PluginFailure.Publish(source, "catalog", exception),
-            () => CatalogSaveHostApi.GetCatalogSecretPropertyNames(ServiceProvider.Resolve<PluginManager>()),
+            () => ServiceProvider.Resolve<PluginManager>().GetCatalogSecretPropertyNames(),
             appServiceProvider.Resolve<AppBackgroundServiceHost>(),
             () => desktopLifetime?.MainWindow is MainWindow window
                 ? window.EnsureActiveCatalogPasswordAsync()
@@ -254,7 +253,7 @@ public partial class App : Avalonia.Application
         var plugins = ServiceProvider.Resolve<PluginManager>();
         viewModel.RefreshMediaServices(ServiceProvider.Resolve<MediaExtensionManager>(),
             ServiceProvider.Resolve<IMediaRootMetadataProvider>(), ServiceProvider.Resolve<IndexWorkItemSequence>(),
-            plugins.GetCapabilities<ICatalogFileSourceCapability>(), CatalogSaveHostApi.GetCatalogSecretPropertyNames(plugins));
+            plugins.GetCapabilities<ICatalogFileSourceCapability>(), plugins.GetCatalogSecretPropertyNames());
     }
 
     internal static IReadOnlyCollection<(string PluginId, ILiveSourceCapability Source)> GetLiveSources(PluginManager manager) =>

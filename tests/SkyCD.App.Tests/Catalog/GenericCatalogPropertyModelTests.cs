@@ -1,5 +1,3 @@
-using SkyCD.Plugin.Runtime.Hosting;
-using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using NuGet.Versioning;
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Persistence;
@@ -16,16 +14,12 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
-using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
 using SkyCD.App.DependencyInjection.Registrators;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
-using SkyCD.Plugin.Runtime.Documents;
-using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Presentation.Catalog;
@@ -609,10 +603,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var service = catalogHost.ForPlugin("typed-test");
         var formats = new FileFormatManager([new JsonWriterFixture()]);
-        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
-            repositories.For<PluginDocument>());
-        var writer = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats)
+        var writer = new CatalogSaveHostApi(repositories, state, () => formats)
             .FileFormats.GetWriter(FormatId);
 
         using var active = service.Active;

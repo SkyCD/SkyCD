@@ -1,5 +1,3 @@
-using SkyCD.Plugin.Runtime.Hosting;
-using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
@@ -15,15 +13,11 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Plugin.Sample.CatalogFixture;
-using SkyCD.Plugin.Runtime.Documents;
-using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.FileFormats.Writing;
@@ -118,10 +112,7 @@ public sealed class CatalogPropertyCollisionLossTests
             source.Save(document.Id, document);
             var state = new OpenCatalogState();
             state.Attach(source);
-            var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-                new AssembliesListFactory(PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
-                repositories.For<PluginDocument>());
-            var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
+            var host = new CatalogSaveHostApi(repositories, state, () => formats);
             using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
                 (_, exception) => throw exception, catalogDatabases: database);
             var catalogService = catalogHost.ForPlugin("writer-test");
@@ -178,10 +169,7 @@ public sealed class CatalogPropertyCollisionLossTests
             var formats = new FileFormatManager([new AlternateJsonWriter()]);
             var state = new OpenCatalogState();
             state.Attach(source);
-            var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-                new AssembliesListFactory(PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
-                repositories.For<PluginDocument>());
-            var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
+            var host = new CatalogSaveHostApi(repositories, state, () => formats);
             using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
                 (_, exception) => throw exception, catalogDatabases: database);
             var catalogService = catalogHost.ForPlugin("writer-test");

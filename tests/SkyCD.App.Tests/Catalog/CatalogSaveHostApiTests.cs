@@ -1,5 +1,3 @@
-using SkyCD.Plugin.Runtime.Hosting;
-using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Catalog.Scope;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
@@ -7,6 +5,7 @@ using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.Database.Catalog.Queries;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
 using SkyCD.Core.Catalog.Exceptions;
 using System;
 using System.IO;
@@ -14,15 +13,11 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Plugin.Runtime.Documents;
-using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Sample.CatalogFixture;
-using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 
 using SkyCD.SDK.FileFormats.DataLoss;
@@ -149,7 +144,13 @@ public sealed class CatalogSaveHostApiTests
         databaseManager.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(databaseManager);
         var repository = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-        repository.Save("one", new CatalogDocument { Id = "one", Name = "One", Size = 24 });
+        repository.Save("one", new CatalogDocument
+        {
+            Id = "one",
+            Name = "One",
+            Size = 24,
+            Properties = { [QueryWriter.SecretName] = "fixture" }
+        });
         repository.Save("two", new CatalogDocument { Id = "two", Name = "Two", Size = 48 });
         var state = new OpenCatalogState(); state.Attach(repository);
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
@@ -257,13 +258,8 @@ public sealed class CatalogSaveHostApiTests
         }
     }
 
-    private static IFileFormatService CreateFileFormats(RepositoryManager repositories, OpenCatalogState state, Func<FileFormatManager> formats)
-    {
-        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(PluginRuntimeProfile.Default), new DiscoveredPluginFactory(),
-            repositories.For<PluginDocument>());
-        return new CatalogSaveHostApi(repositories, state, () => plugins, formats).FileFormats;
-    }
+    private static IFileFormatService CreateFileFormats(RepositoryManager repositories, OpenCatalogState state,
+        Func<FileFormatManager> formats) => new CatalogSaveHostApi(repositories, state, formats).FileFormats;
 
     private sealed class ParentAssessmentWriter : IFileWriterCapability
     {
@@ -292,14 +288,21 @@ public sealed class CatalogSaveHostApiTests
         }
     }
 
-    private sealed class QueryWriter : IFileWriterCapability
+    private sealed class QueryWriter : IFileWriterCapability, IHasSecretProperties
     {
+        public const string SecretName = "fixture-secret";
+
+        public string[] SecretPropertiesNames => [SecretName];
         public FileFormatDescriptor SupportedFormat => new("query-test", "Query", [".txt"], [], false, true);
 
         public Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog,
-            System.Threading.CancellationToken cancellationToken = default) =>
-            Task.FromResult(Loss(FileFormatDataLossCategories.EntrySizes, catalog.Items.LongCount(record => record.Size > 24)));
+            CancellationToken cancellationToken = default)
+        {
+            var entry = Assert.Single(catalog.Items.Where(record => record.Id == "one"));
+            Assert.DoesNotContain(SecretName, entry.Properties.Keys);
+            return Task.FromResult(Loss(FileFormatDataLossCategories.EntrySizes, catalog.Items.LongCount(record => record.Size > 24)));
+        }
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
             System.Threading.CancellationToken cancellationToken)

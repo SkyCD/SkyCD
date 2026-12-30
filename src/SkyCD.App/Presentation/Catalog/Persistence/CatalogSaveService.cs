@@ -155,17 +155,17 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         bool confirmAllLoss, CancellationToken cancellationToken = default)
     {
         var formatId = ResolveWriteFormatId(path, selectedFormatId, forExport);
-        var loss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), source.CreateAssessmentView(formatId),
-            source.AssessmentLoss, cancellationToken, requireSuccessfulAssessment: true);
-        var needsConfirmation = confirmAllLoss ? loss.HasLoss : HasNewCustomWarnings(loss, source.AssessmentLoss);
+        var plan = source.Prepare(formatId);
+        var loss = await plan.AssessAsync(formats, Path.GetFileName(path), cancellationToken);
+        var needsConfirmation = confirmAllLoss ? loss.HasLoss : HasNewCustomWarnings(loss, plan.ScopeLoss);
         if (needsConfirmation && !await ConfirmLossAsync(formatId, forExport, loss, confirmLoss))
         {
             return null;
         }
 
-        source.VerifyCurrent();
-        await WriteWithElevatedRetryAsync(formatId, path, source.CreateOutputView(formatId), cancellationToken,
-            commitElevated, !forExport, source.VerifyCurrent);
+        plan.VerifySource?.Invoke();
+        await WriteWithElevatedRetryAsync(formatId, path, plan.Output, cancellationToken,
+            commitElevated, !forExport, plan.VerifySource);
         return formatId;
     }
 

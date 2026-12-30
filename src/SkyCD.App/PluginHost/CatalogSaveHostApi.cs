@@ -1,89 +1,62 @@
-using SkyCD.Core.Plugins.Runtime.FileFormats;
-using SkyCD.SDK.FileFormats.DataLoss;
 using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Presentation.Catalog;
-using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.SDK.Database.Catalog.Properties.Security;
-
+using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
 
 namespace SkyCD.App.PluginHost;
 
-/// <summary>Routes writes for independently addressable working catalogs through the loaded formats.</summary>
+/// <summary>Keeps plugin writes bound to the catalog and formats captured during assessment.</summary>
 public sealed class CatalogSaveHostApi(
     RepositoryManager repositories,
     OpenCatalogState openCatalog,
-    Func<PluginManager> pluginManager,
     Func<FileFormatManager> formats)
 {
-    private readonly ConditionalWeakTable<ICatalog, Dictionary<string, ExportContext>> exportContexts = new();
-    private readonly object contextGate = new();
+    private readonly ConditionalWeakTable<ICatalog, ConcurrentDictionary<string, ExportContext>> writePlans = new();
     private FileFormatManager? fileFormats;
 
     public IFileFormatService FileFormats => LazyInitializer.EnsureInitialized(ref fileFormats, () =>
-        new FileFormatManager(formats, () => openCatalog.Path, AssessDataLossAsync, WriteCatalogPartAsync));
+        new FileFormatManager(formats, () => openCatalog.Path, AssessDataLossAsync, WriteCatalogAsync));
 
     private Task<FileFormatDataLossCollection> AssessDataLossAsync(string formatId, string fileName,
         ICatalog catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var context = CreateContext(catalog);
-        lock (contextGate)
-        {
-            var plans = exportContexts.GetValue(catalog, _ => new(StringComparer.OrdinalIgnoreCase));
-            plans[formatId] = context;
-        }
-
-        return context.Formats.AssessDataLossAsync(formatId, fileName, context.Assessment, context.Loss,
-            cancellationToken, requireSuccessfulAssessment: true);
+        var context = CaptureWrite(formatId, catalog);
+        writePlans.GetValue(catalog, _ => new(StringComparer.OrdinalIgnoreCase))[formatId] = context;
+        return context.Plan.AssessAsync(context.Formats, fileName, cancellationToken);
     }
 
-    private async Task<long> WriteCatalogPartAsync(string formatId, string _, ICatalog catalog,
-        string destinationPath, CancellationToken cancellationToken)
+    private async Task<long> WriteCatalogAsync(string formatId, ICatalog catalog, string destinationPath,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ExportContext? assessed = null;
-        lock (contextGate)
-        {
-            if (exportContexts.TryGetValue(catalog, out var plans))
-            {
-                plans.Remove(formatId, out assessed);
-            }
-        }
-
-        var context = assessed ?? CreateContext(catalog);
-        return await context.Formats.WriteNewCatalogFileAsync(formatId, destinationPath, context.Output,
-            context.Password, context.Verify, cancellationToken).ConfigureAwait(false);
+        var context = writePlans.TryGetValue(catalog, out var plans) && plans.TryRemove(formatId, out var assessed)
+            ? assessed
+            : CaptureWrite(formatId, catalog);
+        return await context.Formats.WriteNewCatalogFileAsync(context.Plan.FormatId, destinationPath, context.Plan.Output,
+            context.Password, context.Plan.VerifySource, cancellationToken).ConfigureAwait(false);
     }
 
-    private ExportContext CreateContext(ICatalog repository)
+    private ExportContext CaptureWrite(string formatId, ICatalog catalog)
     {
-        var formatManager = formats();
-        var password = CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword;
-        if (repository is not IWorkingCatalogRepository working)
-            return new ExportContext(formatManager, repository, repository, new FileFormatDataLossCollection(), null,
-                CatalogPropertyProtection.DefaultPassword);
+        var manager = formats();
+        var defaultPassword = CatalogPropertyProtection.DefaultPassword;
+        if (catalog is not IWorkingCatalogRepository working)
+            return new ExportContext(manager, new CatalogWritePlan(formatId, catalog, catalog, new()), defaultPassword);
 
-        working.VerifyAccess();
+        var password = CatalogPropertyProtection.CatalogPassword ?? defaultPassword;
         var source = new CatalogWriteSource(working.State, working.Repositories ?? repositories,
-            GetCatalogSecretPropertyNames(pluginManager()), working);
-        return new ExportContext(formatManager, source.Assessment, source.Output, source.AssessmentLoss,
-            source.VerifyCurrent, password);
+            manager.SecretPropertyNames, working);
+        return new ExportContext(manager, source.Prepare(formatId, preserveSourceFormat: true), password);
     }
 
-    internal static IReadOnlySet<string> GetCatalogSecretPropertyNames(PluginManager manager) =>
-        manager.Plugins.SelectMany(plugin => plugin.Capabilities).OfType<IHasSecretProperties>()
-            .SelectMany(plugin => plugin.SecretPropertiesNames).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-    private sealed record ExportContext(FileFormatManager Formats, ICatalog Assessment,
-        ICatalog Output, FileFormatDataLossCollection Loss,
-        Action? Verify, string? Password);
+    private sealed record ExportContext(FileFormatManager Formats, CatalogWritePlan Plan, string? Password);
 }

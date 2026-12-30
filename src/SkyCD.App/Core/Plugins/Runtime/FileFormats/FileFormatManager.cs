@@ -41,6 +41,8 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
 
     private static readonly ConditionalWeakTable<Exception, string> FailurePluginIds = new();
 
+    internal IReadOnlySet<string> SecretPropertyNames => secretPropertyNames;
+
     /// <summary>Returns the discovered plugin that failed while reading or writing a catalog.</summary>
     public static string? GetFailurePluginId(Exception exception) =>
         FailurePluginIds.TryGetValue(exception, out var pluginId) ? pluginId : null;
