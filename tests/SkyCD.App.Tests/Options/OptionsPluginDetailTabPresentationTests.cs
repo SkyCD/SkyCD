@@ -14,61 +14,28 @@ public sealed class OptionsPluginDetailTabPresentationTests
 {
     private static readonly XNamespace Xaml2006 = "http://schemas.microsoft.com/winfx/2006/xaml";
     [Fact]
-    public void PluginDetailTabControls_RelyOnTheSharedInsetAndAreNotRepaddedByTheWindow()
+    public void SharedPluginDetailTabs_RelyOnTheCardInset()
     {
-        var (installedTabs, marketTabs) = GetDetailTabControls();
-
+        var tabs = GetDetailTabs();
         AssertSharedInsetTheme();
+        Assert.Null(tabs.Attribute("Padding"));
+        Assert.Null(tabs.Attribute("Margin"));
 
-        foreach (var tabs in new[] { installedTabs, marketTabs })
-        {
-            Assert.Null(tabs.Attribute("Padding"));
-            Assert.Null(tabs.Attribute("Margin"));
-        }
-
-        foreach (var overviewTab in new[] { OverviewTab(installedTabs), OverviewTab(marketTabs) })
-        {
-            Assert.DoesNotContain(overviewTab.DescendantsAndSelf(),
-                element => element.Attribute("Padding") is not null || element.Attribute("Margin") is not null);
-        }
+        var overview = tabs.Elements().First(element => element.Name.LocalName == "TabItem");
+        Assert.DoesNotContain(overview.DescendantsAndSelf(),
+            element => element.Attribute("Padding") is not null || element.Attribute("Margin") is not null);
     }
 
     [Fact]
-    public void InstalledOverview_ShowsARealDescriptionAsBodyTextAndThePlaceholderAsACaption()
+    public void SharedOverview_ShowsAMissingDescriptionAsASecondaryCaption()
     {
-        var (installedTabs, _) = GetDetailTabControls();
-        var descriptions = OverviewTab(installedTabs).Descendants().OfType<XElement>()
-            .Where(element => element.Name.LocalName == "TextBlock" &&
-                              (string?)element.Attribute("Text") == "{Binding SelectedPluginDescription}")
-            .ToList();
+        var overview = GetDetailTabs().Elements().First(element => element.Name.LocalName == "TabItem");
+        var description = Assert.Single(overview.Descendants(),
+            element => (string?)element.Attribute(Xaml2006 + "Name") == "PluginDescription");
+        Assert.Null(description.Attribute("Classes"));
 
-        Assert.Equal(2, descriptions.Count);
-
-        var body = Assert.Single(descriptions,
-            element => (string?)element.Attribute("IsVisible") == "{Binding HasPluginDescription}");
-        Assert.Null(body.Attribute("Classes"));
-
-        var placeholder = Assert.Single(descriptions,
-            element => (string?)element.Attribute("IsVisible") == "{Binding !HasPluginDescription}");
-        Assert.Equal("caption", (string?)placeholder.Attribute("Classes"));
-        Assert.Equal("{DynamicResource ThemeForegroundLowBrush}", (string?)placeholder.Attribute("Foreground"));
-        Assert.Equal("Wrap", (string?)placeholder.Attribute("TextWrapping"));
-    }
-
-    [Fact]
-    public void MarketplaceOverview_FallsBackToTheSameSecondaryCaptionInsteadOfAnEmptyArea()
-    {
-        var (_, marketTabs) = GetDetailTabControls();
-        var textBlocks = OverviewTab(marketTabs).Descendants().OfType<XElement>()
-            .Where(element => element.Name.LocalName == "TextBlock")
-            .ToList();
-
-        Assert.Contains(textBlocks,
-            element => (string?)element.Attribute("Text") == "{Binding SelectedMarketplacePlugin.Summary}" &&
-                       (string?)element.Attribute("IsVisible") == "{Binding SelectedMarketplacePlugin.HasSummary}");
-
-        var placeholder = Assert.Single(textBlocks,
-            element => ((string?)element.Attribute("IsVisible")) == "{Binding ShowMarketplacePluginSummaryEmptyState}");
+        var placeholder = Assert.Single(overview.Descendants(),
+            element => (string?)element.Attribute(Xaml2006 + "Name") == "EmptyPluginDescription");
         Assert.Contains("AppUiKeys.NoPluginDescription", (string?)placeholder.Attribute("Text"));
         Assert.Equal("caption", (string?)placeholder.Attribute("Classes"));
         Assert.Equal("{DynamicResource ThemeForegroundLowBrush}", (string?)placeholder.Attribute("Foreground"));
@@ -96,27 +63,12 @@ public sealed class OptionsPluginDetailTabPresentationTests
                            (string?)setter.Attribute("Value") == "{StaticResource CardTabControlTheme}"));
     }
 
-    private static (XElement Installed, XElement Market) GetDetailTabControls()
+    private static XElement GetDetailTabs()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml");
-        var document = XDocument.Parse(xaml);
-        var page = Assert.Single(document.Descendants(),
-            element => (string?)element.Attribute("IsVisible") == "{Binding ShowPluginListSection}");
-
-        var tabControls = page.Descendants().OfType<XElement>()
-            .Where(element => element.Name.LocalName == "TabControl")
-            .ToList();
-        Assert.Equal(2, tabControls.Count);
-
-        var installed = Assert.Single(tabControls, tabs => (string?)tabs.Attribute(Xaml2006 + "Name") == "InstalledPluginDetailTabs");
-        var market = Assert.Single(tabControls, tabs => (string?)tabs.Attribute(Xaml2006 + "Name") == "MarketplacePluginDetailTabs");
-        return (installed, market);
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Options", "PluginDetailsView.axaml");
+        return Assert.Single(XDocument.Parse(xaml).Descendants(),
+            element => element.Name.LocalName == "TabControl");
     }
-
-    private static XElement OverviewTab(XElement tabs) => TabItems(tabs)[0];
-
-    private static System.Collections.Generic.List<XElement> TabItems(XElement tabs) =>
-        tabs.Elements().Where(element => element.Name.LocalName == "TabItem").ToList();
 
     private static string ReadRepoFile(params string[] parts)
     {

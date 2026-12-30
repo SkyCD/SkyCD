@@ -1,0 +1,331 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:appLoc="using:SkyCD.Presentation.Localization"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
+             xmlns:views="using:SkyCD.App.Views"
+             xmlns:vm="using:SkyCD.Presentation.ViewModels"
+             xmlns:converters="using:SkyCD.App.Converters"
+             xmlns:imaging="clr-namespace:SkyCD.Imaging.Converters;assembly=SkyCD.UI.Imaging"
+             xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
+             xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
+             xmlns:actions="clr-namespace:SkyCD.UI.Controls.Actions;assembly=SkyCD.UI.Components"
+             x:Class="SkyCD.App.Views.PluginDetailsView"
+             x:DataType="vm:OptionsDialogViewModel">
+    <UserControl.Resources>
+        <imaging:BitmapBytesConverter x:Key="DetailsBitmapConverter" />
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- External links stay Buttons so Tab/Enter activate them, but render as links with the ↗ affordance. -->
+        <Style Selector="Button.pluginLink">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ContentTemplate">
+                <DataTemplate x:DataType="x:String">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXxs}">
+                        <TextBlock Text="{Binding}" />
+                        <TextBlock Text="↗" />
+                    </StackPanel>
+                </DataTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.pluginLink TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}" />
+        </Style>
+        <Style Selector="Button.pluginLink:pointerover TextBlock">
+            <Setter Property="TextDecorations" Value="Underline" />
+        </Style>
+        <Style Selector="ContentControl.marketplace-details-icon iconPacks|PackIconControl">
+            <Setter Property="Width" Value="{DynamicResource SkyDetailsHeaderGlyphSize}" />
+            <Setter Property="Height" Value="{DynamicResource SkyDetailsHeaderGlyphSize}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource ThemeForegroundLowBrush}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView:not(.marketplace) :is(Control).marketplaceDetails">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="views|PluginDetailsView.marketplace :is(Control).installedDetails">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="views|PluginDetailsView.marketplace TextBlock#MarketplaceActionResult">
+            <Setter Property="IsVisible" Value="{Binding SelectedMarketplacePlugin.HasResultStatusMessage, FallbackValue=False}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView:not(.marketplace) StackPanel#InstalledUpdateActions">
+            <Setter Property="IsVisible" Value="{Binding SelectedInstalledMarketplacePackage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView:not(.marketplace) StackPanel#InstalledFileActions">
+            <Setter Property="IsVisible" Value="{Binding HasPluginFileActions}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView:not(.marketplace) Button#InstalledAuthorLink">
+            <Setter Property="IsVisible" Value="{Binding HasSelectedPluginDetailsAuthorUrl}" />
+        </Style>
+        <Style Selector="Grid.pluginMetadata">
+            <Setter Property="RowSpacing" Value="{DynamicResource SkySpaceXs}" />
+            <Setter Property="ColumnSpacing" Value="{DynamicResource SkySpaceSm}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView:not(.marketplace) TextBlock#PluginDetailsTitle">
+            <Setter Property="Text" Value="{Binding SelectedPlugin.Name}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView.marketplace TextBlock#PluginDetailsTitle">
+            <Setter Property="Text" Value="{Binding SelectedMarketplacePlugin.Title}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView:not(.marketplace) actions|SplitActionButton">
+            <Setter Property="PrimaryContent" Value="{Binding PluginPrimaryActionLabel}" />
+            <Setter Property="PrimarySizingLabels" Value="{Binding PluginPrimaryActionSizingLabels}" />
+            <Setter Property="PrimaryCommand" Value="{Binding RunSelectedPluginPrimaryActionCommand}" />
+            <Setter Property="PrimaryToolTip" Value="{Binding PluginPrimaryActionToolTip}" />
+            <Setter Property="IsPrimaryEnabled" Value="{Binding CanRunSelectedPluginPrimaryAction}" />
+            <Setter Property="IsSecondaryVisible" Value="{Binding CanUninstallSelectedPlugin}" />
+            <Setter Property="SecondaryCommand" Value="{Binding RequestPluginUninstallCommand}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView.marketplace actions|SplitActionButton">
+            <Setter Property="PrimaryContent" Value="{Binding SelectedMarketplacePlugin.StatusLabel}" />
+            <Setter Property="PrimaryCommand" Value="{Binding RequestMarketplaceInstallCommand}" />
+            <Setter Property="PrimaryCommandParameter" Value="{Binding SelectedMarketplacePlugin}" />
+            <Setter Property="IsPrimaryEnabled" Value="{Binding SelectedMarketplacePlugin.CanRunPrimaryAction}" />
+            <Setter Property="IsSecondaryVisible" Value="{Binding SelectedMarketplacePlugin.CanUninstall}" />
+            <Setter Property="SecondaryCommand" Value="{Binding RequestMarketplacePluginUninstallCommand}" />
+            <Setter Property="PrimaryToolTip" Value="{i18n:Translate {x:Static appLoc:TextKeys.PluginMarketplaceActionToolTip}}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView:not(.marketplace) TextBlock#PluginDescription">
+            <Setter Property="Text" Value="{Binding SelectedPluginDescription}" />
+            <Setter Property="IsVisible" Value="{Binding HasPluginDescription}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView.marketplace TextBlock#PluginDescription">
+            <Setter Property="Text" Value="{Binding SelectedMarketplacePlugin.Summary}" />
+            <Setter Property="IsVisible" Value="{Binding SelectedMarketplacePlugin.HasSummary}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView:not(.marketplace) TextBlock#EmptyPluginDescription">
+            <Setter Property="IsVisible" Value="{Binding !HasPluginDescription}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView.marketplace TextBlock#EmptyPluginDescription">
+            <Setter Property="IsVisible" Value="{Binding ShowMarketplacePluginSummaryEmptyState}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView.marketplace StackPanel#PluginDetailLinks">
+            <Setter Property="IsVisible" Value="{Binding HasSelectedMarketplaceProjectUrl}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView:not(.marketplace) Button#PluginProjectLink">
+            <Setter Property="Command" Value="{Binding OpenSelectedPluginProjectUrlCommand}" />
+            <Setter Property="IsVisible" Value="{Binding HasSelectedPluginDetailsProjectUrl}" />
+            <Setter Property="ToolTip.Tip" Value="{Binding SelectedPlugin.ProjectUrl}" />
+        </Style>
+        <Style Selector="views|PluginDetailsView.marketplace Button#PluginProjectLink">
+            <Setter Property="Command" Value="{Binding OpenSelectedMarketplaceProjectUrlCommand}" />
+            <Setter Property="IsVisible" Value="{Binding HasSelectedMarketplaceProjectUrl}" />
+            <Setter Property="ToolTip.Tip" Value="{Binding SelectedMarketplacePlugin.ProjectUrl}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+            <Panel x:Name="PluginDetailsIconPanel"
+                   Width="{DynamicResource SkyDetailsHeaderIconSize}"
+                   Height="{DynamicResource SkyDetailsHeaderIconSize}"
+                   VerticalAlignment="Top">
+                <Panel Classes="installedDetails">
+                    <Image Source="{Binding SelectedPlugin.Icon, Converter={StaticResource DetailsBitmapConverter}}"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                           IsVisible="{Binding SelectedPlugin.HasBitmapIcon}" />
+                    <iconPacks:PackIconControl
+                        Kind="{x:Static lucide:PackIconLucideKind.Puzzle}"
+                        Width="{DynamicResource SkyDetailsHeaderGlyphSize}"
+                        Height="{DynamicResource SkyDetailsHeaderGlyphSize}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                        IsVisible="{Binding !SelectedPlugin.HasBitmapIcon}" />
+                </Panel>
+                <Panel Classes="marketplaceDetails">
+                    <ContentControl x:Name="MarketplaceDetailsIcon"
+                                    Classes="marketplace-details-icon"
+                                    HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch"
+                                    Content="{Binding SelectedMarketplacePlugin, Converter={x:Static converters:IconConverter.Instance}}" />
+                </Panel>
+            </Panel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{DynamicResource SkySpaceXxs}">
+                <TextBlock x:Name="PluginDetailsTitle" Classes="h2" TextWrapping="Wrap" />
+                <Panel Classes="installedDetails">
+                    <Button Content="{Binding SelectedPlugin.Type}"
+                            Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Padding="0"
+                            HorizontalAlignment="Left"
+                            Command="{Binding OpenSelectedPluginAuthorUrlCommand}" />
+                </Panel>
+                <StackPanel Classes="marketplaceDetails" Spacing="{DynamicResource SkySpaceXxs}">
+                    <TextBlock Text="{Binding SelectedMarketplacePlugin.Publisher}"
+                               Classes="caption" />
+                    <TextBlock Text="{Binding SelectedMarketplacePlugin.SourceLabel}"
+                               Classes="caption" />
+                    <TextBlock Text="{Binding SelectedMarketplacePlugin.CompatibilityMessage}"
+                               Classes="caption"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+        <StackPanel Grid.Row="1" Spacing="{DynamicResource SkySpaceSm}">
+            <TextBlock x:Name="MarketplaceActionResult" Classes="marketplaceDetails"
+                       Text="{Binding SelectedMarketplacePlugin.StatusMessage}" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                <actions:SplitActionButton x:Name="PluginActionButton"
+                                           IsSecondaryEnabled="{Binding !IsPluginActionBusy}"
+                                           SecondaryContent="{i18n:Translate {x:Static appLoc:TextKeys.PluginUninstallAction}}"
+                                           SecondaryToolTip="{i18n:Translate {x:Static appLoc:TextKeys.PluginUninstallActionToolTip}}" />
+                <TextBlock Grid.Column="1" Classes="installedDetails caption"
+                           Text="{Binding SelectedPluginDetailsVersion}"
+                           TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Grid>
+            <StackPanel x:Name="InstalledUpdateActions" Classes="installedDetails"
+                        Spacing="{DynamicResource SkySpaceXs}">
+                <Button x:Name="InstalledPluginUpdateButton" Classes="text-action" HorizontalAlignment="Right"
+                        Content="{Binding SelectedInstalledMarketplacePackage.PrimaryActionLabel}"
+                        Command="{Binding RequestMarketplaceInstallCommand}"
+                        CommandParameter="{Binding SelectedInstalledMarketplacePackage}"
+                        IsVisible="{Binding SelectedInstalledMarketplacePackage.CanRunPrimaryAction, FallbackValue=False}" />
+                <TextBlock Text="{Binding SelectedInstalledMarketplacePackage.StatusLabel}"
+                           IsVisible="{Binding SelectedInstalledMarketplacePackage.ShowActivityStatus, FallbackValue=False}"
+                           Classes="caption" />
+                <TextBlock Text="{Binding SelectedInstalledMarketplacePackage.StatusMessage}"
+                           IsVisible="{Binding SelectedInstalledMarketplacePackage.HasStatusMessage, FallbackValue=False}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel x:Name="InstalledFileActions" Classes="installedDetails"
+                        Spacing="{DynamicResource SkySpaceXs}">
+                <TextBlock Text="{Binding PluginUninstallUnavailableMessage}"
+                           Classes="caption"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding ShowPluginUninstallUnavailableMessage}" />
+                <Button Classes="text-action"
+                        HorizontalAlignment="Left"
+                        Content="{i18n:Translate {x:Static appLoc:AppUiKeys.OpenFolder}}"
+                        Command="{Binding OpenSelectedPluginFolderCommand}"
+                        IsVisible="{Binding HasSelectedPluginFolder}" />
+            </StackPanel>
+            <TextBlock Text="{Binding PluginActionAlertMessage}"
+                       IsVisible="{Binding HasPluginActionAlert}"
+                       Classes="caption" TextWrapping="Wrap" />
+        </StackPanel>
+        <TabControl x:Name="PluginDetailTabs" Grid.Row="2">
+            <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginTabOverview}}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <TextBlock x:Name="PluginDescription" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource ThemeForegroundBrush}" />
+                        <TextBlock x:Name="EmptyPluginDescription" Classes="caption" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                                   Text="{i18n:Translate {x:Static appLoc:AppUiKeys.NoPluginDescription}}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginTabAdditionalInfo}}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="{DynamicResource SkySpaceMd}">
+                        <StackPanel x:Name="PluginDetailLinks" Spacing="{DynamicResource SkySpaceXs}">
+                            <Button x:Name="PluginProjectLink" Classes="pluginLink"
+                                    Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginProjectLinkLabel}}"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginProjectLinkLabel}}" />
+                            <Button x:Name="InstalledAuthorLink" Classes="pluginLink installedDetails"
+                                    Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginAuthorLinkLabel}}"
+                                    Command="{Binding OpenSelectedPluginAuthorUrlCommand}"
+                                    ToolTip.Tip="{Binding SelectedPlugin.AuthorUrl}"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginAuthorLinkLabel}}" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="Auto,*" Classes="pluginMetadata installedDetails" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginVendorLabel}}"
+                                       Classes="caption"
+                                       IsVisible="{Binding HasSelectedPluginDetailsType}" />
+                            <SelectableTextBlock Grid.Column="1"
+                                                 Text="{Binding SelectedPluginDetailsType}"
+                                                 TextWrapping="Wrap"
+                                                 IsVisible="{Binding HasSelectedPluginDetailsType}" />
+                            <TextBlock Grid.Row="1"
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginVersionLabel}}"
+                                       Classes="caption"
+                                       IsVisible="{Binding HasSelectedPluginDetailsVersionNumber}" />
+                            <SelectableTextBlock Grid.Row="1"
+                                                 Grid.Column="1"
+                                                 Text="{Binding SelectedPluginDetailsVersionNumber}"
+                                                 TextWrapping="Wrap"
+                                                 IsVisible="{Binding HasSelectedPluginDetailsVersionNumber}" />
+                            <TextBlock Grid.Row="2"
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginSizeLabel}}"
+                                       Classes="caption"
+                                       IsVisible="{Binding HasSelectedPluginDetailsSize}" />
+                            <SelectableTextBlock Grid.Row="2"
+                                                 Grid.Column="1"
+                                                 Text="{Binding SelectedPluginDetailsSize}"
+                                                 IsVisible="{Binding HasSelectedPluginDetailsSize}" />
+                            <TextBlock Grid.Row="3"
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginIdentityLabel}}"
+                                       Classes="caption" />
+                            <SelectableTextBlock Grid.Row="3"
+                                                 Grid.Column="1"
+                                                 Text="{Binding SelectedPluginDetailsId}"
+                                                 TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="4"
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Type}}"
+                                       Classes="caption"
+                                       IsVisible="{Binding HasSelectedPluginDetailsCapabilityType}" />
+                            <SelectableTextBlock Grid.Row="4"
+                                                 Grid.Column="1"
+                                                 Text="{Binding SelectedPluginDetailsCapabilityType}"
+                                                 TextWrapping="Wrap"
+                                                 IsVisible="{Binding HasSelectedPluginDetailsCapabilityType}" />
+                            <TextBlock Grid.Row="5"
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginExtensionLabel}}"
+                                       Classes="caption"
+                                       IsVisible="{Binding HasSelectedPluginDetailsExtension}" />
+                            <SelectableTextBlock Grid.Row="5"
+                                                 Grid.Column="1"
+                                                 Text="{Binding SelectedPluginDetailsExtension}"
+                                                 IsVisible="{Binding HasSelectedPluginDetailsExtension}" />
+                            <TextBlock Grid.Row="6"
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginUpdatesFromLabel}}"
+                                       Classes="caption"
+                                       IsVisible="{Binding HasSelectedPluginDetailsUpdateSource}" />
+                            <SelectableTextBlock Grid.Row="6"
+                                                 Grid.Column="1"
+                                                 Text="{Binding SelectedPluginDetailsUpdateSource}"
+                                                 IsVisible="{Binding HasSelectedPluginDetailsUpdateSource}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" Classes="pluginMetadata marketplaceDetails" RowDefinitions="Auto,Auto,Auto,Auto">
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginPublisherLabel}}"
+                                       Classes="caption" />
+                            <SelectableTextBlock Grid.Column="1"
+                                                 Text="{Binding SelectedMarketplacePlugin.Publisher}"
+                                                 TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="1"
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginSourceLabel}}"
+                                       Classes="caption" />
+                            <SelectableTextBlock Grid.Row="1"
+                                                 Grid.Column="1"
+                                                 Text="{Binding SelectedMarketplacePlugin.Source}"
+                                                 TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="2"
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginVersionLabel}}"
+                                       Classes="caption" />
+                            <SelectableTextBlock Grid.Row="2"
+                                                 Grid.Column="1"
+                                                 Text="{Binding SelectedMarketplacePlugin.VersionSummary}"
+                                                 TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="3"
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Status}}"
+                                       Classes="caption" />
+                            <SelectableTextBlock Grid.Row="3"
+                                                 Grid.Column="1"
+                                                 Text="{Binding SelectedMarketplacePlugin.DetailStatusLabel}"
+                                                 TextWrapping="Wrap" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -44,10 +45,14 @@ public sealed class PluginMarketplaceOptionsTests
     }
 
     [AvaloniaFact]
-    public async Task ClickingPreselectedMarketplaceRowShowsItsDetails()
+    public async Task ClickingPreselectedRowsSwitchesDetailsAndKeepsEachSelectedTab()
     {
-        var service = new FakeMarketplaceService { Snapshot = SnapshotAt(Package("acme.one", "1.2.0")) };
+        var package = Package("acme.one", "1.2.0") with { ProjectUrl = new Uri("https://publisher.example/one") };
+        var service = new FakeMarketplaceService { Snapshot = SnapshotAt(package) };
         using var vm = CreateViewModel(service);
+        var installed = new OptionsPluginItem("Installed demo", "Acme", "1.0", id: "acme.installed",
+            description: "Installed description.", projectUrl: "https://publisher.example/installed");
+        vm.SetPlugins([installed]);
         vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == "plugins");
         await vm.ShowInstalledPluginsCommand.ExecuteAsync(null);
         vm.IsMarketplaceSectionExpanded = true;
@@ -59,22 +64,61 @@ public sealed class PluginMarketplaceOptionsTests
         {
             Dispatcher.UIThread.RunJobs();
             await vm.ShowInstalledPluginsCommand.ExecuteAsync(null);
-            Assert.False(vm.IsMarketplaceBrowseSelected);
-            var title = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
-                label => label.IsEffectivelyVisible && label.Text == item.Title);
-            var point = title.TranslatePoint(new(title.Bounds.Width / 2, title.Bounds.Height / 2), window);
-            Assert.NotNull(point);
+            var installedPane = window.GetControl<PluginDetailsView>("InstalledPluginDetails");
+            var marketplacePane = window.GetControl<PluginDetailsView>("MarketplacePluginDetails");
+            var installedTabs = installedPane.GetControl<TabControl>("PluginDetailTabs");
+            var marketplaceTabs = marketplacePane.GetControl<TabControl>("PluginDetailTabs");
 
-            window.MouseDown(point.Value, MouseButton.Left);
-            window.MouseUp(point.Value, MouseButton.Left);
+            Assert.Same(installed, vm.SelectedPlugin);
+            Assert.True(installedPane.IsEffectivelyVisible);
+            Assert.False(marketplacePane.IsEffectivelyVisible);
+            Assert.Equal(installed.Name, installedPane.GetControl<TextBlock>("PluginDetailsTitle").Text);
+            Assert.Equal(installed.Description, installedPane.GetControl<TextBlock>("PluginDescription").Text);
+            installedTabs.SelectedIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            AssertProjectLink(installedPane, installed.ProjectUrl, vm.OpenSelectedPluginProjectUrlCommand);
 
-            Assert.True(vm.IsMarketplaceBrowseSelected);
+            ClickRow("MarketplacePluginsList", item.Title);
+            Assert.True(marketplacePane.IsEffectivelyVisible);
+            Assert.False(installedPane.IsEffectivelyVisible);
             Assert.Same(item, vm.SelectedMarketplacePlugin);
+            Assert.Equal(item.Title, marketplacePane.GetControl<TextBlock>("PluginDetailsTitle").Text);
+            Assert.Equal(item.Summary, marketplacePane.GetControl<TextBlock>("PluginDescription").Text);
+            Assert.Equal(0, marketplaceTabs.SelectedIndex);
+            marketplaceTabs.SelectedIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            AssertProjectLink(marketplacePane, item.ProjectUrl, vm.OpenSelectedMarketplaceProjectUrlCommand);
+
+            ClickRow("InstalledPluginsList", installed.Name);
+            Assert.True(installedPane.IsEffectivelyVisible);
+            Assert.False(marketplacePane.IsEffectivelyVisible);
+            Assert.Equal(1, installedTabs.SelectedIndex);
+
+            void ClickRow(string listName, string title)
+            {
+                var list = window.GetControl<ListBox>(listName);
+                var label = Assert.Single(list.GetVisualDescendants().OfType<TextBlock>(),
+                    candidate => candidate.IsEffectivelyVisible && candidate.Text == title);
+                var point = label.TranslatePoint(new(label.Bounds.Width / 2, label.Bounds.Height / 2), window);
+                Assert.NotNull(point);
+
+                window.MouseDown(point.Value, MouseButton.Left);
+                window.MouseUp(point.Value, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+            }
         }
         finally
         {
             window.Close();
         }
+    }
+
+    private static void AssertProjectLink(PluginDetailsView pane, string? url, ICommand command)
+    {
+        var link = pane.GetControl<Button>("PluginProjectLink");
+        Assert.True(link.IsEffectivelyVisible);
+        Assert.Same(command, link.Command);
+        Assert.Equal(url, ToolTip.GetTip(link));
     }
 
     [AvaloniaFact]
@@ -152,7 +196,8 @@ public sealed class PluginMarketplaceOptionsTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var artwork = window.GetVisualDescendants().OfType<ContentControl>().ToArray();
+            var artwork = window.GetVisualDescendants().OfType<ContentControl>()
+                .Where(control => control.IsEffectivelyVisible).ToArray();
             foreach (var name in new[] { "MarketplaceRowIcon", "MarketplaceDetailsIcon" })
             {
                 var slot = Assert.Single(artwork, candidate => candidate.Name == name);
@@ -242,7 +287,7 @@ public sealed class PluginMarketplaceOptionsTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var update = Assert.IsType<Button>(window.FindControl<Button>("InstalledPluginUpdateButton"));
+            var update = window.GetControl<PluginDetailsView>("InstalledPluginDetails").GetControl<Button>("InstalledPluginUpdateButton");
             Assert.True(update.IsVisible);
             Assert.Same(vm.SelectedInstalledMarketplacePackage, update.CommandParameter);
             Assert.Empty(vm.FilteredMarketplacePlugins);
