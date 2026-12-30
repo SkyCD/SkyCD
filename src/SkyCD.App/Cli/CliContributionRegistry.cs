@@ -4,25 +4,25 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using CommandDotNet;
-using SkyCD.Extensions.CommandDotNet;
+using SkyCD.Extensions.CommandDotNet.Registration;
 using SkyCD.SDK.Console;
 
 namespace SkyCD.Cli;
 
 internal sealed class CliContributionRegistry : IDisposable
 {
-    private readonly DynamicCommandRegistry<IConsolePluginCapability> registry = new();
+    private readonly CommandCollection registry = new();
 
     public IReadOnlyList<string> Errors { get; private set; } = [];
 
     public IReadOnlyCollection<string> CommandPaths => registry.CommandPaths;
 
-    internal IEnumerable<RegisteredCommand<IConsolePluginCapability>> RegisteredCommands =>
-        registry.Commands.Where(command => registry.GetCollisions(command.CommandPath).Count == 0);
+    internal IEnumerable<RegisteredCommand> RegisteredCommands =>
+        registry.Where(command => registry.GetCollisions(command.CommandPath).Count == 0);
 
-    public IReadOnlyDictionary<string, string?> CommandDescriptions => registry.Commands.ToDictionary(
+    public IReadOnlyDictionary<string, string?> CommandDescriptions => registry.ToDictionary(
         static command => command.CommandPath,
-        static command => CliText.ResolveHelp(command.CommandInstance.GetType().GetCustomAttribute<CommandAttribute>()?.Description,
+        static command => CliText.ResolveHelp(command.CommandType.GetCustomAttribute<CommandAttribute>()?.Description,
             CultureInfo.GetCultureInfo("en")),
         StringComparer.OrdinalIgnoreCase);
 
@@ -36,7 +36,7 @@ internal sealed class CliContributionRegistry : IDisposable
             .ToArray();
     }
 
-    public RegisteredCommand<IConsolePluginCapability>? ResolveCommand(IReadOnlyList<string> args, out int consumedTokens) =>
+    public RegisteredCommand? ResolveCommand(IReadOnlyList<string> args, out int consumedTokens) =>
         registry.ResolveCommand(args, out consumedTokens);
 
     public IReadOnlyList<string> GetCollisionErrors(string commandPath) =>
@@ -47,7 +47,7 @@ internal sealed class CliContributionRegistry : IDisposable
         // Kept for compatibility with existing call sites and lifecycle patterns.
     }
 
-    private static string GetOwnerId(IConsolePluginCapability capability) =>
+    private static string GetOwnerId(object capability) =>
         capability.GetType().Assembly.GetName().Name ?? capability.GetType().FullName ?? "unknown";
 
     private static string FormatCollision(CommandCollision collision) =>

@@ -43,10 +43,10 @@ public sealed class AccountProviderDispatchTests
         var contribution = registry.ResolveCommand(["list", subcommand], out var consumedTokens);
         Assert.Equal(1, consumedTokens);
         Assert.NotNull(contribution);
-        Assert.Same(rootCommand, contribution.CommandInstance);
+        Assert.Same(rootCommand, contribution.Command);
 
-        CliHost.ApplyJsonOutput(contribution.CommandInstance, jsonOutput: true);
-        var runner = CliHost.CreateContributionRunner(contribution.CommandInstance);
+        CliHost.ApplyJsonOutput(contribution.Command, jsonOutput: true);
+        var runner = CliHost.CreateContributionRunner(contribution.Command);
         var previousOut = System.Console.Out;
         using var output = new StringWriter();
 

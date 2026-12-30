@@ -231,9 +231,9 @@
       },
       "SkyCD.Extensions.CommandDotNet": {
         "type": "Direct",
-        "requested": "[0.1.0, 0.1.0]",
-        "resolved": "0.1.0",
-        "contentHash": "8Adj48EG1xb49NNhrHRsQAEhW126Vz54cK1SAZSulOeH2/s/8ln1G14A/heXsn6xiWpxvE9RSfjt58tYe93XGg==",
+        "requested": "[0.2.0, 0.2.0]",
+        "resolved": "0.2.0",
+        "contentHash": "igPGmw5CCsoXXkjPqQPkHH1qjoL89wzvkml4CIqlU99CUw08+DqRrgbjStFt5qxAK3CfejOBPLuwm3oHt5ntpg==",
         "dependencies": {
           "CommandDotNet": "8.1.1"
         }

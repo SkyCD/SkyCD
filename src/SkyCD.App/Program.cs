@@ -1,4 +1,3 @@
-using SkyCD.Extensions.CommandDotNet;
 using NuGet.Versioning;
 using System.Reflection;
 using SkyCD.App.DependencyInjection;
@@ -35,11 +34,11 @@ sealed class Program
 
         var localizer = AppContainer.CreateContainer().Resolve<ILocalizationService>();
 
-        var windowsConsoleAvailable = args.Length > 0 && ProcessConsole.TryAttachWindowsConsole();
+        var windowsConsoleAvailable = args.Length > 0 && CliStdIo.TryAttachWindowsConsole();
 
         if (!TryParseLogLevel(args, out args, out var minimumLogLevel))
         {
-            ProcessConsole.CreateErrorWriter().WriteLine(
+            CliStdIo.CreateErrorWriter().WriteLine(
                 localizer.Get("core.message.cli.invalid_log_level"));
             Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
             return;
@@ -48,8 +47,8 @@ sealed class Program
         PlatformLoggerFactory.DefaultMinimumLevel = minimumLogLevel;
         if (args.Length > 0)
         {
-            var stdout = ProcessConsole.CreateOutputWriter();
-            var stderr = ProcessConsole.CreateErrorWriter();
+            var stdout = CliStdIo.CreateOutputWriter();
+            var stderr = CliStdIo.CreateErrorWriter();
             using var output = OperatingSystem.IsWindows() && stdout == TextWriter.Null && stderr == TextWriter.Null
                 ? new StringWriter()
                 : null;

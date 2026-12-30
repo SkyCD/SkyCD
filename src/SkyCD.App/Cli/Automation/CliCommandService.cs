@@ -394,9 +394,9 @@ public sealed class CliCommandService : IConsoleCommandService
         using var registry = CliHost.CreateCommandRegistry(pluginManager?.Plugins ?? Array.Empty<DiscoveredPlugin>());
         foreach (var command in registry.RegisteredCommands)
         {
-            if (command.CommandInstance is IConsoleCommandJsonOutput && !BuiltInCommandTypeMap.ContainsKey(command.CommandPath))
+            if (command.Command is IConsoleCommandJsonOutput && !BuiltInCommandTypeMap.ContainsKey(command.CommandPath))
             {
-                commands.TryAdd(command.CommandPath, command.CommandInstance.GetType());
+                commands.TryAdd(command.CommandPath, command.CommandType);
             }
         }
 

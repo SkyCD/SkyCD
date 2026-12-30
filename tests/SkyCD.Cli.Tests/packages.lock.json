@@ -1069,8 +1069,8 @@
       },
       "SkyCD.Extensions.CommandDotNet": {
         "type": "Transitive",
-        "resolved": "0.1.0",
-        "contentHash": "8Adj48EG1xb49NNhrHRsQAEhW126Vz54cK1SAZSulOeH2/s/8ln1G14A/heXsn6xiWpxvE9RSfjt58tYe93XGg==",
+        "resolved": "0.2.0",
+        "contentHash": "igPGmw5CCsoXXkjPqQPkHH1qjoL89wzvkml4CIqlU99CUw08+DqRrgbjStFt5qxAK3CfejOBPLuwm3oHt5ntpg==",
         "dependencies": {
           "CommandDotNet": "8.1.1"
         }
@@ -1512,7 +1512,7 @@
           "NuGet.Versioning": "[8.0.0, )",
           "SkyCD.Database.CouchbaseLite": "[0.3.0, 0.3.0]",
           "SkyCD.Diagnostics.SystemMetrics": "[1.0.1, 1.0.1]",
-          "SkyCD.Extensions.CommandDotNet": "[0.1.0, 0.1.0]",
+          "SkyCD.Extensions.CommandDotNet": "[0.2.0, 0.2.0]",
           "SkyCD.IO.FileSystem": "[1.7.0, 1.7.0]",
           "SkyCD.IO.IconResolver": "[0.2.0, 0.2.0]",
           "SkyCD.IO.OpticalDrives": "[1.0.0, 1.0.0]",

@@ -1,4 +1,7 @@
-using SkyCD.Extensions.CommandDotNet;
+using SkyCD.Extensions.CommandDotNet.Console;
+using SkyCD.Extensions.CommandDotNet.Help;
+using SkyCD.Extensions.CommandDotNet.Parsing;
+using SkyCD.Extensions.CommandDotNet.Registration;
 using NuGet.Versioning;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Media;
@@ -61,7 +64,7 @@ public sealed class CliHost(
         "search", "install", "uninstall", "update", "upgrade"
     };
 
-    private static readonly Lock ConsoleRedirectLock = new();
+    private static readonly Lock ProcessStateLock = new();
     private static readonly Lock PluginRuntimeLock = new();
 
     private readonly JsonSerializerOptions jsonOptions = new()
@@ -130,12 +133,11 @@ public sealed class CliHost(
         if (requiredCommandPath is null &&
             ShouldHandleWithSystemRunner(routedTokens) && (isPackageCommand || CanRunWithoutPluginRuntime(routedTokens)))
         {
-            var systemRunnerTokens = NormalizeImplicitNamespaceHelp(routedTokens);
             var lightweightFileFormatManager = cliServiceProvider.Resolve<FileFormatManager>();
             using var lightweightRegistry = new CliContributionRegistry();
             lightweightRegistry.Register(GetSystemCapabilities());
             var exitCode = await ExecuteSystemCommandAsync(
-                systemRunnerTokens,
+                routedTokens,
                 jsonOutput,
                 lightweightFileFormatManager,
                 lightweightRegistry,
@@ -247,7 +249,7 @@ public sealed class CliHost(
                 cancellationToken,
                 CreateManagement);
             var exitCode = await ExecuteContributionCommandAsync(
-                ConsoleRedirectLock, stdout, stderr, pluginCommand, pluginArgs, context);
+                ProcessStateLock, stdout, stderr, pluginCommand, pluginArgs, context);
             return new CliRunResult { Handled = true, ExitCode = exitCode };
         }
 
@@ -287,7 +289,7 @@ public sealed class CliHost(
 
     internal static void LoadProfileLanguage(TextWriter diagnostics)
     {
-        lock (ConsoleRedirectLock)
+        lock (ProcessStateLock)
         {
             // Couchbase writes its first startup log directly to stdout, even with its console sink disabled.
             var previousOut = System.Console.Out;
@@ -364,7 +366,6 @@ public sealed class CliHost(
         Func<CliCommandExecutionContext, IConsole, CliPluginManagement> createPluginManagement,
         bool isPackageCommand)
     {
-        var runnerArgs = NormalizeSystemRunnerArgs(args);
         var context = new CliCommandExecutionContext(
             this,
             jsonOutput,
@@ -377,16 +378,16 @@ public sealed class CliHost(
 
         try
         {
-            var systemContribution = new RegisteredCommand<IConsolePluginCapability>(
+            var systemContribution = new RegisteredCommand(
                 OwnerId: "skycd-host",
                 CommandPath: "skycd",
-                CommandInstance: new RootCommand());
+                Command: new RootCommand());
             return await ExecuteContributionCommandAsync(
-                ConsoleRedirectLock,
+                ProcessStateLock,
                 stdout,
                 stderr,
                 systemContribution,
-                runnerArgs,
+                args,
                 context,
                 isPackageCommand);
         }
@@ -400,24 +401,6 @@ public sealed class CliHost(
             await stderr.WriteLineAsync(CliText.Format("message.cli.command_failed", LocalizationService.Current.DescribeException(exception)));
             return CliExitCodes.CommandFailed;
         }
-    }
-
-    private static string[] NormalizeSystemRunnerArgs(IReadOnlyList<string> args)
-    {
-        if (args.Count == 0)
-        {
-            return [];
-        }
-
-        var normalized = new string[args.Count];
-        for (var index = 0; index < args.Count; index++)
-        {
-            normalized[index] = IsSlashHelpToken(args[index])
-                ? "--help"
-                : args[index];
-        }
-
-        return normalized;
     }
 
     private static bool ShouldHandleWithSystemRunner(IReadOnlyList<string> args)
@@ -538,24 +521,6 @@ public sealed class CliHost(
         }
 
         return false;
-    }
-
-    private static IReadOnlyList<string> NormalizeImplicitNamespaceHelp(IReadOnlyList<string> args)
-    {
-        if (args.Count != 1)
-        {
-            return args;
-        }
-
-        var commandNamespace = SystemCommandNamespaces.FirstOrDefault(systemNamespace =>
-            systemNamespace.Subcommands is { Length: > 0 }
-            && systemNamespace.BasePath.Equals(args[0], StringComparison.OrdinalIgnoreCase));
-        if (commandNamespace is null)
-        {
-            return args;
-        }
-
-        return [args[0], "--help"];
     }
 
     private static (bool JsonOutput, IReadOnlyList<string> Tokens) ExtractJsonFlag(IReadOnlyList<string> args)
@@ -733,7 +698,7 @@ public sealed class CliHost(
         Lock consoleRedirectLock,
         TextWriter stdout,
         TextWriter stderr,
-        RegisteredCommand<IConsolePluginCapability> command,
+        RegisteredCommand command,
         IReadOnlyList<string> pluginArgs,
         CliCommandExecutionContext context,
         bool isPackageCommand = false)
@@ -750,7 +715,7 @@ public sealed class CliHost(
             {
                 await stderr.WriteLineAsync(executionResult.Error);
             }
-            else if (command.CommandInstance is not ConvertCommand)
+            else if (command.Command is not ConvertCommand)
             {
                 await stderr.WriteLineAsync(CliText.Format("message.cli.plugin_exit", executionResult.ExitCode));
             }
@@ -763,26 +728,27 @@ public sealed class CliHost(
         Lock consoleRedirectLock,
         TextWriter stdout,
         TextWriter stderr,
-        RegisteredCommand<IConsolePluginCapability> command,
+        RegisteredCommand command,
         IReadOnlyList<string> pluginArgs,
         CliCommandExecutionContext context)
     {
         var cancellationToken = context.CancellationToken;
         try
         {
-            var canonicalPluginArgs = CanonicalizeCommandTokens(command.CommandInstance.GetType(), pluginArgs);
-            var normalizedArgs = NormalizeSystemRunnerArgs(canonicalPluginArgs);
             var exitCode = await Task.Run(() =>
             {
                 lock (consoleRedirectLock)
                 {
+                    var usesProcessConsole = command.CommandType.Assembly != typeof(CliHost).Assembly;
                     var previousOut = System.Console.Out;
                     var previousError = System.Console.Error;
                     var previousResources = Resources.A;
                     try
                     {
-                        ApplyJsonOutput(command.CommandInstance, context.JsonOutput);
-                        var runner = CreateContributionRunner(command.CommandInstance)
+                        ApplyJsonOutput(command.Command, context.JsonOutput);
+                        var runner = CreateContributionRunner(command.Command)
+                            .UseConsoleWriters(stdout, stderr)
+                            .ApplyConsoleFixes()
                             .Configure(config =>
                             {
                                 config.UseParameterResolver(_ => context);
@@ -794,15 +760,22 @@ public sealed class CliHost(
                                     return next(commandContext);
                                 }, MiddlewareStages.PreTokenize);
                             });
-                        System.Console.SetOut(TextWriter.Synchronized(stdout));
-                        System.Console.SetError(TextWriter.Synchronized(stderr));
-                        return runner.Run(normalizedArgs);
+                        if (usesProcessConsole)
+                        {
+                            System.Console.SetOut(TextWriter.Synchronized(stdout));
+                            System.Console.SetError(TextWriter.Synchronized(stderr));
+                        }
+
+                        return runner.Run(pluginArgs.ToArray());
                     }
                     finally
                     {
                         Resources.A = previousResources;
-                        System.Console.SetOut(previousOut);
-                        System.Console.SetError(previousError);
+                        if (usesProcessConsole)
+                        {
+                            System.Console.SetOut(previousOut);
+                            System.Console.SetError(previousError);
+                        }
                     }
                 }
             }, cancellationToken);
@@ -872,57 +845,14 @@ public sealed class CliHost(
         }
     }
 
-    private static IReadOnlyList<string> CanonicalizeCommandTokens(Type rootCommandType, IReadOnlyList<string> args)
-    {
-        if (args.Count == 0)
-        {
-            return args;
-        }
-
-        var canonical = args.ToArray();
-        var currentType = rootCommandType;
-
-        for (var index = 0; index < canonical.Length; index++)
-        {
-            var token = canonical[index];
-            if (token.StartsWith("-", StringComparison.Ordinal))
-            {
-                break;
-            }
-
-            var subcommands = GetSubcommandTypes(currentType)
-                .Select(subcommandType => new
-                {
-                    Name = GetDeclaredCommandName(subcommandType),
-                    Type = subcommandType
-                })
-                .Where(static item => !string.IsNullOrWhiteSpace(item.Name))
-                .ToList();
-
-            if (subcommands.Count == 0)
-            {
-                break;
-            }
-
-            var match = subcommands.FirstOrDefault(item =>
-                item.Name.Equals(token, StringComparison.OrdinalIgnoreCase));
-            if (match is null)
-            {
-                break;
-            }
-
-            canonical[index] = match.Name;
-            currentType = match.Type;
-        }
-
-        return canonical;
-    }
-
     internal static AppRunner CreateContributionRunner(object commandInstance) =>
         new AppRunner(commandInstance.GetType(),
                 new AppSettings { Localization = { Localize = text => CliText.ResolveHelp(text) } },
                 new ResourcesProxy(CliText.ResolveResource, memberNameAsKey: true))
-            .UseDependencyResolver(new CliContributionDependencyResolver(commandInstance));
+            .UseDependencyResolver(new CliContributionDependencyResolver(commandInstance))
+            .UseSlashHelpAliases()
+            .UseCaseInsensitiveCommandPaths()
+            .UseCommandGroupHelp();
 
     internal static void ApplyJsonOutput(object commandInstance, bool jsonOutput)
     {
