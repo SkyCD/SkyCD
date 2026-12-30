@@ -24,7 +24,6 @@ using SkyCD.Cli.Console;
 using SkyCD.Cli.Console.FileFormats;
 using SkyCD.Cli.Console.Plugins;
 using SkyCD.Cli.Enum;
-using SkyCD.Cli.Extensions;
 using SkyCD.Cli.Exceptions;
 using SkyCD.Cli.Execution;
 using SkyCD.Database.CouchbaseLite;
@@ -253,7 +252,6 @@ public sealed class CliHost(
                     ConsoleRedirectLock,
                     stdout,
                     stderr,
-                    jsonOptions,
                     pluginCommand,
                     pluginArgs,
                     jsonOutput,
@@ -400,7 +398,6 @@ public sealed class CliHost(
                 ConsoleRedirectLock,
                 stdout,
                 stderr,
-                jsonOptions,
                 systemContribution,
                 runnerArgs,
                 jsonOutput,
@@ -754,17 +751,15 @@ public sealed class CliHost(
         Lock consoleRedirectLock,
         TextWriter stdout,
         TextWriter stderr,
-        JsonSerializerOptions jsonOptions,
         RegisteredCommand<IConsolePluginCapability> command,
         IReadOnlyList<string> pluginArgs,
         bool jsonOutput,
         CancellationToken cancellationToken,
         bool isPackageCommand = false)
     {
-        var commandOutput = jsonOutput ? new CommandOutputWriter(stdout) : null;
         var executionResult = await ExecuteWithTimeoutAsync(
             token => InvokeContributionCommandAsync(
-                consoleRedirectLock, commandOutput ?? stdout, stderr, command, pluginArgs, jsonOutput, token),
+                consoleRedirectLock, stdout, stderr, command, pluginArgs, jsonOutput, token),
             cancellationToken,
             isPackageCommand);
 
@@ -778,17 +773,6 @@ public sealed class CliHost(
             {
                 await stderr.WriteLineAsync(CliText.Format("message.cli.plugin_exit", executionResult.ExitCode));
             }
-
-            return executionResult.ExitCode;
-        }
-
-        if (commandOutput is { HasWritten: false })
-        {
-            await stdout.WriteJsonAsync(new
-            {
-                success = true,
-                command = command.CommandPath
-            }, jsonOptions);
         }
 
         return executionResult.ExitCode;

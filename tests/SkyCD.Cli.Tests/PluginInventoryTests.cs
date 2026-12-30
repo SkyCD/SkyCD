@@ -72,6 +72,31 @@ public sealed class PluginInventoryTests
     }
 
     [Fact]
+    public async Task SuccessfulPluginCommandDoesNotSynthesizeJson()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(database);
+        var manager = new PluginManager(
+            NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(PluginRuntimeProfile.Default),
+            new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
+        manager.ApplyDiscovery(new PluginDiscovery([Plugin("fixture.active", new ActiveCommand())], []));
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error, manager);
+
+        var result = await host.TryRunAsync(["fixture-active", "--json"]);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Empty(output.ToString());
+        Assert.Empty(error.ToString());
+    }
+
+    [Fact]
     public async Task BuiltInCommandCollisionReturnsConfigurationErrorForTheAffectedCommand()
     {
         using var workspace = new TestWorkspace();
