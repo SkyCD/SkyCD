@@ -1,17 +1,13 @@
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Core.Catalog.Persistence;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
-using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
 
 using SkyCD.TestSupport;

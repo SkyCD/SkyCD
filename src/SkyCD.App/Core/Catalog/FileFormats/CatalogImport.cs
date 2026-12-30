@@ -15,10 +15,6 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
-using SkyCD.UI.Localization;
-
-using SkyCD.SDK.Database.ActionLog;
 using SkyCD.SDK.Database.Catalog.Items;
 
 using FsPath = SkyCD.IO.FileSystem.Path;

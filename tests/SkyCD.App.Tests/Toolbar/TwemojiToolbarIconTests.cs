@@ -2,7 +2,6 @@ using SkyCD.Presentation.UserInterfaceCommands.View;
 using SkyCD.Presentation.UserInterfaceCommands.Tools;
 using SkyCD.Presentation.UserInterfaceCommands.File;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
-using System;
 using System.Linq;
 using System.Text;
 using System.Xml.Linq;

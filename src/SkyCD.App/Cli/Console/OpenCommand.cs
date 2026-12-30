@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,7 +7,6 @@ using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 using SkyCD.Cli.Execution;
 using SkyCD.Extensions.CommandDotNet.Output;
 using SkyCD.SDK.Console;
-using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Cli.Console;
 

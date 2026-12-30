@@ -2,10 +2,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
-
-using SkyCD.SDK.UI.Configuration;
 using SkyCD.SDK.Sources.Live;
 using SkyCD.SDK.Sources.Live.Configuration;
 using Xunit;

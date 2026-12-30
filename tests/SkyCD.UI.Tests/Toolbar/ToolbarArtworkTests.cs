@@ -1,6 +1,5 @@
 using SkyCD.Presentation.UserInterfaceCommands.View;
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
-using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;

@@ -2,8 +2,6 @@ using System.Threading.Tasks;
 using System;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.UndoRedo;
-using SkyCD.Documents.Repository;
-using SkyCD.Documents;
 
 namespace SkyCD.Presentation.UndoRedo.Actions
 {

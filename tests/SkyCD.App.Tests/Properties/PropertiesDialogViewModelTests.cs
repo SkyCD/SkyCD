@@ -4,16 +4,13 @@ using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKey
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
 using SkyCD.SDK.UI.Catalog.PropertiesTabs;
 
 using SkyCD.Presentation.MediaCache;

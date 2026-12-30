@@ -1,11 +1,9 @@
 using System.Threading.Tasks;
 using SkyCD.Core.Catalog.Persistence;
-using Couchbase.Lite;
 using System;
 using System.Collections.Generic;
 using SkyCD.Core.UndoRedo;
 using SkyCD.Documents;
-using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Catalog;
 
 namespace SkyCD.Presentation.UndoRedo.Actions

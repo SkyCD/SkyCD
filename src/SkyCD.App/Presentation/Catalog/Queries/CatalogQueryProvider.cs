@@ -9,7 +9,6 @@ using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.SDK.Database.Catalog.Queries;
 using IResultSet = Couchbase.Lite.Query.IResultSet;
-using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
 
 using SkyCD.SDK.Database.Catalog.Items;

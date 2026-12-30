@@ -1,17 +1,12 @@
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using SkyCD.Core.Plugins.Runtime.FileFormats.Exceptions;
 using SkyCD.SDK.Database.Catalog;
-
-using System.Collections.Generic;
-using System.Text.Json;
 using System;
 using System.IO;
-using System.Linq;
 using System.Runtime.Versioning;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 
 using SkyCD.SDK.FileFormats;

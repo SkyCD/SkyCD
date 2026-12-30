@@ -2,7 +2,6 @@ using PluginCompatibilityEvaluator = SkyCD.Runtime.PluginMarketplace.Discovery.P
 using NuGet.Versioning;
 
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -20,8 +19,6 @@ using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.App.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
-using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Repositories;
 using SkyCD.TestSupport;

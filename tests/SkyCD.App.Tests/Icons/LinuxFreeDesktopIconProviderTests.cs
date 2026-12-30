@@ -4,7 +4,6 @@ using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Media;
 using BitMiracle.LibTiff.Classic;
-using Avalonia.Platform;
 using SkyCD.App.Converters;
 using SkyCD.App.Icons;
 using DesktopIconProvider = SkyCD.IO.IconResolver.IFileExtensionIconProvider;

@@ -1,4 +1,3 @@
-using System;
 using System.Globalization;
 using SkyCD.UI.Localization;
 using Xunit;

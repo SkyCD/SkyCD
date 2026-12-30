@@ -6,17 +6,10 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
 using System.Threading.Tasks;
-using CommandDotNet;
 using Couchbase.Lite;
 using SkyCD.Plugin.Sample.CatalogFixture;
 using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
-
-using SkyCD.SDK.Console;
-
-using SkyCD.App.DependencyInjection;
-using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.TestSupport;
 using Xunit;
 

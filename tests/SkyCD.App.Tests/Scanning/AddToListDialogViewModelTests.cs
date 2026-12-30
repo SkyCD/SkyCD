@@ -2,10 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;

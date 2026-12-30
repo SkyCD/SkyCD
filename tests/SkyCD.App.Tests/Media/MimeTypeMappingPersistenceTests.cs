@@ -1,6 +1,5 @@
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.TestSupport;

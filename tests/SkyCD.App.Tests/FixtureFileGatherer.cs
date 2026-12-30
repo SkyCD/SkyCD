@@ -1,5 +1,4 @@
 using SkyCD.TestSupport;
-using SkyCD.Plugin.Host.Media;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;

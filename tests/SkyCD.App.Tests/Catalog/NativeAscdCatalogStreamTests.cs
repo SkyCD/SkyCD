@@ -17,11 +17,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
-using SkyCD.Plugin.Runtime.Exceptions;
-using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Database.Catalog.Properties.Security;
 
 using SkyCD.SDK.FileFormats.Reading;

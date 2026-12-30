@@ -1,7 +1,5 @@
 using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using System;
-using System.Linq;
-using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;

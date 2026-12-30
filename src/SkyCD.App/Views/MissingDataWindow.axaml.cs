@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Interactivity;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Media;

@@ -21,8 +21,6 @@ using SkyCD.App.PluginHost;
 using SkyCD.App.DependencyInjection.Registrators;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
-using SkyCD.Documents.Collections;
-using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -38,7 +36,6 @@ using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.SDK.Sources.Live.Configuration;
-using SkyCD.SDK.Plugins;
 
 using SkyCD.TestSupport;
 using Xunit;

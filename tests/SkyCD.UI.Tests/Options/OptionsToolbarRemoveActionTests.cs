@@ -6,7 +6,6 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using CommunityToolkit.Mvvm.Input;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;

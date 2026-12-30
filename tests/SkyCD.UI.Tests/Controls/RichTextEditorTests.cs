@@ -1,6 +1,5 @@
 using System;
 using Avalonia.Headless.XUnit;
-using SkyCD.Formatting.Rtf;
 using SkyCD.UI.Controls.RichText;
 using Xunit;
 

@@ -7,8 +7,6 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
-
-using SkyCD.SDK.UI.Configuration;
 using SkyCD.SDK.Sources;
 using SkyCD.SDK.Sources.Live;
 using SkyCD.SDK.Sources.Live.Configuration;

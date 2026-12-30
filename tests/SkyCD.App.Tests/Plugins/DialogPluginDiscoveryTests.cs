@@ -1,7 +1,6 @@
 using SkyCD.Plugin.Runtime.Hosting;
 using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using System.IO;
-using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.TestSupport;

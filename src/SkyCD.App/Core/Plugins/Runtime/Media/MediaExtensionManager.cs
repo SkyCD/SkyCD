@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Host.Exceptions;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.UI.Configuration;
 using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.SDK.Scanning.Metadata.Suggestions;
 using SkyCD.SDK.Database.Catalog.Properties;

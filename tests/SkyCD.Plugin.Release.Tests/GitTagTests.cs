@@ -1,4 +1,3 @@
-using SkyCD.Plugin.Release;
 using SkyCD.Plugin.Release.Exceptions;
 using Xunit;
 

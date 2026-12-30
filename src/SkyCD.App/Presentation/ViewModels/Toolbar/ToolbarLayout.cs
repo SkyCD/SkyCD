@@ -2,7 +2,6 @@ using SkyCD.Presentation.UserInterfaceCommands.Edit;
 using SkyCD.Presentation.UserInterfaceCommands.File;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using SkyCD.Documents;
 
 namespace SkyCD.Presentation.ViewModels;

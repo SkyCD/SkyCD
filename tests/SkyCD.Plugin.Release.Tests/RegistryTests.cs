@@ -1,7 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using SkyCD.Plugin.Release;
 using Xunit;
 
 namespace SkyCD.Plugin.Release.Tests;

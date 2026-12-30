@@ -12,7 +12,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.Input;
 using Avalonia.Threading;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;

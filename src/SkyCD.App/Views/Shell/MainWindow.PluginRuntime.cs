@@ -1,13 +1,11 @@
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using System.Linq;
-using DryIoc;
 using SkyCD.App.Plugins;
 using SkyCD.App.DependencyInjection;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
-using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.FileFormats.Reading;
 

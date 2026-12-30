@@ -1,6 +1,3 @@
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using SkyCD.SDK.Localization.AutomaticTranslation;
 
 namespace SkyCD.Plugin.Sample.HostFixture;

@@ -2,7 +2,6 @@ using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
-using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;

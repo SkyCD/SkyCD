@@ -5,7 +5,6 @@ using System.Threading;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
-using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.UndoRedo;
 

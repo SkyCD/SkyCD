@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using SkyCD.Documents;
-using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Operations;
 using SkyCD.Plugin.Host.Media;

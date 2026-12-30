@@ -1,15 +1,11 @@
-using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.Database.Catalog;
-
-using System.Collections.Generic;
 
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.FileFormats.Writing;
-using SkyCD.TestSupport;
 
 namespace SkyCD.App.Tests;
 

@@ -1,8 +1,6 @@
 using SkyCD.Plugin.Runtime.Hosting;
 using AssembliesListFactory = SkyCD.Runtime.PluginMarketplace.Factories.AssembliesListFactory;
 using NuGet.Versioning;
-
-using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;

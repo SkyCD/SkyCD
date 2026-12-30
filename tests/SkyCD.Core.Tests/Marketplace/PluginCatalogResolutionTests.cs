@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using Xunit;

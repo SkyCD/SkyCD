@@ -1,10 +1,8 @@
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Catalog.Persistence;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
-using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.Core.Catalog.Exceptions;
-using SkyCD.Presentation.Catalog;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -12,7 +10,6 @@ using System.IO;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.Database.Catalog.Items;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite;

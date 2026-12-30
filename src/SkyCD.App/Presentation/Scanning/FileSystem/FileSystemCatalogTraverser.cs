@@ -1,7 +1,6 @@
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Localization;
-using SkyCD.UI.Localization;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

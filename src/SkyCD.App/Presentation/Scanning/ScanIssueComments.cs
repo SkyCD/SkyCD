@@ -2,7 +2,6 @@ using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKey
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using SkyCD.Documents;
 
 namespace SkyCD.Presentation.Scanning;

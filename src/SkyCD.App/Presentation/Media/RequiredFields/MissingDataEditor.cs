@@ -11,7 +11,6 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Scanning.Metadata.Suggestions;
 using SkyCD.Documents;
-using SkyCD.Documents.Repository;
 
 namespace SkyCD.Presentation.MediaCache;
 

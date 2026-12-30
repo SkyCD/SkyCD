@@ -1,4 +1,3 @@
-using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Text.RegularExpressions;

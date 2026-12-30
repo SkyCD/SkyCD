@@ -3,7 +3,6 @@ using Avalonia.Headless.XUnit;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;

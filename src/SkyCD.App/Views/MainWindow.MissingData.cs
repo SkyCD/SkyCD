@@ -1,4 +1,3 @@
-using DryIoc;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Documents;
 using SkyCD.App.DependencyInjection;

@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using SkyCD.Documents;
 using SkyCD.Formatting.Rtf;
 using SkyCD.Presentation.ViewModels;
 using Xunit;

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Couchbase.Lite;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Database.CouchbaseLite.Repository;

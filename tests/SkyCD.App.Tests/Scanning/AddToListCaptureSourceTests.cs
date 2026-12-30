@@ -1,6 +1,5 @@
 using System;
 using Avalonia.Controls;
-using SkyCD.SDK.UI.Configuration;
 
 using System.Collections.Generic;
 using System.IO;

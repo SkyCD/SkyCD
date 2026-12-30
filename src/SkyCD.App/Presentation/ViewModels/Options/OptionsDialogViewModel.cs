@@ -13,8 +13,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Plugins;
 
-using SkyCD.Plugin.Runtime.Configuration;
-
 namespace SkyCD.Presentation.ViewModels;
 
 public partial class OptionsDialogViewModel : ObservableObject, IDisposable

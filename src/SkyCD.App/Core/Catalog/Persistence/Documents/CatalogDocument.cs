@@ -2,14 +2,12 @@ using System;
 
 using SkyCD.Core.Catalog.Persistence;
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
-using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using IconifyBundle;
 using SkyCD.Database.CouchbaseLite.Attributes;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Documents.Repository;
 using SkyCD.Text.Formatting;
 
 namespace SkyCD.Documents;

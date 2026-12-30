@@ -3,8 +3,6 @@ using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKey
 using System.Threading.Tasks;
 using System;
 using SkyCD.Core.UndoRedo;
-using SkyCD.Documents.Repository;
-using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 
 namespace SkyCD.Presentation.UndoRedo.Actions

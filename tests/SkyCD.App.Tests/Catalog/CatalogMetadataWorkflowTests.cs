@@ -10,18 +10,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.SDK.Scanning.Metadata.Gathering.Exceptions;
 using SkyCD.TestSupport;
-using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;

@@ -10,7 +10,6 @@ using System.Threading.Tasks;
 using Avalonia.Input;
 using CommunityToolkit.Mvvm.Input;
 using DryIoc;
-using SkyCD.App.DependencyInjection;
 using SkyCD.App.DependencyInjection.Registrators;
 using SkyCD.App.Converters;
 using SkyCD.Documents;

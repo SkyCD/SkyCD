@@ -1,5 +1,4 @@
 using SkyCD.Logging;
-using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 
 using System;
 using System.Collections.Generic;
@@ -13,17 +12,13 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
-using SkyCD.App.Connectivity;
 using SkyCD.App.DependencyInjection;
-using SkyCD.Core.Storage;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Sources.Live;
 using SkyCD.UI.Localization;

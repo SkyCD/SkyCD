@@ -1,8 +1,6 @@
 using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Localization;
 using Avalonia.Controls;
-using SkyCD.SDK.UI.Configuration;
-using SkyCD.Documents;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Sources.Live;
 using SkyCD.SDK.Sources.Live.Configuration;

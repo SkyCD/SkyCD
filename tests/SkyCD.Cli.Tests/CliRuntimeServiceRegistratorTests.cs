@@ -2,7 +2,6 @@ using SkyCD.Runtime.PluginMarketplace.Installation;
 using System.Collections.Generic;
 using DryIoc;
 using SkyCD.App.DependencyInjection.Registrators;
-using SkyCD.Core.Plugins.Installation;
 using SkyCD.Plugin.Runtime.Discovery;
 using Xunit;
 
