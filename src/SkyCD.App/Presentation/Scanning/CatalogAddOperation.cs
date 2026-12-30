@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.Scanning;
 
-internal sealed class CatalogAddPipeline(MainWindowViewModel catalog, AddingProgressDialogViewModel progress,
+internal sealed class CatalogAddOperation(MainWindowViewModel catalog, AddingProgressDialogViewModel progress,
     Func<bool> canAddToTarget)
 {
     internal IReadOnlyList<ScanIssue> ScanIssues { get; private set; } = [];

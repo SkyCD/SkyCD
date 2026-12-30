@@ -47,8 +47,8 @@ public sealed class FolderScanningIntegrationTests : IDisposable
             AddToListTargetPlacement.SelectedFolder, null);
         var scanOptions = new FolderScanOptions(scanTestDirectory, TargetParentId: parentId);
         var progress = new AddingProgressDialogViewModel { CanCancel = true };
-        var pipeline = new CatalogAddPipeline(viewModel, progress, () => true);
-        var added = await pipeline.RunAsync(token => pipeline.ScanAndImportAsync((reporter, cancellation) =>
+        var operation = new CatalogAddOperation(viewModel, progress, () => true);
+        var added = await operation.RunAsync(token => operation.ScanAndImportAsync((reporter, cancellation) =>
         {
             var result = new FolderCatalogScanner().ScanDetailed(scanOptions, reporter, cancellation);
             reporter.ReportWarning("Metadata unreadable", filePath);
@@ -57,7 +57,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         progress.FinishCancellation();
 
         Assert.True(added, viewModel.StatusText);
-        var issue = Assert.Single(pipeline.ScanIssues);
+        var issue = Assert.Single(operation.ScanIssues);
         Assert.Equal(filePath, issue.ItemPath);
         Assert.Equal(ScanIssueSeverity.Warning, issue.Severity);
 
@@ -81,10 +81,10 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         using var viewModel = MainWindowViewModel.CreateNewCatalog(provider.Resolve<RepositoryManager>());
         var progress = new AddingProgressDialogViewModel { CanCancel = true };
         var targetIsCurrent = true;
-        var pipeline = new CatalogAddPipeline(viewModel, progress, () => targetIsCurrent);
+        var operation = new CatalogAddOperation(viewModel, progress, () => targetIsCurrent);
         var scanned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var add = pipeline.RunAsync(token => pipeline.ScanAndImportAsync((reporter, cancellation) =>
+        var add = operation.RunAsync(token => operation.ScanAndImportAsync((reporter, cancellation) =>
         {
             var result = new FolderCatalogScanner().ScanDetailed(new FolderScanOptions(scanTestDirectory), reporter, cancellation);
             scanned.SetResult();

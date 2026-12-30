@@ -98,10 +98,10 @@ public sealed class MediaScanningIntegrationTests : IDisposable
             IncludeExtendedInfo: true,
             IncludeSubfolders: true);
 
-        // 4. Add through the same scan and import pipeline as the add dialog.
+        // 4. Add through the same scan and import operation as the add dialog.
         var progress = new AddingProgressDialogViewModel { CanCancel = true };
-        var pipeline = new CatalogAddPipeline(viewModel, progress, () => true);
-        var added = await pipeline.RunAsync(token => pipeline.ScanAndImportAsync(
+        var operation = new CatalogAddOperation(viewModel, progress, () => true);
+        var added = await operation.RunAsync(token => operation.ScanAndImportAsync(
             (reporter, cancellation) => scanner.ScanDetailed(scanOptions, reporter, cancellation),
             ScanTraversalOptions.Default, options, token));
         progress.FinishCancellation();

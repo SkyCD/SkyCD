@@ -270,7 +270,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     [InlineData(false, "library", true, false)]
     [InlineData(false, "missing", false, true)]
     [InlineData(true, "library", false, false)]
-    public async Task InternetAddPipelinePublishesAndRegistersOnlyOnSuccess(bool cancel, string parentId,
+    public async Task InternetAddPublishesAndRegistersOnlyOnSuccess(bool cancel, string parentId,
         bool expectedSuccess, bool expectedError)
     {
         using var context = new TestContext();
@@ -282,9 +282,9 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         var area = await source.CreateConfigurationAreaAsync("test.feed", null, parentId, null);
         var progress = new AddingProgressDialogViewModel { CanCancel = true };
-        var pipeline = new CatalogAddPipeline(viewModel, progress, () => true);
+        var operation = new CatalogAddOperation(viewModel, progress, () => true);
 
-        var added = await pipeline.RunAsync(token => pipeline.PublishLiveSourceAsync(cancellation =>
+        var added = await operation.RunAsync(token => operation.PublishLiveSourceAsync(cancellation =>
         {
             if (cancel)
             {
@@ -299,7 +299,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(expectedSuccess, added);
         Assert.Equal(expectedError, progress.HasErrors);
         Assert.False(progress.IsCancellationPending);
-        Assert.Empty(pipeline.ScanIssues);
+        Assert.Empty(operation.ScanIssues);
         if (expectedSuccess)
         {
             var folder = Assert.Single(context.Catalog.GetChildrenOf(parentId));

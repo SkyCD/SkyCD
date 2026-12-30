@@ -345,18 +345,18 @@ public partial class MainWindow
         var drivePath = source.SelectedDrive?.RootDirectory ?? source.SelectedDrive?.Name ?? string.Empty;
         var progress = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger) { CanCancel = true };
         var dialog = new AddingProgressWindow { DataContext = progress };
-        var pipeline = new CatalogAddPipeline(vm, progress, canAddToTarget);
+        var operation = new CatalogAddOperation(vm, progress, canAddToTarget);
 
         openAddingDialogs.Add(progress);
         bool completed;
         try
         {
             dialog.Show(this);
-            completed = await pipeline.RunAsync(token => source.SourceMode switch
+            completed = await operation.RunAsync(token => source.SourceMode switch
             {
-                AddToListSourceMode.Media => ScanMediaAsync(pipeline, source, options, drivePath, parentId, token),
-                AddToListSourceMode.Folder => ScanFolderAsync(pipeline, source, options, parentId, token),
-                AddToListSourceMode.Internet => pipeline.PublishLiveSourceAsync(cancellationToken =>
+                AddToListSourceMode.Media => ScanMediaAsync(operation, source, options, drivePath, parentId, token),
+                AddToListSourceMode.Folder => ScanFolderAsync(operation, source, options, parentId, token),
+                AddToListSourceMode.Internet => operation.PublishLiveSourceAsync(cancellationToken =>
                 {
                     var internet = source.SelectedInternetSource!;
                     return ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(internet.LiveSource,
@@ -377,13 +377,13 @@ public partial class MainWindow
             ApplyScanCompletionEffects(options, source.IsSourceMedia ? drivePath : null);
         }
 
-        if (options.ShowScanErrorsAfterScan && pipeline.ScanIssues.Count > 0)
+        if (options.ShowScanErrorsAfterScan && operation.ScanIssues.Count > 0)
         {
-            await new ScanIssuesWindow(pipeline.ScanIssues).ShowDialog(this);
+            await new ScanIssuesWindow(operation.ScanIssues).ShowDialog(this);
         }
     }
 
-    private Task ScanMediaAsync(CatalogAddPipeline pipeline, AddToListDialogViewModel source,
+    private Task ScanMediaAsync(CatalogAddOperation operation, AddToListDialogViewModel source,
         AppOptionsDocument options, string drivePath, string? parentId, CancellationToken token)
     {
         var traversal = BuildScanTraversalOptions(options, ScanSourceClassifier.FromDrive(source.SelectedDrive));
@@ -398,11 +398,11 @@ public partial class MainWindow
         var scanner = new MediaCatalogScanner(mediaDriveProvider,
             mediaTargets: ServiceProvider.Resolve<IMediaRootMetadataProvider>(),
             media: ServiceProvider.Resolve<MediaExtensionManager>());
-        return pipeline.ScanAndImportAsync((progress, cancellation) => scanner.ScanDetailed(scanOptions, progress, cancellation),
+        return operation.ScanAndImportAsync((progress, cancellation) => scanner.ScanDetailed(scanOptions, progress, cancellation),
             traversal, options, token);
     }
 
-    private Task ScanFolderAsync(CatalogAddPipeline pipeline, AddToListDialogViewModel source,
+    private Task ScanFolderAsync(CatalogAddOperation operation, AddToListDialogViewModel source,
         AppOptionsDocument options, string? parentId, CancellationToken token)
     {
         var traversal = BuildScanTraversalOptions(options, ScanSourceClassifier.FromPath(source.SourceValue));
@@ -418,7 +418,7 @@ public partial class MainWindow
         var scanner = new FolderCatalogScanner(
             mediaTargets: ServiceProvider.Resolve<IMediaRootMetadataProvider>(),
             media: ServiceProvider.Resolve<MediaExtensionManager>());
-        return pipeline.ScanAndImportAsync((progress, cancellation) => scanner.ScanDetailed(scanOptions, progress, cancellation),
+        return operation.ScanAndImportAsync((progress, cancellation) => scanner.ScanDetailed(scanOptions, progress, cancellation),
             traversal, options, token);
     }
 
