@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
-using SkyCD.Cli.Enum;
+using SkyCD.Extensions.CommandDotNet.Execution;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -11,12 +11,12 @@ namespace SkyCD.Cli.Tests;
 public sealed class CliLocalizationTests
 {
     [Theory]
-    [InlineData("--help", CliExitCodes.Success, "Naudojimas:", false)]
-    [InlineData("--help", CliExitCodes.Success, "Leisti pakeisti esamą išvesties failą.", false)]
-    [InlineData("--unknown-option", CliExitCodes.InvalidArguments, "Neatpažinta parinktis", true)]
-    [InlineData("", CliExitCodes.InvalidArguments, "Trūksta būtinų parinkčių: --in <file> --out <file>", true)]
+    [InlineData("--help", ExitCodes.Success, "Naudojimas:", false)]
+    [InlineData("--help", ExitCodes.Success, "Leisti pakeisti esamą išvesties failą.", false)]
+    [InlineData("--unknown-option", ExitCodes.InvalidArguments, "Neatpažinta parinktis", true)]
+    [InlineData("", ExitCodes.InvalidArguments, "Trūksta būtinų parinkčių: --in <file> --out <file>", true)]
     public async Task Convert_UsesSharedCatalogForHelpAndErrors(
-        string argument, CliExitCodes expectedExitCode, string expectedText, bool expectStandardError)
+        string argument, int expectedExitCode, string expectedText, bool expectStandardError)
     {
         var localizer = LocalizationService.Current;
         var previousCulture = localizer.CurrentCulture;

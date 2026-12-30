@@ -4,9 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Cli.Enum;
+using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 using SkyCD.Cli.Execution;
-using SkyCD.Cli.Extensions;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
@@ -22,33 +21,33 @@ internal sealed class CliPluginManagement(
     CliCommandExecutionContext context,
     IConsole console)
 {
-    public async Task<CliExitCodes> UpdateAsync()
+    public async Task<int> UpdateAsync()
     {
         var catalog = await ReadCatalogAsync(refresh: true);
         if (catalog is null)
         {
-            return CliExitCodes.CommandFailed;
+            return ExitCodes.CommandFailed;
         }
 
         var packageCount = catalog.Packages.Count;
         if (context.JsonOutput)
         {
-            await console.Out.WriteJsonAsync(new { command = "plugins update", packageCount }, context.Host.JsonOptions);
+            await CliHost.JsonFormat.WriteAsync(console.Out, new { command = "plugins update", packageCount });
         }
         else
         {
             await console.Out.WriteLineAsync(CliText.Format("message.cli_marketplace.index_refreshed", packageCount));
         }
 
-        return CliExitCodes.Success;
+        return ExitCodes.Success;
     }
 
-    public async Task<CliExitCodes> SearchAsync(string? query)
+    public async Task<int> SearchAsync(string? query)
     {
         var catalog = await ReadCatalogAsync();
         if (catalog is null)
         {
-            return CliExitCodes.CommandFailed;
+            return ExitCodes.CommandFailed;
         }
 
         var packages = catalog.Packages
@@ -66,7 +65,7 @@ internal sealed class CliPluginManagement(
 
         if (context.JsonOutput)
         {
-            await console.Out.WriteJsonAsync(new { packages }, context.Host.JsonOptions);
+            await CliHost.JsonFormat.WriteAsync(console.Out, new { packages });
         }
         else if (packages.Length == 0)
         {
@@ -80,10 +79,10 @@ internal sealed class CliPluginManagement(
             }
         }
 
-        return CliExitCodes.Success;
+        return ExitCodes.Success;
     }
 
-    public async Task<CliExitCodes> InstallAsync(string packageId)
+    public async Task<int> InstallAsync(string packageId)
     {
         var existing = states.GetInstallStates().Values.FirstOrDefault(state =>
             string.Equals(state.PackageId, packageId, StringComparison.OrdinalIgnoreCase) &&
@@ -103,7 +102,7 @@ internal sealed class CliPluginManagement(
         var catalog = await ReadCatalogAsync();
         if (catalog is null)
         {
-            return CliExitCodes.CommandFailed;
+            return ExitCodes.CommandFailed;
         }
 
         if (catalog.FindBestRelease(packageId) is not { } release)
@@ -115,7 +114,7 @@ internal sealed class CliPluginManagement(
             new ChangeMessage("Installed", "message.cli_marketplace.change.installed"), new ChangeMessage("Installation scheduled", "message.cli_marketplace.change.installation_scheduled"));
     }
 
-    public async Task<CliExitCodes> UninstallAsync(string pluginId)
+    public async Task<int> UninstallAsync(string pluginId)
     {
         var matches = FindInstallations(pluginId).ToArray();
         if (matches.Length != 1)
@@ -130,7 +129,7 @@ internal sealed class CliPluginManagement(
         return await WriteInstallResultAsync("uninstall", result, new ChangeMessage("Uninstalled", "message.cli_marketplace.change.uninstalled"), new ChangeMessage("Uninstall scheduled", "message.cli_marketplace.change.uninstall_scheduled"));
     }
 
-    public async Task<CliExitCodes> UpgradeAsync(string? pluginId)
+    public async Task<int> UpgradeAsync(string? pluginId)
     {
         var installations = FindInstallations(pluginId).Where(state => state.ActiveVersion is not null).ToArray();
         if (pluginId is not null && installations.Length != 1)
@@ -146,11 +145,11 @@ internal sealed class CliPluginManagement(
         var catalog = await ReadCatalogAsync();
         if (catalog is null)
         {
-            return CliExitCodes.CommandFailed;
+            return ExitCodes.CommandFailed;
         }
 
         var changes = new List<Change>();
-        var exitCode = CliExitCodes.Success;
+        var exitCode = ExitCodes.Success;
         foreach (var state in installations)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
@@ -175,7 +174,7 @@ internal sealed class CliPluginManagement(
             if (release is null || !PluginPackageVersion.TryParse(currentVersion, out var version))
             {
                 await console.Error.WriteLineAsync(CliText.Format("message.cli_marketplace.no_compatible_upgrade", state.PluginId));
-                exitCode = CliExitCodes.CommandFailed;
+                exitCode = ExitCodes.CommandFailed;
                 continue;
             }
 
@@ -188,7 +187,7 @@ internal sealed class CliPluginManagement(
             if (!result.IsSuccess)
             {
                 await console.Error.WriteLineAsync(result.Message ?? CliText.Format("message.cli_marketplace.upgrade_failed", state.PluginId));
-                exitCode = CliExitCodes.CommandFailed;
+                exitCode = ExitCodes.CommandFailed;
                 continue;
             }
 
@@ -196,11 +195,11 @@ internal sealed class CliPluginManagement(
         }
 
         await WriteResultsAsync("upgrade", changes,
-            exitCode == CliExitCodes.Success ? CliText.Get("message.cli_marketplace.up_to_date") : CliText.Get("message.cli_marketplace.no_upgrades"));
+            exitCode == ExitCodes.Success ? CliText.Get("message.cli_marketplace.up_to_date") : CliText.Get("message.cli_marketplace.no_upgrades"));
         return exitCode;
     }
 
-    public async Task<CliExitCodes> SetEnabledAsync(string pluginId, bool enabled)
+    public async Task<int> SetEnabledAsync(string pluginId, bool enabled)
     {
         var plugin = pluginManager.AvailablePlugins.FirstOrDefault(candidate =>
             candidate.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase));
@@ -256,26 +255,26 @@ internal sealed class CliPluginManagement(
         new(result.State.PluginId, result.State.PendingVersion ?? result.State.ActiveVersion,
             result.State.RestartRequired, result.State.RestartRequired ? pending : complete);
 
-    private Task<CliExitCodes> WriteInstallResultAsync(
+    private Task<int> WriteInstallResultAsync(
         string command, PluginInstallResult result, ChangeMessage complete, ChangeMessage pending) =>
         result.IsSuccess
             ? WriteResultAsync(command, ToChange(result, complete, pending))
             : FailAsync(result.Message ?? CliText.Format("message.cli_marketplace.operation_failed", command, result.State.PluginId));
 
-    private Task<CliExitCodes> ReportInstallationMatchAsync(string id, int count) =>
+    private Task<int> ReportInstallationMatchAsync(string id, int count) =>
         FailAsync(count == 0
             ? CliText.Format("message.cli_marketplace.installation_missing", id)
             : CliText.Format("message.cli_marketplace.ambiguous_installation", id));
 
-    private Task<CliExitCodes> WriteResultAsync(string command, Change change) =>
+    private Task<int> WriteResultAsync(string command, Change change) =>
         WriteResultsAsync(command, [change], string.Empty);
 
-    private async Task<CliExitCodes> WriteResultsAsync(
+    private async Task<int> WriteResultsAsync(
         string command, IReadOnlyList<Change> changes, string emptyMessage)
     {
         if (context.JsonOutput)
         {
-            await console.Out.WriteJsonAsync(new { command = $"plugins {command}", changes = changes.Select(static change => new { change.PluginId, change.Version, change.RestartRequired, Message = change.Message.InvariantText }) }, context.Host.JsonOptions);
+            await CliHost.JsonFormat.WriteAsync(console.Out, new { command = $"plugins {command}", changes = changes.Select(static change => new { change.PluginId, change.Version, change.RestartRequired, Message = change.Message.InvariantText }) });
         }
         else if (changes.Count == 0)
         {
@@ -291,13 +290,13 @@ internal sealed class CliPluginManagement(
             }
         }
 
-        return CliExitCodes.Success;
+        return ExitCodes.Success;
     }
 
-    private async Task<CliExitCodes> FailAsync(string message)
+    private async Task<int> FailAsync(string message)
     {
         await console.Error.WriteLineAsync(message);
-        return CliExitCodes.CommandFailed;
+        return ExitCodes.CommandFailed;
     }
 
     private sealed record Change(string PluginId, string? Version, bool RestartRequired, ChangeMessage Message);

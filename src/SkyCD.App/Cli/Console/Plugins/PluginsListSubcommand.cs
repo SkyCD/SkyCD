@@ -2,13 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using CommandDotNet;
-using SkyCD.Cli.Enum;
+using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 using SkyCD.Cli.Execution;
-using SkyCD.Cli.Extensions;
+using SkyCD.Extensions.CommandDotNet.Output;
 using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.Plugin.Runtime.Managers;
@@ -25,20 +24,20 @@ internal sealed class PluginsListSubcommand : IConsolePluginCapability, IConsole
     [DefaultCommand]
     public async Task<int> Execute(CliCommandExecutionContext context, IConsole console)
     {
-        return (int)await ExecutePluginsListAsync(
+        return await ExecutePluginsListAsync(
             console.Out,
             context.JsonOutput,
-            context.Host.JsonOptions,
+            CliHost.JsonFormat,
             context.Registry,
             context.FileFormatManager,
             context.PluginInventory,
             context.PluginDirectory);
     }
 
-    internal static async Task<CliExitCodes> ExecutePluginsListAsync(
+    internal static async Task<int> ExecutePluginsListAsync(
         TextWriter stdout,
         bool jsonOutput,
-        JsonSerializerOptions jsonOptions,
+        OutputFormat jsonFormat,
         CliContributionRegistry registry,
         FileFormatManager fileFormatManager,
         IReadOnlyList<CliPluginInventoryEntry> pluginInventory,
@@ -76,15 +75,15 @@ internal sealed class PluginsListSubcommand : IConsolePluginCapability, IConsole
 
         if (jsonOutput)
         {
-            await stdout.WriteJsonAsync(new
+            await jsonFormat.WriteAsync(stdout, new
             {
                 plugins = pluginInfo,
                 cliCommands = registry.CommandPaths.OrderBy(static path => path, StringComparer.OrdinalIgnoreCase)
                     .ToArray(),
                 cliCommandDescriptions = registry.CommandDescriptions,
                 pluginDirectory
-            }, jsonOptions);
-            return CliExitCodes.Success;
+            });
+            return ExitCodes.Success;
         }
 
         if (pluginInfo.Count == 0)
@@ -115,6 +114,6 @@ internal sealed class PluginsListSubcommand : IConsolePluginCapability, IConsole
 
         await stdout.WriteLineAsync(CliText.Format("message.cli_plugins.directories", pluginDirectory ?? CliText.Get("message.cli.directory_not_configured")));
 
-        return CliExitCodes.Success;
+        return ExitCodes.Success;
     }
 }

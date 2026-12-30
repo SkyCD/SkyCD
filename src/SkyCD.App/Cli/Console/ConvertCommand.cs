@@ -1,16 +1,15 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Core.Catalog.FileFormats;
 using SkyCD.Core.Plugins.Runtime.FileFormats;
 using CommandDotNet;
 using SkyCD.App.DependencyInjection;
-using SkyCD.Cli.Enum;
+using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 using SkyCD.Cli.Execution;
-using SkyCD.Cli.Extensions;
+using SkyCD.Extensions.CommandDotNet.Output;
 using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.SDK.Console;
 using SkyCD.Plugin.Runtime.Managers;
@@ -34,10 +33,10 @@ internal sealed class ConvertCommand : IConsolePluginCapability, IConsoleCommand
         [Option("format")] string? outputFormat = null,
         [Option("overwrite", Description = "core.message.cli_help.convert.overwrite")] bool overwrite = false)
     {
-        return (int)await ExecuteConvertAsync(
+        return await ExecuteConvertAsync(
             console.Out,
             console.Error,
-            context.Host.JsonOptions,
+            CliHost.JsonFormat,
             inputPath,
             outputPath,
             inputFormat,
@@ -48,10 +47,10 @@ internal sealed class ConvertCommand : IConsolePluginCapability, IConsoleCommand
             context.CancellationToken);
     }
 
-    private static async Task<CliExitCodes> ExecuteConvertAsync(
+    private static async Task<int> ExecuteConvertAsync(
         TextWriter stdout,
         TextWriter stderr,
-        JsonSerializerOptions jsonOptions,
+        OutputFormat jsonFormat,
         string? inputPath,
         string? outputPath,
         string? inputFormat,
@@ -64,7 +63,7 @@ internal sealed class ConvertCommand : IConsolePluginCapability, IConsoleCommand
         if (string.IsNullOrWhiteSpace(inputPath) || string.IsNullOrWhiteSpace(outputPath))
         {
             await stderr.WriteLineAsync(CliText.Get("message.cli_convert.missing_options"));
-            return CliExitCodes.InvalidArguments;
+            return ExitCodes.InvalidArguments;
         }
 
         var fullInputPath = Path.GetFullPath(inputPath);
@@ -73,13 +72,13 @@ internal sealed class ConvertCommand : IConsolePluginCapability, IConsoleCommand
         if (!File.Exists(fullInputPath) && !Directory.Exists(fullInputPath))
         {
             await stderr.WriteLineAsync(CliText.Format("message.cli_convert.input_missing", fullInputPath));
-            return CliExitCodes.InvalidArguments;
+            return ExitCodes.InvalidArguments;
         }
 
         if (!overwrite && File.Exists(fullOutputPath))
         {
             await stderr.WriteLineAsync(CliText.Format("message.cli_convert.output_exists", fullOutputPath));
-            return CliExitCodes.InvalidArguments;
+            return ExitCodes.InvalidArguments;
         }
 
         var (resolvedInputFormat, resolvedOutputFormat, dataLoss) = await new CatalogConversion(fileFormatManager)
@@ -91,7 +90,7 @@ internal sealed class ConvertCommand : IConsolePluginCapability, IConsoleCommand
 
         if (jsonOutput)
         {
-            await stdout.WriteJsonAsync(new
+            await jsonFormat.WriteAsync(stdout, new
             {
                 success = true,
                 command = "convert",
@@ -104,7 +103,7 @@ internal sealed class ConvertCommand : IConsolePluginCapability, IConsoleCommand
                     categories = dataLoss.CategoryCounts,
                     customReasons = dataLoss.CustomReasonCounts
                 }
-            }, jsonOptions);
+            });
         }
         else
         {
@@ -112,6 +111,6 @@ internal sealed class ConvertCommand : IConsolePluginCapability, IConsoleCommand
                 CliText.Format("message.cli_convert.converted", fullInputPath, resolvedInputFormat, fullOutputPath, resolvedOutputFormat));
         }
 
-        return CliExitCodes.Success;
+        return ExitCodes.Success;
     }
 }

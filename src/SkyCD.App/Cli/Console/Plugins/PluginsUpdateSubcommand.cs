@@ -10,5 +10,5 @@ internal sealed class PluginsUpdateSubcommand : IConsoleCommandJsonOutput
     bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
-    public async Task<int> Execute(CliPluginManagement management) => (int)await management.UpdateAsync();
+    public async Task<int> Execute(CliPluginManagement management) => await management.UpdateAsync();
 }

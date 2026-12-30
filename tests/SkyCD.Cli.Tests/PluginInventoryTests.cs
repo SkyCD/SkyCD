@@ -10,7 +10,8 @@ using SkyCD.Core.Plugins.Runtime.FileFormats;
 using CommandDotNet;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.Console.Plugins;
-using SkyCD.Cli.Enum;
+using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
+using SkyCD.Extensions.CommandDotNet.Output;
 using SkyCD.Cli.Execution;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -50,9 +51,9 @@ public sealed class PluginInventoryTests
         using var output = new StringWriter();
 
         var exitCode = await PluginsListSubcommand.ExecutePluginsListAsync(
-            output, true, new JsonSerializerOptions(), registry, new FileFormatManager([]), inventory, null);
+            output, true, OutputFormat.Json(), registry, new FileFormatManager([]), inventory, null);
 
-        Assert.Equal(CliExitCodes.Success, exitCode);
+        Assert.Equal(ExitCodes.Success, exitCode);
         using var document = JsonDocument.Parse(output.ToString());
         var plugins = document.RootElement.GetProperty("plugins").EnumerateArray().ToDictionary(
             plugin => plugin.GetProperty("PluginId").GetString()!,
@@ -67,7 +68,7 @@ public sealed class PluginInventoryTests
 
         using var text = new StringWriter();
         await PluginsListSubcommand.ExecutePluginsListAsync(
-            text, false, new JsonSerializerOptions(), registry, new FileFormatManager([]), inventory, null);
+            text, false, OutputFormat.Json(), registry, new FileFormatManager([]), inventory, null);
         Assert.Contains("fixture.disabled (fixture.disabled) [disabled]", text.ToString(), StringComparison.Ordinal);
     }
 
@@ -91,7 +92,7 @@ public sealed class PluginInventoryTests
         var result = await host.TryRunAsync(["fixture-active", "--json"]);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         Assert.Empty(output.ToString());
         Assert.Empty(error.ToString());
     }
@@ -119,7 +120,7 @@ public sealed class PluginInventoryTests
         var result = await host.TryRunAsync(["open", file]);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.ConfigurationError, result.ExitCode);
+        Assert.Equal(ExitCodes.ConfigurationError, result.ExitCode);
         Assert.Contains("CLI command collision on 'open' between 'SkyCD.App' and 'SkyCD.Cli.Tests'",
             error.ToString(), StringComparison.Ordinal);
         Assert.Empty(output.ToString());
@@ -127,7 +128,7 @@ public sealed class PluginInventoryTests
 
         error.GetStringBuilder().Clear();
         var inventory = await host.TryRunAsync(["plugins", "list"]);
-        Assert.Equal(CliExitCodes.Success, inventory.ExitCode);
+        Assert.Equal(ExitCodes.Success, inventory.ExitCode);
         Assert.Empty(error.ToString());
     }
 

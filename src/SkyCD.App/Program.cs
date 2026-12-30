@@ -9,7 +9,7 @@ using Avalonia;
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.Cli;
-using SkyCD.Cli.Enum;
+using SkyCD.Extensions.CommandDotNet.Execution;
 using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
@@ -40,7 +40,7 @@ sealed class Program
         {
             CliStdIo.CreateErrorWriter().WriteLine(
                 localizer.Get("core.message.cli.invalid_log_level"));
-            Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
+            Environment.ExitCode = ExitCodes.InvalidArguments;
             return;
         }
 
@@ -64,14 +64,14 @@ sealed class Program
                     CliOutputWindow.ShowOutput(output.ToString());
                 }
 
-                Environment.ExitCode = (int)cliResult.ExitCode;
+                Environment.ExitCode = cliResult.ExitCode;
                 return;
             }
 
             if (windowsConsoleAvailable)
             {
                 stderr.WriteLine(localizer.Format("core.message.cli.unknown_command", args[0]));
-                Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
+                Environment.ExitCode = ExitCodes.InvalidArguments;
                 return;
             }
         }

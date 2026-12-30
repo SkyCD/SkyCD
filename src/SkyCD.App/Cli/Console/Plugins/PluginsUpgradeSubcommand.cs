@@ -11,5 +11,5 @@ internal sealed class PluginsUpgradeSubcommand : IConsoleCommandJsonOutput
 
     [DefaultCommand]
     public async Task<int> Execute(CliPluginManagement management, [Operand] string? pluginId = null) =>
-        (int)await management.UpgradeAsync(pluginId);
+        await management.UpgradeAsync(pluginId);
 }

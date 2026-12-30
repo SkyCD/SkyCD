@@ -10,7 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.Console.Plugins;
-using SkyCD.Cli.Enum;
+using SkyCD.Extensions.CommandDotNet.Execution;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -66,7 +66,7 @@ public sealed class PluginManagementCommandTests : IDisposable
     {
         var result = await host.TryRunAsync(["plugins", "search", "fixture", "--json"]);
 
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         using var output = JsonDocument.Parse(stdout.ToString());
         var package = Assert.Single(output.RootElement.GetProperty("packages").EnumerateArray());
         Assert.Equal(PackageId, package.GetProperty("PackageId").GetString());
@@ -85,7 +85,7 @@ public sealed class PluginManagementCommandTests : IDisposable
             BestReleases = []
         };
 
-        Assert.Equal(CliExitCodes.CommandFailed, (await host.TryRunAsync(["plugins", "search"])).ExitCode);
+        Assert.Equal(ExitCodes.CommandFailed, (await host.TryRunAsync(["plugins", "search"])).ExitCode);
         Assert.Contains("could not be reached", stderr.ToString(), StringComparison.Ordinal);
     }
 
@@ -93,22 +93,22 @@ public sealed class PluginManagementCommandTests : IDisposable
     public async Task UpdateRefreshesTheSavedIndexWithoutUpgradingInstalledPlugins()
     {
         operations.States.Add(PluginId, Installed("1.0.0"));
-        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["plugins", "search"])).ExitCode);
+        Assert.Equal(ExitCodes.Success, (await host.TryRunAsync(["plugins", "search"])).ExitCode);
         Assert.Equal(1, catalogFetches);
 
         catalog = Catalog(Release("3.0.0", Feed));
-        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["plugins", "update", "--json"])).ExitCode);
+        Assert.Equal(ExitCodes.Success, (await host.TryRunAsync(["plugins", "update", "--json"])).ExitCode);
         Assert.Equal(2, catalogFetches);
         Assert.Empty(operations.Requests);
 
         stdout.GetStringBuilder().Clear();
-        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["plugins", "search", "--json"])).ExitCode);
+        Assert.Equal(ExitCodes.Success, (await host.TryRunAsync(["plugins", "search", "--json"])).ExitCode);
         using var output = JsonDocument.Parse(stdout.ToString());
         var package = Assert.Single(output.RootElement.GetProperty("packages").EnumerateArray());
         Assert.Equal("3.0.0", package.GetProperty("Version").GetString());
         Assert.Equal(2, catalogFetches);
 
-        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["plugins", "upgrade"])).ExitCode);
+        Assert.Equal(ExitCodes.Success, (await host.TryRunAsync(["plugins", "upgrade"])).ExitCode);
         Assert.Equal("3.0.0", Assert.Single(operations.Requests).version);
         Assert.Equal(2, catalogFetches);
     }
@@ -116,7 +116,7 @@ public sealed class PluginManagementCommandTests : IDisposable
     [Fact]
     public async Task UpdateKeepsTheSavedIndexWhenTheRefreshFails()
     {
-        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["plugins", "update"])).ExitCode);
+        Assert.Equal(ExitCodes.Success, (await host.TryRunAsync(["plugins", "update"])).ExitCode);
         catalog = catalog with
         {
             CatalogStatus = PluginCatalogStatus.Offline,
@@ -125,11 +125,11 @@ public sealed class PluginManagementCommandTests : IDisposable
             BestReleases = []
         };
 
-        Assert.Equal(CliExitCodes.CommandFailed, (await host.TryRunAsync(["plugins", "update"])).ExitCode);
+        Assert.Equal(ExitCodes.CommandFailed, (await host.TryRunAsync(["plugins", "update"])).ExitCode);
         Assert.Contains("could not be reached", stderr.ToString(), StringComparison.Ordinal);
 
         stdout.GetStringBuilder().Clear();
-        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["plugins", "search"])).ExitCode);
+        Assert.Equal(ExitCodes.Success, (await host.TryRunAsync(["plugins", "search"])).ExitCode);
         Assert.Contains(PackageId, stdout.ToString(), StringComparison.Ordinal);
         Assert.Equal(2, catalogFetches);
     }
@@ -137,7 +137,7 @@ public sealed class PluginManagementCommandTests : IDisposable
     [Fact]
     public async Task UpdateRejectsPackageOperands()
     {
-        Assert.Equal(CliExitCodes.InvalidArguments, (await host.TryRunAsync(["plugins", "update", PackageId])).ExitCode);
+        Assert.Equal(ExitCodes.InvalidArguments, (await host.TryRunAsync(["plugins", "update", PackageId])).ExitCode);
         Assert.Equal(0, catalogFetches);
     }
 
@@ -146,7 +146,7 @@ public sealed class PluginManagementCommandTests : IDisposable
     {
         var result = await host.TryRunAsync(["plugins", "install", PackageId.ToLowerInvariant(), "--json"]);
 
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         Assert.Equal(new PluginPackageRequest(Feed.AbsoluteUri, PackageId, "2.0.0"), Assert.Single(operations.Requests));
         using var output = JsonDocument.Parse(stdout.ToString());
         var change = Assert.Single(output.RootElement.GetProperty("changes").EnumerateArray());
@@ -156,7 +156,7 @@ public sealed class PluginManagementCommandTests : IDisposable
     [Fact]
     public async Task InstallRejectsUnknownPackages()
     {
-        Assert.Equal(CliExitCodes.CommandFailed, (await host.TryRunAsync(["plugins", "install", "missing"])).ExitCode);
+        Assert.Equal(ExitCodes.CommandFailed, (await host.TryRunAsync(["plugins", "install", "missing"])).ExitCode);
         Assert.Empty(operations.Requests);
     }
 
@@ -165,7 +165,7 @@ public sealed class PluginManagementCommandTests : IDisposable
     {
         operations.States.Add(PluginId, Installed("1.0.0"));
 
-        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["plugins", "uninstall", PackageId])).ExitCode);
+        Assert.Equal(ExitCodes.Success, (await host.TryRunAsync(["plugins", "uninstall", PackageId])).ExitCode);
         Assert.Equal(PluginId, Assert.Single(operations.Uninstalled));
         Assert.Empty(operations.States);
     }
@@ -180,7 +180,7 @@ public sealed class PluginManagementCommandTests : IDisposable
             IsFreshInstall = true
         });
 
-        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["plugins", "uninstall", PluginId])).ExitCode);
+        Assert.Equal(ExitCodes.Success, (await host.TryRunAsync(["plugins", "uninstall", PluginId])).ExitCode);
         Assert.Equal(PluginId, Assert.Single(operations.Cancelled));
         Assert.Empty(operations.Uninstalled);
     }
@@ -194,7 +194,7 @@ public sealed class PluginManagementCommandTests : IDisposable
         catalog = Catalog(Release("9.0.0", new Uri("https://other.example/v3/index.json")), Release("2.0.0", Feed));
         var args = upgradeAll ? new[] { "plugins", "upgrade" } : ["plugins", "upgrade", PluginId];
 
-        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(args)).ExitCode);
+        Assert.Equal(ExitCodes.Success, (await host.TryRunAsync(args)).ExitCode);
         Assert.Equal(new PluginPackageRequest(Feed.AbsoluteUri, PackageId, "2.0.0"), Assert.Single(operations.Requests));
     }
 
@@ -203,7 +203,7 @@ public sealed class PluginManagementCommandTests : IDisposable
     {
         operations.States.Add(PluginId, Installed("3.0.0"));
 
-        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["plugins", "upgrade", PackageId])).ExitCode);
+        Assert.Equal(ExitCodes.Success, (await host.TryRunAsync(["plugins", "upgrade", PackageId])).ExitCode);
         Assert.Empty(operations.Requests);
         Assert.Contains("up to date", stdout.ToString(), StringComparison.Ordinal);
     }
@@ -226,7 +226,7 @@ public sealed class PluginManagementCommandTests : IDisposable
 
         var result = await host.TryRunAsync(["plugins", command, PluginId.ToUpperInvariant()]);
 
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(ExitCodes.Success, result.ExitCode);
         var descriptor = Assert.Single(manager.GetPluginDescriptors());
         Assert.Equal(expected, descriptor.IsEnabled);
         Assert.True(descriptor.IsEnabledExplicitlySet);
@@ -239,7 +239,7 @@ public sealed class PluginManagementCommandTests : IDisposable
     [InlineData("upgrade")]
     public async Task CommandsRejectUnknownInstalledPlugins(string command)
     {
-        Assert.Equal(CliExitCodes.CommandFailed, (await host.TryRunAsync(["plugins", command, "missing"])).ExitCode);
+        Assert.Equal(ExitCodes.CommandFailed, (await host.TryRunAsync(["plugins", command, "missing"])).ExitCode);
         Assert.Empty(manager.GetPluginDescriptors());
     }
 

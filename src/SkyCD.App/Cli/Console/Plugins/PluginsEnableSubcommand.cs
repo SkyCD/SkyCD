@@ -11,5 +11,5 @@ internal sealed class PluginsEnableSubcommand : IConsoleCommandJsonOutput
 
     [DefaultCommand]
     public async Task<int> Execute(CliPluginManagement management, [Operand] string pluginId) =>
-        (int)await management.SetEnabledAsync(pluginId, true);
+        await management.SetEnabledAsync(pluginId, true);
 }

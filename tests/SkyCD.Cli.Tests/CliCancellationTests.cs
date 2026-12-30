@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Cli.Enum;
+using ExitCodes = SkyCD.Extensions.CommandDotNet.Execution.ExitCodes;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -33,7 +33,7 @@ public sealed class CliCancellationTests
         var result = await host.TryRunAsync([command], new CancellationToken(canceled: true));
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Cancelled, result.ExitCode);
+        Assert.Equal(ExitCodes.Cancelled, result.ExitCode);
         Assert.Contains("cancel", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -71,7 +71,7 @@ public sealed class CliCancellationTests
         var result = await invocation;
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Cancelled, result.ExitCode);
+        Assert.Equal(ExitCodes.Cancelled, result.ExitCode);
         Assert.Contains("cancel", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 

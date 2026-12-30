@@ -8,7 +8,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Cli.Enum;
+using SkyCD.Extensions.CommandDotNet.Execution;
 using SkyCD.Cli.Automation;
 using SkyCD.SDK.Console;
 using SkyCD.SDK.Console.Exceptions;
@@ -109,7 +109,7 @@ public sealed class CliCommandServiceTests
             Assert.DoesNotContain(bridge.AvailableCommands, item => item.CommandPath == tool.CommandPath);
             var disabled = await Assert.ThrowsAsync<ConsoleCommandExecutionException>(
                 () => bridge.ExecuteAsync(tool.CommandPath, input));
-            Assert.Equal((int)CliExitCodes.InvalidArguments, disabled.ExitCode);
+            Assert.Equal(ExitCodes.InvalidArguments, disabled.ExitCode);
         }
         finally
         {
@@ -146,7 +146,7 @@ public sealed class CliCommandServiceTests
 
         var failure = await Assert.ThrowsAsync<ConsoleCommandExecutionException>(() => bridge.ExecuteAsync("unknown"));
 
-        Assert.Equal((int)CliExitCodes.InvalidArguments, failure.ExitCode);
+        Assert.Equal(ExitCodes.InvalidArguments, failure.ExitCode);
         Assert.Contains("Unknown command", failure.Diagnostic, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -158,7 +158,7 @@ public sealed class CliCommandServiceTests
         var failure = await Assert.ThrowsAsync<ConsoleCommandExecutionException>(() => commands.ExecuteAsync("open"));
 
         Assert.Equal("open", failure.CommandPath);
-        Assert.Equal((int)CliExitCodes.InvalidArguments, failure.ExitCode);
+        Assert.Equal(ExitCodes.InvalidArguments, failure.ExitCode);
         Assert.Equal("Provide the required file argument.", failure.ClientMessage);
     }
 
