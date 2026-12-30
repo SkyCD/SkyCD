@@ -1,3 +1,5 @@
+using System;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
@@ -9,10 +11,12 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
+using SkyCD.Plugin.Runtime.ExternalRuntimes;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Runtime.Environments.Providers.NodeJs;
 using SkyCD.Runtime.Environments.Providers.Python;
+using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Controls.Grids;
 using Xunit;
@@ -35,7 +39,9 @@ public sealed class OptionsRuntimesLayoutTests
         try
         {
             localization.SetCulture(CultureInfo.GetCultureInfo(language));
+            using var workspace = new TestWorkspace();
             using var vm = new OptionsDialogViewModel(["English"]);
+            vm.SetRuntimeService(new ExternalRuntimeService(workspace.Root));
             Assert.DoesNotContain(vm.SettingCategories, category => category.Id == "runtimes");
             vm.SetRuntimeRequirements([typeof(NodeJsRuntimeProvider)]);
             Assert.Single(vm.VisibleRuntimeRows);
@@ -47,7 +53,10 @@ public sealed class OptionsRuntimesLayoutTests
             try
             {
                 vm.SelectedSettingCategory = Assert.Single(vm.SettingCategories, category => category.Id == "runtimes");
+                // Discovery can replace the grid rows while refreshing installed runtimes.
+                await Task.WhenAll(vm.VisibleRuntimeRows.Select(WaitForRuntimeRefreshAsync));
                 Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
                 var localSelectors = window.GetVisualDescendants().OfType<RadioButton>()
                     .Where(button => button.IsEffectivelyVisible && button.DataContext is RuntimeInstallationRow { IsLocal: true })
                     .ToArray();
@@ -112,6 +121,33 @@ public sealed class OptionsRuntimesLayoutTests
             CultureInfo.CurrentUICulture = originalUiCulture;
             CultureInfo.DefaultThreadCurrentCulture = originalDefaultCulture;
             CultureInfo.DefaultThreadCurrentUICulture = originalDefaultUiCulture;
+        }
+    }
+
+    private static async Task WaitForRuntimeRefreshAsync(RuntimeRowViewModel runtime)
+    {
+        if (!runtime.IsBusy)
+        {
+            return;
+        }
+
+        var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnPropertyChanged(object? sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(RuntimeRowViewModel.IsBusy) && !runtime.IsBusy)
+            {
+                refreshed.TrySetResult();
+            }
+        }
+
+        runtime.PropertyChanged += OnPropertyChanged;
+        try
+        {
+            await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            runtime.PropertyChanged -= OnPropertyChanged;
         }
     }
 }
