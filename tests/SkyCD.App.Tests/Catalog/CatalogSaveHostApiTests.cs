@@ -70,12 +70,16 @@ public sealed class CatalogSaveHostApiTests
         repository.Save("item", new CatalogDocument { Id = "item", Name = "Changed" });
         state.Attach(null);
         var after = workspace.GetPath("after.json");
-        await writer.WriteAsync(after, part);
+        var length = await writer.WriteAsync(after, part);
+        Assert.Equal(new FileInfo(after).Length, length);
         Assert.Equal(await File.ReadAllBytesAsync(before), await File.ReadAllBytesAsync(after));
         var rejected = workspace.GetPath("rejected.json");
         await Assert.ThrowsAsync<CatalogSaveSourceChangedException>(() => writer.WriteAsync(rejected, active));
         Assert.False(File.Exists(rejected));
+        await File.WriteAllTextAsync(after, "existing destination");
         await Assert.ThrowsAsync<IOException>(() => writer.WriteAsync(after, part));
+        Assert.Equal("existing destination", await File.ReadAllTextAsync(after));
+        Assert.Empty(Directory.GetDirectories(workspace.Root, ".skycd-save-*"));
     }
 
     [Fact]
