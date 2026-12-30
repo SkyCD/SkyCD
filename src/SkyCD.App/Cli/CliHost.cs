@@ -1,3 +1,4 @@
+using SkyCD.Extensions.CommandDotNet.DryIoc;
 using SkyCD.Extensions.CommandDotNet.Console;
 using SkyCD.Extensions.CommandDotNet.Help;
 using SkyCD.Extensions.CommandDotNet.Parsing;
@@ -746,7 +747,8 @@ public sealed class CliHost(
                     try
                     {
                         ApplyJsonOutput(command.Command, context.JsonOutput);
-                        var runner = CreateContributionRunner(command.Command)
+                        using var commandContainer = new Container();
+                        var runner = CreateContributionRunner(command.Command, commandContainer)
                             .UseConsoleWriters(stdout, stderr)
                             .ApplyConsoleFixes()
                             .Configure(config =>
@@ -845,14 +847,18 @@ public sealed class CliHost(
         }
     }
 
-    internal static AppRunner CreateContributionRunner(object commandInstance) =>
-        new AppRunner(commandInstance.GetType(),
+    internal static AppRunner CreateContributionRunner(object commandInstance, IContainer container)
+    {
+        var runner = new AppRunner(commandInstance.GetType(),
                 new AppSettings { Localization = { Localize = text => CliText.ResolveHelp(text) } },
                 new ResourcesProxy(CliText.ResolveResource, memberNameAsKey: true))
-            .UseDependencyResolver(new CliContributionDependencyResolver(commandInstance))
             .UseSlashHelpAliases()
             .UseCaseInsensitiveCommandPaths()
             .UseCommandGroupHelp();
+
+        CliCommandRegistrations.Register(container, runner, commandInstance);
+        return runner.UseDryIoc(container);
+    }
 
     internal static void ApplyJsonOutput(object commandInstance, bool jsonOutput)
     {

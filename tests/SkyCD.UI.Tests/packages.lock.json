@@ -1152,6 +1152,15 @@
           "CommandDotNet": "8.1.1"
         }
       },
+      "SkyCD.Extensions.CommandDotNet.DryIoc": {
+        "type": "Transitive",
+        "resolved": "0.1.0",
+        "contentHash": "fXh9jhUBsD1MTIDzwfF/EHWRhuahFPQCkEnxXQzfMjqvSHTm0MKmd8qXTykWjdlceiIOFGie/gCIklSGBTiQFg==",
+        "dependencies": {
+          "CommandDotNet": "[8.1.1, 10.0.0)",
+          "DryIoc.dll": "[5.4.3, 7.0.0)"
+        }
+      },
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
         "resolved": "1.8.0",
@@ -1603,6 +1612,7 @@
           "SkyCD.Database.CouchbaseLite": "[0.3.0, 0.3.0]",
           "SkyCD.Diagnostics.SystemMetrics": "[1.0.1, 1.0.1]",
           "SkyCD.Extensions.CommandDotNet": "[0.2.0, 0.2.0]",
+          "SkyCD.Extensions.CommandDotNet.DryIoc": "[0.1.0, 0.1.0]",
           "SkyCD.IO.FileSystem": "[1.8.0, 1.8.0]",
           "SkyCD.IO.IconResolver": "[0.2.0, 0.2.0]",
           "SkyCD.IO.OpticalDrives": "[1.0.0, 1.0.0]",

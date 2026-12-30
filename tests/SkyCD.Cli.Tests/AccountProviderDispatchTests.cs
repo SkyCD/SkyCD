@@ -1,9 +1,6 @@
-using System.IO;
-using System.Text.Json;
 using CommandDotNet;
-using SkyCD.Cli.Execution;
+using DryIoc;
 using SkyCD.SDK.Console;
-using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.Cli.Tests;
@@ -15,14 +12,16 @@ public sealed class AccountProviderDispatchTests
     public void ResolverReusesNestedCommandAndAppliesParentJsonSetting()
     {
         var root = new ParentCommand { JsonOutput = true };
-        var resolver = new CliContributionDependencyResolver(root);
+        using var container = new Container();
+        var runner = CliHost.CreateContributionRunner(root, container);
 
-        Assert.Same(root.Child, resolver.Resolve(typeof(ChildCommand)));
-        Assert.True(root.Child.JsonOutput);
+        Assert.Equal(0, runner.Run("child", "record"));
+        Assert.True(root.Child.ObservedJsonOutput);
 
         root.JsonOutput = false;
-        Assert.Same(root.Child, resolver.Resolve(typeof(ChildCommand)));
-        Assert.False(root.Child.JsonOutput);
+        Assert.Equal(0, runner.Run("child", "record"));
+        Assert.False(root.Child.ObservedJsonOutput);
+        Assert.Equal(2, root.Child.CallCount);
     }
 
     private sealed class ParentCommand : IConsoleCommandJsonOutput
@@ -31,9 +30,19 @@ public sealed class AccountProviderDispatchTests
         [Subcommand] public ChildCommand Child { get; } = new("plugin dependency");
     }
 
+    [Command("child")]
     private sealed class ChildCommand(string dependency) : IConsoleCommandJsonOutput
     {
-        public string Dependency { get; } = dependency;
         public bool JsonOutput { get; set; }
+        public bool ObservedJsonOutput { get; private set; }
+        public int CallCount { get; private set; }
+
+        [Command("record")]
+        public void Record()
+        {
+            Assert.Equal("plugin dependency", dependency);
+            ObservedJsonOutput = JsonOutput;
+            CallCount++;
+        }
     }
 }

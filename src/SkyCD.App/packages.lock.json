@@ -238,6 +238,16 @@
           "CommandDotNet": "8.1.1"
         }
       },
+      "SkyCD.Extensions.CommandDotNet.DryIoc": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "fXh9jhUBsD1MTIDzwfF/EHWRhuahFPQCkEnxXQzfMjqvSHTm0MKmd8qXTykWjdlceiIOFGie/gCIklSGBTiQFg==",
+        "dependencies": {
+          "CommandDotNet": "[8.1.1, 10.0.0)",
+          "DryIoc.dll": "[5.4.3, 7.0.0)"
+        }
+      },
       "SkyCD.IO.FileSystem": {
         "type": "Direct",
         "requested": "[1.8.0, 1.8.0]",
