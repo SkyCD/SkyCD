@@ -207,96 +207,71 @@ public sealed class OptionsPluginsPageLayoutTests
     }
 
     [Fact]
-    public void PluginsPage_DetailPanesKeepConfigurationInTheOptionsSidebar()
+    public void PluginsPage_UsesSharedDetailsForInstalledAndMarketplaceSelections()
     {
-        var page = GetPluginsPage();
+        var panes = GetPluginsPage().Descendants()
+            .Where(element => element.Name.LocalName == "PluginDetailsView").ToArray();
 
-        var tabControls = page.Descendants().OfType<XElement>()
-            .Where(element => element.Name.LocalName == "TabControl")
-            .ToList();
-        Assert.Equal(2, tabControls.Count);
+        Assert.Equal(2, panes.Length);
+        Assert.Equal("{Binding !IsMarketplaceBrowseSelected}", (string?)panes[0].Attribute("IsVisible"));
+        Assert.Equal("{Binding IsMarketplaceBrowseSelected}", (string?)panes[1].Attribute("IsVisible"));
+        Assert.Equal("marketplace", (string?)panes[1].Attribute("Classes"));
 
-        foreach (var tabs in tabControls)
-        {
-            var headers = tabs.Elements().Where(element => element.Name.LocalName == "TabItem")
-                .Select(element => (string?)element.Attribute("Header")).ToArray();
-            Assert.Equal(2, headers.Length);
-            Assert.Contains(headers, header => header?.Contains("AppUiKeys.PluginTabOverview") == true);
-            Assert.Contains(headers, header => header?.Contains("AppUiKeys.PluginTabAdditionalInfo") == true);
-        }
+        var tabs = Assert.Single(GetDetailsView().Descendants(), element => element.Name.LocalName == "TabControl");
+        var headers = tabs.Elements().Where(element => element.Name.LocalName == "TabItem")
+            .Select(element => (string?)element.Attribute("Header")).ToArray();
+        Assert.Equal(2, headers.Length);
+        Assert.Contains(headers, header => header?.Contains("AppUiKeys.PluginTabOverview") == true);
+        Assert.Contains(headers, header => header?.Contains("AppUiKeys.PluginTabAdditionalInfo") == true);
     }
 
     [Fact]
-    public void PluginsPage_ReservesTheSameIconSlotOnEveryRowAndDetailHeader()
+    public void PluginsPage_ReservesAnIconSlotOnEachRowAndInTheSharedHeader()
     {
         var page = GetPluginsPage();
-        const string detailsSlot = "{DynamicResource SkyDetailsHeaderIconSize}";
+        var installedRow = Assert.Single(page.Descendants(), element =>
+            element.Name.LocalName == "Panel" && (string?)element.Attribute("Width") == "32" &&
+            (string?)element.Attribute("Height") == "32");
+        AssertBitmapAndFallback(installedRow, "ListIcon", "HasListBitmapIcon");
 
-        var slots = page.Descendants().OfType<XElement>()
-            .Where(element => element.Name.LocalName == "Panel" &&
-                              (string?)element.Attribute("Width") == (string?)element.Attribute("Height") &&
-                              (string?)element.Attribute("Width") is "24" or "32" or detailsSlot)
-            .ToList();
-        Assert.Equal(4, slots.Count);
+        var marketplaceRow = Assert.Single(page.Descendants(), element =>
+            element.Name.LocalName == "Panel" && (string?)element.Attribute("Width") == "24" &&
+            (string?)element.Attribute("Height") == "24");
+        Assert.Contains("IconConverter.Instance", (string?)Assert.Single(marketplaceRow.Elements()).Attribute("Content"));
 
-        var bitmapSlots = slots.Where(ContainsPluginBitmap).ToList();
-        Assert.Equal(2, bitmapSlots.Count);
-        Assert.Contains(bitmapSlots, slot => (string?)slot.Attribute("Width") == "32");
-        Assert.Contains(bitmapSlots, slot => (string?)slot.Attribute("Width") == detailsSlot);
+        var detailSlot = Assert.Single(GetDetailsView().Descendants(), element =>
+            element.Name.LocalName == "Panel" &&
+            (string?)element.Attribute("Width") == "{DynamicResource SkyDetailsHeaderIconSize}");
+        Assert.Equal((string?)detailSlot.Attribute("Width"), (string?)detailSlot.Attribute("Height"));
 
-        var glyphSlots = slots.Except(bitmapSlots).ToList();
-        Assert.Equal(2, glyphSlots.Count);
-        Assert.Contains(glyphSlots, slot => (string?)slot.Attribute("Width") == "24");
-        Assert.Contains(glyphSlots, slot => (string?)slot.Attribute("Width") == detailsSlot);
+        var glyph = AssertBitmapAndFallback(detailSlot, "SelectedPlugin.Icon", "SelectedPlugin.HasBitmapIcon");
+        Assert.Equal("{DynamicResource SkyDetailsHeaderGlyphSize}", (string?)glyph.Attribute("Width"));
+        Assert.Equal("{DynamicResource SkyDetailsHeaderGlyphSize}", (string?)glyph.Attribute("Height"));
 
-        foreach (var slot in bitmapSlots)
-        {
-            var glyph = Assert.Single(slot.Descendants().OfType<XElement>(),
-                element => element.Name.LocalName == "PackIconControl");
-            var bitmap = Assert.Single(slot.Descendants().OfType<XElement>(),
-                element => element.Name.LocalName == "Image");
-
-            if ((string?)slot.Attribute("Width") == detailsSlot)
-            {
-                Assert.Equal("{DynamicResource SkyDetailsHeaderGlyphSize}", (string?)glyph.Attribute("Width"));
-                Assert.Equal("{DynamicResource SkyDetailsHeaderGlyphSize}", (string?)glyph.Attribute("Height"));
-            }
-
-            Assert.Contains("PluginBitmapConverter", (string?)bitmap.Attribute("Source"));
-            Assert.Equal("HighQuality", (string?)bitmap.Attribute("RenderOptions.BitmapInterpolationMode"));
-            Assert.Contains("PackIconLucideKind.Puzzle", (string?)glyph.Attribute("Kind"));
-            Assert.Contains("!", (string?)glyph.Attribute("IsVisible"));
-
-            if ((string?)slot.Attribute("Width") == "32")
-            {
-                Assert.Contains("ListIcon", (string?)bitmap.Attribute("Source"));
-                Assert.Contains("HasListBitmapIcon", (string?)bitmap.Attribute("IsVisible"));
-                Assert.Contains("!HasListBitmapIcon", (string?)glyph.Attribute("IsVisible"));
-            }
-            else
-            {
-                Assert.Contains("SelectedPlugin.Icon", (string?)bitmap.Attribute("Source"));
-                Assert.Contains("HasBitmapIcon", (string?)bitmap.Attribute("IsVisible"));
-                Assert.Contains("!SelectedPlugin.HasBitmapIcon", (string?)glyph.Attribute("IsVisible"));
-            }
-        }
-
-        foreach (var slot in glyphSlots)
-        {
-            var presenter = Assert.Single(slot.Elements());
-            Assert.Equal("ContentControl", presenter.Name.LocalName);
-            Assert.Contains("IconConverter.Instance", (string?)presenter.Attribute("Content"));
-        }
+        var marketplaceIcon = Assert.Single(detailSlot.Descendants(), element => element.Name.LocalName == "ContentControl");
+        Assert.Contains("IconConverter.Instance", (string?)marketplaceIcon.Attribute("Content"));
     }
 
-    private static bool ContainsPluginBitmap(XElement slot) =>
-        slot.Descendants().OfType<XElement>().Any(element =>
-            ((string?)element.Attribute("Source"))?.Contains("PluginBitmapConverter") == true);
+    private static XElement AssertBitmapAndFallback(XElement slot, string bitmapPath, string visibilityPath)
+    {
+        var bitmap = Assert.Single(slot.Descendants(), element => element.Name.LocalName == "Image");
+        Assert.Contains(bitmapPath, (string?)bitmap.Attribute("Source"));
+        Assert.Equal("HighQuality", (string?)bitmap.Attribute("RenderOptions.BitmapInterpolationMode"));
+        Assert.Equal($"{{Binding {visibilityPath}}}", (string?)bitmap.Attribute("IsVisible"));
+
+        var glyph = Assert.Single(slot.Descendants(), element => element.Name.LocalName == "PackIconControl");
+        Assert.Contains("PackIconLucideKind.Puzzle", (string?)glyph.Attribute("Kind"));
+        Assert.Equal($"{{Binding !{visibilityPath}}}", (string?)glyph.Attribute("IsVisible"));
+        return glyph;
+    }
+
+    private static XDocument GetDetailsView() =>
+        XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "Options", "PluginDetailsView.axaml"));
 
     [Fact]
     public void PluginsPage_KeepsLiteralTypographyAndSpacingOutOfTheSplice()
     {
-        var markup = GetPluginsPage().ToString();
+        var markup = GetPluginsPage().ToString() + GetDetailsView();
 
         Assert.DoesNotMatch(new Regex("(FontSize|Spacing|RowSpacing|ColumnSpacing)=\"[0-9.]+\""), markup);
         Assert.DoesNotMatch(new Regex("#[0-9A-Fa-f]{6,8}"), markup);

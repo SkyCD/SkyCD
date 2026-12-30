@@ -16,39 +16,32 @@ public sealed class OptionsPluginAdditionalInfoLayoutTests
     private const string AdditionalInfoHeader = "AppUiKeys.PluginTabAdditionalInfo";
 
     [Fact]
-    public void BothDetailPanes_HaveAScrollableAdditionalInfoTab()
+    public void SharedDetails_HaveAScrollableAdditionalInfoTab()
     {
-        var tabs = GetAdditionalInfoTabs();
-
-        Assert.Equal(2, tabs.Count);
-        Assert.All(tabs, tab =>
-        {
-            var scroll = Assert.Single(tab.Elements(), element => element.Name.LocalName == "ScrollViewer");
-            Assert.Equal("Disabled", (string?)scroll.Attribute("HorizontalScrollBarVisibility"));
-            Assert.Contains(scroll.Elements(), element => element.Name.LocalName == "StackPanel");
-        });
+        var tab = GetAdditionalInfoTab();
+        var scroll = Assert.Single(tab.Elements(), element => element.Name.LocalName == "ScrollViewer");
+        Assert.Equal("Disabled", (string?)scroll.Attribute("HorizontalScrollBarVisibility"));
+        Assert.Contains(scroll.Elements(), element => element.Name.LocalName == "StackPanel");
     }
 
     [Fact]
     public void InstalledTab_ShowsLinksAndTheMetadataRowsInOrder()
     {
-        var tab = GetInstalledTab();
+        var tab = GetAdditionalInfoTab();
 
         Assert.Contains(tab.Descendants(), element =>
-            element.Name.LocalName == "Button" &&
-            (string?)element.Attribute("Classes") == "pluginLink" &&
-            (string?)element.Attribute("Command") == "{Binding OpenSelectedPluginProjectUrlCommand}" &&
-            (string?)element.Attribute("IsVisible") == "{Binding HasSelectedPluginDetailsProjectUrl}");
+            element.Name.LocalName == "Button" && (string?)element.Attribute("Classes") == "pluginLink" &&
+            ((string?)element.Attribute("AutomationProperties.Name"))?.Contains("PluginProjectLinkLabel") == true);
         Assert.Contains(tab.Descendants(), element =>
-            (string?)element.Attribute("Command") == "{Binding OpenSelectedPluginAuthorUrlCommand}" &&
-            (string?)element.Attribute("IsVisible") == "{Binding HasSelectedPluginDetailsAuthorUrl}");
-        // The link affordance is the ↗ marker next to the translated label.
-        Assert.Equal(2, tab.Descendants().Count(element => (string?)element.Attribute("Text") == "↗"));
+            (string?)element.Attribute("Command") == "{Binding OpenSelectedPluginAuthorUrlCommand}");
+        var template = Assert.Single(GetDetailsView().Descendants(),
+            element => element.Name.LocalName == "DataTemplate" &&
+                       element.Descendants().Any(child => (string?)child.Attribute("Text") == "↗"));
+        Assert.Contains(template.Descendants(), element => (string?)element.Attribute("Text") == "{Binding}");
 
-        var grid = GetMetadataGrid(tab);
+        var grid = GetMetadataGrid("installedDetails");
         Assert.Equal("Auto,*", (string?)grid.Attribute("ColumnDefinitions"));
         Assert.Equal("Auto,Auto,Auto,Auto,Auto,Auto,Auto", (string?)grid.Attribute("RowDefinitions"));
-        Assert.Equal("{DynamicResource SkySpaceXs}", (string?)grid.Attribute("RowSpacing"));
 
         var labelKeys = new[]
         {
@@ -79,7 +72,7 @@ public sealed class OptionsPluginAdditionalInfoLayoutTests
     [Fact]
     public void MetadataRows_HideTheirLabelAndValueWhenTheValueIsMissing()
     {
-        var grid = GetMetadataGrid(GetInstalledTab());
+        var grid = GetMetadataGrid("installedDetails");
 
         var optionalRows = new[]
         {
@@ -102,7 +95,7 @@ public sealed class OptionsPluginAdditionalInfoLayoutTests
     [Fact]
     public void Labels_AreCaptionsAndValuesStaySelectable()
     {
-        var grid = GetMetadataGrid(GetInstalledTab());
+        var grid = GetMetadataGrid("installedDetails");
 
         var captions = grid.Elements()
             .Where(element => element.Name.LocalName == "TextBlock" &&
@@ -118,13 +111,7 @@ public sealed class OptionsPluginAdditionalInfoLayoutTests
     [Fact]
     public void MarketplaceTab_UsesTheSameShapeForTheFieldsItHas()
     {
-        var tab = GetMarketplaceTab();
-
-        Assert.Contains(tab.Descendants(), element =>
-            (string?)element.Attribute("Command") == "{Binding OpenSelectedMarketplaceProjectUrlCommand}" &&
-            (string?)element.Attribute("IsVisible") == "{Binding HasSelectedMarketplaceProjectUrl}");
-
-        var grid = GetMetadataGrid(tab);
+        var grid = GetMetadataGrid("marketplaceDetails");
         Assert.Equal("Auto,Auto,Auto,Auto", (string?)grid.Attribute("RowDefinitions"));
 
         foreach (var key in new[]
@@ -147,35 +134,24 @@ public sealed class OptionsPluginAdditionalInfoLayoutTests
     [Fact]
     public void AdditionalInfoTabs_KeepLiteralSpacingAndTypographyOut()
     {
-        var markup = string.Concat(GetAdditionalInfoTabs().Select(tab => tab.ToString()));
+        var markup = GetAdditionalInfoTab().ToString();
 
         Assert.DoesNotMatch(new Regex("(FontSize|Spacing|RowSpacing|ColumnSpacing)=\"[0-9.]+\""), markup);
         Assert.DoesNotMatch(new Regex("#[0-9A-Fa-f]{6,8}"), markup);
     }
 
-    private static XElement GetMetadataGrid(XElement tab) =>
-        Assert.Single(tab.Descendants(), element =>
+    private static XElement GetMetadataGrid(string paneClass) =>
+        Assert.Single(GetAdditionalInfoTab().Descendants(), element =>
             element.Name.LocalName == "Grid" &&
-            (string?)element.Attribute("ColumnDefinitions") == "Auto,*");
+            (string?)element.Attribute("Classes") == $"pluginMetadata {paneClass}");
 
-    private static XElement GetInstalledTab() =>
-        GetAdditionalInfoTabs().Single(tab =>
-            tab.Descendants().Any(element =>
-                (string?)element.Attribute("Text") == "{Binding SelectedPluginDetailsId}"));
+    private static XElement GetAdditionalInfoTab() =>
+        Assert.Single(GetDetailsView().Descendants(),
+            element => element.Name.LocalName == "TabItem" &&
+                       ((string?)element.Attribute("Header"))?.Contains(AdditionalInfoHeader) == true);
 
-    private static XElement GetMarketplaceTab() =>
-        GetAdditionalInfoTabs().Single(tab =>
-            tab.Descendants().Any(element =>
-                (string?)element.Attribute("Text") == "{Binding SelectedMarketplacePlugin.Publisher}"));
-
-    private static System.Collections.Generic.List<XElement> GetAdditionalInfoTabs()
-    {
-        var xaml = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml"));
-        return XDocument.Parse(xaml).Descendants()
-            .Where(element => element.Name.LocalName == "TabItem" &&
-                              ((string?)element.Attribute("Header"))?.Contains(AdditionalInfoHeader) == true)
-            .ToList();
-    }
+    private static XDocument GetDetailsView() =>
+        XDocument.Load(Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Views", "Options", "PluginDetailsView.axaml"));
 
     private static string FindRepoRoot()
     {

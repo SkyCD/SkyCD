@@ -28,8 +28,9 @@ public sealed class OptionsPluginDetailAlignmentTests
         var window = Show(new OptionsWindow { DataContext = viewModel, Width = 780, Height = 620 });
         try
         {
-            var tabs = Assert.IsType<TabControl>(window.FindControl<TabControl>("InstalledPluginDetailTabs"));
-            AssertDetailsHeader(window, tabs, "SelectedPluginDetailsIconPanel", "SelectedPluginTitle");
+            var details = window.GetControl<PluginDetailsView>("InstalledPluginDetails");
+            var tabs = details.GetControl<TabControl>("PluginDetailTabs");
+            AssertDetailsHeader(details, tabs);
             AssertHeaderAlignsWithContent(tabs);
         }
         finally
@@ -46,9 +47,10 @@ public sealed class OptionsPluginDetailAlignmentTests
         var window = Show(new OptionsWindow { DataContext = viewModel, Width = 700, Height = 520 });
         try
         {
-            var tabs = Assert.IsType<TabControl>(window.FindControl<TabControl>("InstalledPluginDetailTabs"));
-            var icon = Assert.IsType<Panel>(window.FindControl<Panel>("SelectedPluginDetailsIconPanel"));
-            var title = Assert.IsType<TextBlock>(window.FindControl<TextBlock>("SelectedPluginTitle"));
+            var details = window.GetControl<PluginDetailsView>("InstalledPluginDetails");
+            var tabs = details.GetControl<TabControl>("PluginDetailTabs");
+            var icon = details.GetControl<Panel>("PluginDetailsIconPanel");
+            var title = details.GetControl<TextBlock>("PluginDetailsTitle");
 
             var iconOrigin = icon.TranslatePoint(new Point(0, 0), tabs)!.Value;
             var titleOrigin = title.TranslatePoint(new Point(0, 0), tabs)!.Value;
@@ -70,11 +72,13 @@ public sealed class OptionsPluginDetailAlignmentTests
         var window = Show(new OptionsWindow { DataContext = viewModel, Width = 780, Height = 620 });
         try
         {
-            var icon = Assert.IsType<Panel>(window.FindControl<Panel>("SelectedPluginDetailsIconPanel"));
-            var image = Assert.Single(icon.Children.OfType<Image>());
+            var details = window.GetControl<PluginDetailsView>("InstalledPluginDetails");
+            var icon = details.GetControl<Panel>("PluginDetailsIconPanel");
+            var bitmap = Assert.Single(icon.GetVisualDescendants().OfType<Image>());
+            var glyph = Assert.Single(icon.GetVisualDescendants().OfType<IconPacks.Avalonia.PackIconControl>());
 
-            Assert.False(image.IsVisible);
-            Assert.Single(icon.Children, child => child.IsVisible);
+            Assert.False(bitmap.IsEffectivelyVisible);
+            Assert.True(glyph.IsEffectivelyVisible);
         }
         finally
         {
@@ -99,8 +103,9 @@ public sealed class OptionsPluginDetailAlignmentTests
             });
             Dispatcher.UIThread.RunJobs();
 
-            var tabs = Assert.IsType<TabControl>(window.FindControl<TabControl>("MarketplacePluginDetailTabs"));
-            AssertDetailsHeader(window, tabs, "MarketplaceDetailsIconPanel", "SelectedMarketplacePluginTitle");
+            var details = window.GetControl<PluginDetailsView>("MarketplacePluginDetails");
+            var tabs = details.GetControl<TabControl>("PluginDetailTabs");
+            AssertDetailsHeader(details, tabs);
             AssertHeaderAlignsWithContent(tabs);
         }
         finally
@@ -119,10 +124,10 @@ public sealed class OptionsPluginDetailAlignmentTests
         return viewModel;
     }
 
-    private static void AssertDetailsHeader(Window window, TabControl tabs, string iconPanelName, string titleName)
+    private static void AssertDetailsHeader(PluginDetailsView details, TabControl tabs)
     {
-        var icon = Assert.IsType<Panel>(window.FindControl<Panel>(iconPanelName));
-        var title = Assert.IsType<TextBlock>(window.FindControl<TextBlock>(titleName));
+        var icon = details.GetControl<Panel>("PluginDetailsIconPanel");
+        var title = details.GetControl<TextBlock>("PluginDetailsTitle");
 
         var iconOrigin = icon.TranslatePoint(new Point(0, 0), tabs)!.Value;
         var titleOrigin = title.TranslatePoint(new Point(0, 0), tabs)!.Value;

@@ -1,8 +1,11 @@
 using NuGet.Versioning;
 using System;
 using System.Globalization;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -11,7 +14,9 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using SkyCD.App.Views;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
@@ -46,8 +51,8 @@ public sealed class OptionsPluginActionLayoutTests
 
         try
         {
-            var split = window.GetVisualDescendants().OfType<SplitActionButton>()
-                .Single(control => control.Name == "InstalledPluginActionButton");
+            var split = window.GetControl<PluginDetailsView>("InstalledPluginDetails")
+                .GetControl<SplitActionButton>("PluginActionButton");
             var primary = split.GetVisualDescendants().OfType<Button>()
                 .Single(button => button.Name == "PrimaryActionButton");
             var secondary = split.GetVisualDescendants().OfType<Button>()
@@ -88,15 +93,16 @@ public sealed class OptionsPluginActionLayoutTests
 
         try
         {
-            var split = window.GetVisualDescendants().OfType<SplitActionButton>()
-                .Single(control => control.Name == "InstalledPluginActionButton");
+            var split = window.GetControl<PluginDetailsView>("InstalledPluginDetails")
+                .GetControl<SplitActionButton>("PluginActionButton");
             var secondary = split.GetVisualDescendants().OfType<Button>()
                 .Single(button => button.Name == "SecondaryActionButton");
             Assert.False(secondary.IsVisible);
 
-            var explanation = window.GetVisualDescendants().OfType<TextBlock>()
+            var details = window.GetControl<PluginDetailsView>("InstalledPluginDetails");
+            var explanation = details.GetVisualDescendants().OfType<TextBlock>()
                 .Single(text => text.Text == viewModel.PluginUninstallUnavailableMessage);
-            var openFolder = window.GetVisualDescendants().OfType<Button>()
+            var openFolder = details.GetVisualDescendants().OfType<Button>()
                 .Single(button => button.Command == viewModel.OpenSelectedPluginFolderCommand);
             Assert.False(explanation.IsEffectivelyVisible);
             Assert.True(openFolder.IsEffectivelyVisible);
@@ -153,8 +159,8 @@ public sealed class OptionsPluginActionLayoutTests
         {
             window.Show();
             Dispatcher.UIThread.RunJobs();
-            var split = window.GetVisualDescendants().OfType<SplitActionButton>()
-                .Single(control => control.Name == "InstalledPluginActionButton");
+            var split = window.GetControl<PluginDetailsView>("InstalledPluginDetails")
+                .GetControl<SplitActionButton>("PluginActionButton");
             var primary = split.GetVisualDescendants().OfType<Button>()
                 .Single(button => button.Name == "PrimaryActionButton");
 
@@ -205,8 +211,8 @@ public sealed class OptionsPluginActionLayoutTests
 
         try
         {
-            var split = window.GetVisualDescendants().OfType<SplitActionButton>()
-                .Single(control => control.Name == "MarketplacePluginActionButton");
+            var split = window.GetControl<PluginDetailsView>("MarketplacePluginDetails")
+                .GetControl<SplitActionButton>("PluginActionButton");
             var primary = split.GetVisualDescendants().OfType<Button>()
                 .Single(button => button.Name == "PrimaryActionButton");
             var secondary = split.GetVisualDescendants().OfType<Button>()
@@ -220,6 +226,86 @@ public sealed class OptionsPluginActionLayoutTests
         finally
         {
             window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UninstallFromDetails_RequiresConfirmationInEitherPane(bool marketplace)
+    {
+        using var viewModel = new OptionsDialogViewModel(["English"]);
+        var uninstaller = new RecordingUninstaller();
+        viewModel.SetPluginUninstaller(uninstaller);
+        var installed = new OptionsPluginItem("Installed Demo", "Acme", "1.0", id: PluginId, canBeUninstalled: true);
+        viewModel.SetPlugins([installed]);
+
+        var window = new OptionsWindow { DataContext = viewModel };
+        window.Show();
+        try
+        {
+            viewModel.AnimatePluginRemovalAsync = null;
+            if (marketplace)
+            {
+                viewModel.SelectedMarketplacePlugin = new MarketplacePluginItem(Package(PluginId, "2.0.0"), new()
+                {
+                    PluginId = PluginId,
+                    PackageId = PluginId,
+                    Status = PluginInstallOperationStatus.Installed,
+                    ActiveVersion = "1.0.0"
+                });
+            }
+
+            Dispatcher.UIThread.RunJobs();
+            var pane = window.GetControl<PluginDetailsView>(
+                marketplace ? "MarketplacePluginDetails" : "InstalledPluginDetails");
+            Assert.True(pane.IsEffectivelyVisible);
+            var split = pane.GetControl<SplitActionButton>("PluginActionButton");
+            var secondary = split.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Name == "SecondaryActionButton");
+            Assert.True(secondary.IsEffectivelyVisible);
+            secondary.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var menu = Assert.IsType<MenuFlyout>(secondary.Flyout);
+            var uninstall = Assert.IsAssignableFrom<IAsyncRelayCommand>(Assert.IsType<MenuItem>(Assert.Single(menu.Items)).Command);
+            menu.Hide();
+
+            var canceled = uninstall.ExecuteAsync(null);
+            Dispatcher.UIThread.RunJobs();
+            var dialog = Assert.IsType<QuestionDialog>(Assert.Single(window.OwnedWindows));
+            var name = marketplace ? "Demo" : installed.Name;
+            Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallConfirmation, name),
+                dialog.GetControl<TextBlock>("QuestionText").Text);
+            Assert.Empty(uninstaller.Requests);
+            dialog.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            await canceled.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Empty(uninstaller.Requests);
+            Assert.Same(installed, Assert.Single(viewModel.Plugins));
+
+            var confirmed = uninstall.ExecuteAsync(null);
+            Dispatcher.UIThread.RunJobs();
+            dialog = Assert.IsType<QuestionDialog>(Assert.Single(window.OwnedWindows));
+            var confirm = Assert.Single(dialog.GetVisualDescendants().OfType<Button>(),
+                button => Equals(button.Content, LocalizationService.Current.Get(TextKeys.PluginUninstallAction)));
+            confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await confirmed.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(PluginId, Assert.Single(uninstaller.Requests));
+            Assert.Empty(viewModel.Plugins);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private sealed class RecordingUninstaller : IPluginPackageUninstaller
+    {
+        public List<string> Requests { get; } = [];
+
+        public Task<PluginInstallResult> UninstallAsync(string pluginId, CancellationToken cancellationToken = default)
+        {
+            Requests.Add(pluginId);
+            return Task.FromResult(PluginInstallResult.Success(PluginInstallState.NotInstalled(pluginId)));
         }
     }
 
@@ -247,10 +333,10 @@ public sealed class OptionsPluginActionLayoutTests
         };
     }
 
-    private sealed class NeverCalledUninstaller : SkyCD.Runtime.PluginMarketplace.Installation.IPluginPackageUninstaller
+    private sealed class NeverCalledUninstaller : IPluginPackageUninstaller
     {
-        public System.Threading.Tasks.Task<SkyCD.Runtime.PluginMarketplace.Installation.PluginInstallResult> UninstallAsync(
-            string pluginId, System.Threading.CancellationToken cancellationToken = default) =>
+        public Task<PluginInstallResult> UninstallAsync(
+            string pluginId, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Layout tests never uninstall.");
     }
 }

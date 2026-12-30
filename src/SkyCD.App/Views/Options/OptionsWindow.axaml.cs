@@ -413,39 +413,39 @@ public partial class OptionsWindow : Window
         });
     }
 
-    private void OnInstalledPluginsSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnPluginSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (DataContext is OptionsDialogViewModel { SelectedPlugin: not null } vm)
+        if (sender is ListBox list)
+        {
+            ShowPluginDetails(list);
+        }
+    }
+
+    private void OnPluginRowTapped(object? sender, TappedEventArgs e)
+    {
+        // A row that already owns its list's selection raises no SelectionChanged event.
+        if (sender is ListBox { SelectedItem: { } selectedItem } list &&
+            DataContext is OptionsDialogViewModel vm &&
+            vm.IsMarketplaceBrowseSelected != (list == MarketplacePluginsList) &&
+            e.Source is Visual source &&
+            ReferenceEquals(source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext, selectedItem))
+        {
+            ShowPluginDetails(list);
+        }
+    }
+
+    private void ShowPluginDetails(ListBox list)
+    {
+        if (DataContext is not OptionsDialogViewModel vm)
+        {
+            return;
+        }
+
+        if (list == InstalledPluginsList && vm.SelectedPlugin is not null)
         {
             vm.ShowInstalledPluginsCommand.Execute(null);
         }
-    }
-
-    private void OnMarketplacePluginsSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (DataContext is OptionsDialogViewModel { SelectedMarketplacePlugin: not null } vm)
-        {
-            vm.ShowMarketplacePluginsCommand.Execute(null);
-        }
-    }
-
-    private void OnInstalledPluginRowTapped(object? sender, TappedEventArgs e)
-    {
-        if (DataContext is OptionsDialogViewModel { IsMarketplaceBrowseSelected: true } vm &&
-            e.Source is Visual source &&
-            source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is OptionsPluginItem item &&
-            ReferenceEquals(vm.SelectedPlugin, item))
-        {
-            vm.ShowInstalledPluginsCommand.Execute(null);
-        }
-    }
-
-    private void OnMarketplacePluginRowTapped(object? sender, TappedEventArgs e)
-    {
-        if (DataContext is OptionsDialogViewModel { IsMarketplaceBrowseSelected: false } vm &&
-            e.Source is Visual source &&
-            source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is MarketplacePluginItem item &&
-            ReferenceEquals(vm.SelectedMarketplacePlugin, item))
+        else if (list == MarketplacePluginsList && vm.SelectedMarketplacePlugin is not null)
         {
             vm.ShowMarketplacePluginsCommand.Execute(null);
         }
