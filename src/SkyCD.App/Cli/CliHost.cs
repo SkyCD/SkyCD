@@ -1,6 +1,7 @@
 using SkyCD.Extensions.CommandDotNet.DryIoc;
 using SkyCD.Extensions.CommandDotNet.Console;
 using SkyCD.Extensions.CommandDotNet.Help;
+using SkyCD.Extensions.CommandDotNet.I18Next;
 using SkyCD.Extensions.CommandDotNet.Parsing;
 using SkyCD.Extensions.CommandDotNet.Output;
 using SkyCD.Extensions.CommandDotNet.Registration;
@@ -745,6 +746,7 @@ public sealed class CliHost(
                         ApplyJsonOutput(command.Command, context.JsonOutput);
                         using var commandContainer = new Container();
                         var runner = CreateContributionRunner(command.Command, commandContainer)
+                            .UseI18n(CliCatalogTranslator.CreateI18Next(LocalizationService.Current))
                             .UseConsoleWriters(stdout, stderr)
                             .ApplyConsoleFixes()
                             .Configure(config =>
@@ -846,9 +848,7 @@ public sealed class CliHost(
 
     internal static AppRunner CreateContributionRunner(object commandInstance, IContainer container)
     {
-        var runner = new AppRunner(commandInstance.GetType(),
-                new AppSettings { Localization = { Localize = text => CliText.ResolveHelp(text) } },
-                new ResourcesProxy(CliText.ResolveResource, memberNameAsKey: true))
+        var runner = new AppRunner(commandInstance.GetType())
             .UseSlashHelpAliases()
             .UseCaseInsensitiveCommandPaths()
             .UseCommandGroupHelp();

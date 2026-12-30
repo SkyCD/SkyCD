@@ -65,6 +65,7 @@
     <ItemGroup>
         <PackageReference Include="SkyCD.Extensions.CommandDotNet" Version="[0.2.0]" />
         <PackageReference Include="SkyCD.Extensions.CommandDotNet.DryIoc" Version="[0.1.0]" />
+        <PackageReference Include="SkyCD.Extensions.CommandDotNet.I18Next" Version="[0.2.0]" />
         <PackageReference Include="DryIoc.dll" Version="5.4.3" />
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
         <PackageReference Include="SkyCD.Logging" Version="0.2.0" />

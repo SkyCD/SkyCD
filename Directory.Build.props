@@ -5,7 +5,7 @@
         <SkyCdFileSystemVersion>1.8.0</SkyCdFileSystemVersion>
         <SkyCdSdkVersion>3.0.0-alpha.126</SkyCdSdkVersion>
         <SkyCdUiComponentsVersion>0.2.1</SkyCdUiComponentsVersion>
-        <SkyCdUiLocalizationVersion>0.2.1</SkyCdUiLocalizationVersion>
+        <SkyCdUiLocalizationVersion>0.3.0</SkyCdUiLocalizationVersion>
         <SkyCdTextFormattingVersion>1.1.4</SkyCdTextFormattingVersion>
         <!-- Emit packages.lock.json for every project so the Trivy license scan can read resolved dependencies. -->
         <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
