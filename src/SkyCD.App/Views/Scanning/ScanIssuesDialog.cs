@@ -14,20 +14,14 @@ using SkyCD.UI.Localization;
 namespace SkyCD.App.Views;
 
 /// <summary>Lists the warnings and errors collected during a catalog scan.</summary>
-public sealed class ScanIssuesWindow : Window
+internal static class ScanIssuesDialog
 {
-    public ScanIssuesWindow(IReadOnlyList<ScanIssue> issues)
+    internal static DiagnosticDialogWindow Create(IReadOnlyList<ScanIssue> issues)
     {
         ArgumentNullException.ThrowIfNull(issues);
 
         var localization = LocalizationService.Current;
-        Title = localization.Get(AppUiKeys.ScanIssues);
-        Width = 720;
-        Height = 480;
-        MinWidth = 560;
-        MinHeight = 360;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-
+        var title = localization.Get(AppUiKeys.ScanIssues);
         var lines = issues.Select(FormatIssue).ToArray();
         var list = new ListBox
         {
@@ -35,18 +29,18 @@ public sealed class ScanIssuesWindow : Window
             SelectionMode = SelectionMode.Multiple
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Auto);
-        AutomationProperties.SetName(list, Title);
+        AutomationProperties.SetName(list, title);
         var ok = new Button
         {
             Content = localization.Get(UiKeys.Ok),
             IsDefault = true,
             IsCancel = true
         };
-        ok.Click += (_, _) => Close();
         var saveLabel = localization.Get(AppUiKeys.ScanIssuesSaveAsText);
         var save = new Button { Content = saveLabel };
-        var dialog = new DiagnosticDialogContent(Title, localization.Get(AppUiKeys.ScanIssuesIntro), list, save, ok);
-        Content = dialog;
+        var dialog = new DiagnosticDialogWindow(title, title, localization.Get(AppUiKeys.ScanIssuesIntro),
+            list, save, ok);
+        ok.Click += (_, _) => dialog.Close();
 
         dialog.ConfigureSave(save, () => (new FilePickerSaveOptions
         {
@@ -56,6 +50,8 @@ public sealed class ScanIssuesWindow : Window
             FileTypeChoices = [new FilePickerFileType(saveLabel) { Patterns = ["*.txt"] }]
         }, WriteReportAsync), localization.Get(AppUiKeys.ScanIssuesSaved),
             localization.Get(AppUiKeys.ScanIssuesSaveFailed));
+
+        return dialog;
 
         async Task WriteReportAsync(Stream stream)
         {

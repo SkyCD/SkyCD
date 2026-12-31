@@ -440,7 +440,7 @@ public partial class MainWindow
 
             if (scanErrorOptions.ShowScanErrorsAfterScan && scanIssues.Count > 0)
             {
-                await new ScanIssuesWindow(scanIssues).ShowDialog(this);
+                await ScanIssuesDialog.Create(scanIssues).ShowDialog(this);
             }
             return;
         }
@@ -531,7 +531,7 @@ public partial class MainWindow
 
             if (scanErrorOptions.ShowScanErrorsAfterScan && scanIssues.Count > 0)
             {
-                await new ScanIssuesWindow(scanIssues).ShowDialog(this);
+                await ScanIssuesDialog.Create(scanIssues).ShowDialog(this);
             }
             return;
         }

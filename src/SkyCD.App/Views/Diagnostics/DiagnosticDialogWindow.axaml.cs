@@ -6,11 +6,13 @@ using Avalonia.Platform.Storage;
 
 namespace SkyCD.App.Views;
 
-internal sealed partial class DiagnosticDialogContent : UserControl
+internal sealed partial class DiagnosticDialogWindow : Window
 {
-    internal DiagnosticDialogContent(string heading, string introduction, Control details, params Button[] actions)
+    internal DiagnosticDialogWindow(string title, string heading, string introduction, Control details,
+        params Button[] actions)
     {
         InitializeComponent();
+        Title = title;
         Heading.Text = heading;
         Introduction.Text = introduction;
         Details.Content = details;
@@ -33,8 +35,7 @@ internal sealed partial class DiagnosticDialogContent : UserControl
             try
             {
                 var (options, write) = createExport();
-                var owner = TopLevel.GetTopLevel(this)!;
-                using (var file = await owner.StorageProvider.SaveFilePickerAsync(options))
+                using (var file = await StorageProvider.SaveFilePickerAsync(options))
                 {
                     if (file is null)
                     {

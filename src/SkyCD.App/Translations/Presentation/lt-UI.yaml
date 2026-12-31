@@ -548,6 +548,17 @@ message:
       remove_prompt: "Pašalinti „SkyCD“ valdomą {0} diegimą? Jį naudojantiems papildiniams gali reikėti iš naujo paruošti aplinką."
   plugin_error:
     startup_failure: "Paleidžiant programą įvyko papildinio {0} klaida. {1}"
+    report_title: "Papildinio diagnostikos ataskaita"
+    plugin_name: "Papildinys"
+    operation: "Operacija"
+    error_type: "Klaidos tipas"
+    host_version: "SkyCD versija"
+    report_id: "Ataskaitos ID"
+    installation_id: "Diegimo ID"
+    identity_hash: "Papildinio tapatybės maiša"
+    fingerprint: "Klaidos atspaudas"
+    format_version: "Ataskaitos formato versija"
+    follow_fixes: "Domina pataisymai"
   catalog_password:
     unlock_prompt: "Įveskite slaptažodį, kad atrakintumėte apsaugotas katalogo savybes."
     retry_prompt: "Apsaugotų katalogo savybių atrakinti nepavyko. Bandykite kitą slaptažodį."

@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -37,8 +38,8 @@ public sealed class DiagnosticDialogTests
         var localization = LocalizationService.Current;
         using var output = new MemoryStream(Encoding.UTF8.GetBytes(new string('x', 8192)));
         var window = pluginReport
-            ? (Window)CreatePluginWindow(workspace.Root, openedUrls)
-            : new ScanIssuesWindow([
+            ? CreatePluginWindow(workspace.Root, openedUrls)
+            : ScanIssuesDialog.Create([
                 new(ScanIssueSeverity.Warning, "disc/file.txt", "Cannot read file"),
                 new(ScanIssueSeverity.Error, null, "Scan stopped")
             ]);
@@ -57,8 +58,13 @@ public sealed class DiagnosticDialogTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var save = FindButton(window, pluginReport ? "Save diagnostics ZIP…" :
-                localization.Get(AppUiKeys.ScanIssuesSaveAsText));
+            var saveLabel = pluginReport ? "Save diagnostics ZIP…" : localization.Get(AppUiKeys.ScanIssuesSaveAsText);
+            var expectedActions = pluginReport
+                ? new[] { "Review on GitHub…", saveLabel, "Find linked fixes", "Don't send" }
+                : new[] { saveLabel, localization.Get(UiKeys.Ok) };
+            Assert.Equal(expectedActions, window.FindControl<WrapPanel>("Actions")!.Children
+                .Cast<Button>().Select(button => button.Content));
+            var save = FindButton(window, saveLabel);
             var feedback = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Feedback");
             Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(feedback));
 
@@ -92,13 +98,11 @@ public sealed class DiagnosticDialogTests
 
             if (pluginReport)
             {
-                var preview = Assert.Single(window.GetVisualDescendants().OfType<TextBox>());
                 using var archive = new ZipArchive(new MemoryStream(output.ToArray()));
                 var entry = Assert.Single(archive.Entries);
                 Assert.Equal("report.json", entry.FullName);
                 using var reader = new StreamReader(entry.Open());
-                Assert.Equal(preview.Text, await reader.ReadToEndAsync());
-                Assert.DoesNotContain("private-test-value", preview.Text);
+                AssertReportPreview(window, await reader.ReadToEndAsync(), followFixes: false);
             }
             else
             {
@@ -141,22 +145,24 @@ public sealed class DiagnosticDialogTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var preview = Assert.Single(window.GetVisualDescendants().OfType<TextBox>());
-            Assert.True(preview.IsReadOnly);
-            Assert.True(preview.Focus());
+            var preview = Assert.IsType<PluginReportPreview>(
+                window.GetVisualDescendants().Single(control => control is PluginReportPreview));
+            Assert.True(preview.FindControl<ScrollViewer>("ReportScroll")!.Focus());
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Assert.Empty(openedUrls);
 
             var follow = Assert.Single(window.GetVisualDescendants().OfType<CheckBox>());
             follow.IsChecked = true;
-            Assert.Contains("\"FollowFixes\": true", preview.Text);
             Assert.Empty(openedUrls);
 
             Click(FindButton(window, "Review on GitHub…"));
             var draft = Assert.Single(openedUrls);
             Assert.StartsWith("https://github.com/SkyCD/SkyCD/issues/new?", draft);
-            Assert.Contains(preview.Text!, Uri.UnescapeDataString(draft));
-            Assert.DoesNotContain("private-test-value", draft);
+            var body = Uri.UnescapeDataString(draft[(draft.IndexOf("&body=", StringComparison.Ordinal) + 6)..]);
+            const string openingFence = "```json\n";
+            var jsonStart = body.IndexOf(openingFence, StringComparison.Ordinal) + openingFence.Length;
+            var jsonEnd = body.LastIndexOf("\n```", StringComparison.Ordinal);
+            AssertReportPreview(window, body[jsonStart..jsonEnd], followFixes: true);
 
             Click(FindButton(window, "Don't send"));
             Assert.False(window.IsVisible);
@@ -168,8 +174,39 @@ public sealed class DiagnosticDialogTests
         }
     }
 
-    private static PluginErrorWindow CreatePluginWindow(string directory, List<string> openedUrls) =>
-        new(PluginFailure.Create(typeof(DiagnosticDialogTests), "menu", new IOException("private-test-value")),
+    private static void AssertReportPreview(Window window, string json, bool followFixes)
+    {
+        Assert.DoesNotContain("private-test-value", json);
+        using var document = JsonDocument.Parse(json);
+        var report = document.RootElement;
+        var failure = report.GetProperty("Failure");
+        Assert.Equal(followFixes, report.GetProperty("FollowFixes").GetBoolean());
+
+        var localization = LocalizationService.Current;
+        var values = window.GetVisualDescendants().OfType<PluginReportPreview>().Single()
+            .GetVisualDescendants().OfType<SelectableTextBlock>()
+            .ToDictionary(value => Assert.IsType<TextBlock>(AutomationProperties.GetLabeledBy(value)).Text!,
+                value => value.Text);
+        Assert.Equal(report.EnumerateObject().Count() - 1 + failure.EnumerateObject().Count(), values.Count);
+        Assert.All(values.Values, value => Assert.DoesNotContain("private-test-value", value));
+        AssertField(AppUiKeys.PluginReportName, failure.GetProperty("PluginName").GetString());
+        AssertField(AppUiKeys.PluginVersionLabel, failure.GetProperty("PluginVersion").GetString());
+        AssertField(AppUiKeys.PluginReportOperation, failure.GetProperty("Operation").GetString());
+        AssertField(AppUiKeys.PluginReportErrorType, failure.GetProperty("ExceptionType").GetString());
+        AssertField(AppUiKeys.PluginReportHostVersion, report.GetProperty("HostVersion").GetString());
+        AssertField(AppUiKeys.PluginReportId, report.GetProperty("ReportId").GetString());
+        AssertField(AppUiKeys.PluginReportInstallationId, report.GetProperty("InstallationId").GetString());
+        AssertField(AppUiKeys.PluginIdentityLabel, failure.GetProperty("PluginId").GetString());
+        AssertField(AppUiKeys.PluginReportIdentityHash, failure.GetProperty("PluginIdentity").GetString());
+        AssertField(AppUiKeys.PluginReportFingerprint, failure.GetProperty("Fingerprint").GetString());
+        AssertField(AppUiKeys.PluginReportFormatVersion, report.GetProperty("SchemaVersion").GetInt32().ToString());
+        AssertField(AppUiKeys.PluginReportFollowFixes, localization.Get(followFixes ? UiKeys.Yes : UiKeys.No));
+
+        void AssertField(string key, string? expected) => Assert.Equal(expected, values[localization.Get(key)]);
+    }
+
+    private static DiagnosticDialogWindow CreatePluginWindow(string directory, List<string> openedUrls) =>
+        PluginErrorDialog.Create(PluginFailure.Create(typeof(DiagnosticDialogTests), "menu", new IOException("private-test-value")),
             false, directory, openedUrls.Add);
 
     private static Button FindButton(Window window, string label) =>

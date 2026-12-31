@@ -198,7 +198,7 @@ public partial class MainWindow : Window
             {
                 if (IsVisible)
                 {
-                    await new PluginErrorWindow(failure, duringStartup).ShowDialog(this);
+                    await PluginErrorDialog.Create(failure, duringStartup).ShowDialog(this);
                 }
             }
             finally
