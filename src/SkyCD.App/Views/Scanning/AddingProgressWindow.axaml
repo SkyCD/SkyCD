@@ -47,7 +47,7 @@
             only the error log scrolls inside its own border, so a long log never moves the
             statistics, the progress bar or the footer.
         -->
-        <Grid x:Name="ProgressBody" Grid.Row="0"
+        <Grid Grid.Row="0"
           RowDefinitions="Auto,Auto,*"
           RowSpacing="{DynamicResource SkySpaceSm}">
             <!-- Grouped statistics with right-aligned values -->
@@ -157,6 +157,21 @@
                        IsVisible="{Binding !IsCloseMode}"
                        VerticalAlignment="Center"
                        Foreground="{DynamicResource ThemeForegroundLowBrush}" />
+            <Grid x:Name="ScanIssueActions"
+                  ColumnDefinitions="Auto,*"
+                  ColumnSpacing="{DynamicResource SkySpaceSm}"
+                  IsVisible="False">
+                <Button x:Name="SaveScanIssues"
+                        Content="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanIssuesSaveAsText}}"
+                        Classes="text-action"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center" />
+                <TextBlock x:Name="ExportFeedback"
+                           Grid.Column="1"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite" />
+            </Grid>
             <StackPanel Grid.Column="1"
                         Orientation="Horizontal"
                         Spacing="{DynamicResource SkySpaceXs}"

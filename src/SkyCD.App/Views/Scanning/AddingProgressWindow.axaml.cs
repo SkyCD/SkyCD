@@ -5,10 +5,8 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Notify.NET.Abstractions;
 using Notify.NET.Extensions;
-using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
 
@@ -84,23 +82,8 @@ public partial class AddingProgressWindow : Window
 
         if (scanIssues.Count > 0 && IsVisible)
         {
-            var localization = LocalizationService.Current;
-            ProgressBody.Children.Remove(OperationLog);
-            var results = new TabControl
-            {
-                Items =
-                {
-                    new TabItem
-                    {
-                        Header = localization.Get(AppUiKeys.ScanIssues),
-                        Content = new ScanIssuesSummary(this, scanIssues)
-                    },
-                    new TabItem { Header = localization.Get(AppUiKeys.ErrorLog), Content = OperationLog }
-                },
-                SelectedIndex = 0
-            };
-            Grid.SetRow(results, 2);
-            ProgressBody.Children.Add(results);
+            ScanIssueExport.Configure(this, SaveScanIssues, scanIssues, message => ExportFeedback.Text = message);
+            ScanIssueActions.IsVisible = true;
             progress.IsCloseMode = true;
         }
         else if (progress.HasErrors)

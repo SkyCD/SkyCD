@@ -93,7 +93,8 @@ public sealed class AddingProgressWindowLayoutTests
 
             var liveCaption = Assert.Single(
                 window.GetVisualDescendants().OfType<TextBlock>(),
-                text => AutomationProperties.GetLiveSetting(text) == Avalonia.Automation.AutomationLiveSetting.Polite);
+                text => text.IsEffectivelyVisible &&
+                    AutomationProperties.GetLiveSetting(text) == Avalonia.Automation.AutomationLiveSetting.Polite);
             Assert.Equal(Avalonia.Automation.AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(liveCaption));
 
             viewModel.ReportStage("Reading source", overallPercentage: 4);

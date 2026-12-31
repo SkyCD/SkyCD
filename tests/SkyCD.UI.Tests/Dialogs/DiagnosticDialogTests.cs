@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -63,23 +64,28 @@ public sealed class DiagnosticDialogTests
             var saveLabel = pluginReport ? "Save diagnostics ZIP…" : localization.Get(AppUiKeys.ScanIssuesSaveAsText);
             if (window is AddingProgressWindow adding)
             {
-                Assert.Null(adding.GetVisualDescendants().OfType<ScanIssuesSummary>().SingleOrDefault());
+                var originalLog = Assert.Single(adding.GetVisualDescendants().OfType<OperationLogViewer>());
+                var originalProgress = Assert.Single(adding.GetVisualDescendants().OfType<ProgressBar>());
+                var exportButton = adding.FindControl<Button>("SaveScanIssues")!;
+                Assert.False(exportButton.IsEffectivelyVisible);
                 adding.CompleteOperation(progress, [
                     new(ScanIssueSeverity.Warning, "disc/file.txt", "Cannot read file"),
                     new(ScanIssueSeverity.Error, null, "Scan stopped")
                 ]);
                 Dispatcher.UIThread.RunJobs();
-                var tabs = Assert.Single(adding.GetVisualDescendants().OfType<TabControl>());
-                Assert.Equal(0, tabs.SelectedIndex);
-                Assert.IsType<ScanIssuesSummary>(Assert.IsType<TabItem>(tabs.SelectedItem).Content);
                 Assert.True(progress.IsCloseMode);
                 Assert.True(adding.IsVisible);
-                Assert.Single(adding.GetVisualDescendants().OfType<ProgressBar>());
-                tabs.SelectedIndex = 1;
-                Dispatcher.UIThread.RunJobs();
-                Assert.Single(adding.GetVisualDescendants().OfType<OperationLogViewer>());
-                tabs.SelectedIndex = 0;
-                Dispatcher.UIThread.RunJobs();
+                Assert.Empty(adding.GetVisualDescendants().OfType<TabControl>());
+                Assert.Same(originalLog, Assert.Single(adding.GetVisualDescendants().OfType<OperationLogViewer>()));
+                Assert.Same(originalProgress, Assert.Single(adding.GetVisualDescendants().OfType<ProgressBar>()));
+                Assert.True(exportButton.IsEffectivelyVisible);
+
+                var close = FindButton(adding, localization.Get(UiKeys.Close));
+                var exportOrigin = exportButton.TranslatePoint(default, adding)!.Value;
+                var closeOrigin = close.TranslatePoint(default, adding)!.Value;
+                Assert.Equal(closeOrigin.Y + close.Bounds.Height / 2,
+                    exportOrigin.Y + exportButton.Bounds.Height / 2, precision: 1);
+                Assert.True(exportOrigin.X + exportButton.Bounds.Width < closeOrigin.X);
             }
             else
             {
@@ -88,7 +94,7 @@ public sealed class DiagnosticDialogTests
             }
 
             var save = FindButton(window, saveLabel);
-            var feedback = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Feedback");
+            var feedback = window.FindControl<TextBlock>(pluginReport ? "Feedback" : "ExportFeedback")!;
             Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(feedback));
 
             Click(save);
@@ -129,15 +135,6 @@ public sealed class DiagnosticDialogTests
             }
             else
             {
-                var list = Assert.Single(window.GetVisualDescendants().OfType<ListBox>());
-                Assert.Equal(localization.Get(AppUiKeys.ScanIssues), AutomationProperties.GetName(list));
-                Assert.Equal(SelectionMode.Multiple, list.SelectionMode);
-                list.SelectedItems!.Add(list.Items[0]);
-                list.SelectedItems.Add(list.Items[1]);
-                Assert.Equal(2, list.SelectedItems.Count);
-                var rows = list.GetVisualDescendants().OfType<ListBoxItem>().ToArray();
-                Assert.Equal(2, rows.Length);
-                Assert.All(rows, row => Assert.True(row.IsSelected));
                 Assert.Equal(
                     $"[{localization.Get(AppUiKeys.ScanIssueWarning)}] disc/file.txt — Cannot read file{Environment.NewLine}" +
                     $"[{localization.Get(AppUiKeys.ScanIssueError)}] Scan stopped{Environment.NewLine}",
