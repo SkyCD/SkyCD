@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SkyCD.App.Views.ScanIssuesSummary"
+             x:ClassModifier="internal">
+    <Grid RowDefinitions="*,Auto,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
+        <ContentControl Name="Details"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch" />
+        <Button Name="SaveReport" Grid.Row="1" Classes="text-action" HorizontalAlignment="Right" />
+        <TextBlock Name="Feedback" Grid.Row="2" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+</UserControl>

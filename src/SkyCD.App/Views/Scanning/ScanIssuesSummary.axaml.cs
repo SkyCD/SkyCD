@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -7,43 +6,31 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Scanning;
+using SkyCD.UI.Controls.Diagnostics;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
 
-/// <summary>Lists the warnings and errors collected during a catalog scan.</summary>
-internal static class ScanIssuesDialog
+/// <summary>Shows the warnings and errors collected during a catalog scan.</summary>
+internal sealed partial class ScanIssuesSummary : UserControl
 {
-    internal static DiagnosticDialogWindow Create(IReadOnlyList<ScanIssue> issues)
+    internal ScanIssuesSummary(AddingProgressWindow owner, IReadOnlyList<ScanIssue> issues)
     {
-        ArgumentNullException.ThrowIfNull(issues);
-
+        InitializeComponent();
         var localization = LocalizationService.Current;
-        var title = localization.Get(AppUiKeys.ScanIssues);
         var rows = issues.Select(DescribeIssue).ToArray();
-        var details = new DiagnosticDetailsView(title, rows, selectRows: true);
-        var ok = new Button
-        {
-            Content = localization.Get(UiKeys.Ok),
-            IsDefault = true,
-            IsCancel = true
-        };
-        var saveLabel = localization.Get(AppUiKeys.ScanIssuesSaveAsText);
-        var save = new Button { Content = saveLabel };
-        var dialog = new DiagnosticDialogWindow(title, title, localization.Get(AppUiKeys.ScanIssuesIntro),
-            details, save, ok);
-        ok.Click += (_, _) => dialog.Close();
+        Details.Content = new DiagnosticDetailsView(localization.Get(AppUiKeys.ScanIssues), rows, selectRows: true);
 
-        dialog.ConfigureSave(save, () => (new FilePickerSaveOptions
+        var saveLabel = localization.Get(AppUiKeys.ScanIssuesSaveAsText);
+        SaveReport.Content = saveLabel;
+        DiagnosticFileSave.Configure(owner, SaveReport, () => (new FilePickerSaveOptions
         {
             Title = saveLabel,
             SuggestedFileName = "scan-issues.txt",
             DefaultExtension = "txt",
             FileTypeChoices = [new FilePickerFileType(saveLabel) { Patterns = ["*.txt"] }]
         }, WriteReportAsync), localization.Get(AppUiKeys.ScanIssuesSaved),
-            localization.Get(AppUiKeys.ScanIssuesSaveFailed));
-
-        return dialog;
+            localization.Get(AppUiKeys.ScanIssuesSaveFailed), message => Feedback.Text = message);
 
         async Task WriteReportAsync(Stream stream)
         {

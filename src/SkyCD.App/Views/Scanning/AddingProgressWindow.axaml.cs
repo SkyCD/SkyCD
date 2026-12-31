@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Notify.NET.Abstractions;
 using Notify.NET.Extensions;
+using SkyCD.Presentation.Localization;
+using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
 
@@ -70,6 +74,43 @@ public partial class AddingProgressWindow : Window
         ClearTaskbarProgress();
 
         base.OnClosed(e);
+    }
+
+    internal void CompleteOperation(AddingProgressDialogViewModel progress, IReadOnlyList<ScanIssue> scanIssues)
+    {
+        progress.FlushPendingReports();
+        progress.FinishCancellation();
+        ClearTaskbarProgress();
+
+        if (scanIssues.Count > 0 && IsVisible)
+        {
+            var localization = LocalizationService.Current;
+            ProgressBody.Children.Remove(OperationLog);
+            var results = new TabControl
+            {
+                Items =
+                {
+                    new TabItem
+                    {
+                        Header = localization.Get(AppUiKeys.ScanIssues),
+                        Content = new ScanIssuesSummary(this, scanIssues)
+                    },
+                    new TabItem { Header = localization.Get(AppUiKeys.ErrorLog), Content = OperationLog }
+                },
+                SelectedIndex = 0
+            };
+            Grid.SetRow(results, 2);
+            ProgressBody.Children.Add(results);
+            progress.IsCloseMode = true;
+        }
+        else if (progress.HasErrors)
+        {
+            progress.IsCloseMode = true;
+        }
+        else
+        {
+            Close();
+        }
     }
 
     internal void ClearTaskbarProgress()

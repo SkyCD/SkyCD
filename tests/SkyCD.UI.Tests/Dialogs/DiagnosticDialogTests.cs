@@ -19,8 +19,12 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Plugins;
 using SkyCD.TestSupport;
+using SkyCD.UI.Controls.Diagnostics;
+using SkyCD.UI.Controls.Progress;
+using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -37,12 +41,10 @@ public sealed class DiagnosticDialogTests
         var openedUrls = new List<string>();
         var localization = LocalizationService.Current;
         using var output = new MemoryStream(Encoding.UTF8.GetBytes(new string('x', 8192)));
-        var window = pluginReport
+        var progress = new AddingProgressDialogViewModel();
+        Window window = pluginReport
             ? CreatePluginWindow(workspace.Root, openedUrls)
-            : ScanIssuesDialog.Create([
-                new(ScanIssueSeverity.Warning, "disc/file.txt", "Cannot read file"),
-                new(ScanIssueSeverity.Error, null, "Scan stopped")
-            ]);
+            : new AddingProgressWindow(_ => null) { DataContext = progress };
         TaskCompletionSource<IStorageFile?> picker = new();
         FilePickerSaveOptions? options = null;
         var provider = FilePickerTests.CreateProxy<IStorageProvider>((method, args) =>
@@ -59,11 +61,32 @@ public sealed class DiagnosticDialogTests
         {
             Dispatcher.UIThread.RunJobs();
             var saveLabel = pluginReport ? "Save diagnostics ZIP…" : localization.Get(AppUiKeys.ScanIssuesSaveAsText);
-            var expectedActions = pluginReport
-                ? new[] { "Review on GitHub…", saveLabel, "Find linked fixes", "Don't send" }
-                : new[] { saveLabel, localization.Get(UiKeys.Ok) };
-            Assert.Equal(expectedActions, window.FindControl<WrapPanel>("Actions")!.Children
-                .Cast<Button>().Select(button => button.Content));
+            if (window is AddingProgressWindow adding)
+            {
+                Assert.Null(adding.GetVisualDescendants().OfType<ScanIssuesSummary>().SingleOrDefault());
+                adding.CompleteOperation(progress, [
+                    new(ScanIssueSeverity.Warning, "disc/file.txt", "Cannot read file"),
+                    new(ScanIssueSeverity.Error, null, "Scan stopped")
+                ]);
+                Dispatcher.UIThread.RunJobs();
+                var tabs = Assert.Single(adding.GetVisualDescendants().OfType<TabControl>());
+                Assert.Equal(0, tabs.SelectedIndex);
+                Assert.IsType<ScanIssuesSummary>(Assert.IsType<TabItem>(tabs.SelectedItem).Content);
+                Assert.True(progress.IsCloseMode);
+                Assert.True(adding.IsVisible);
+                Assert.Single(adding.GetVisualDescendants().OfType<ProgressBar>());
+                tabs.SelectedIndex = 1;
+                Dispatcher.UIThread.RunJobs();
+                Assert.Single(adding.GetVisualDescendants().OfType<OperationLogViewer>());
+                tabs.SelectedIndex = 0;
+                Dispatcher.UIThread.RunJobs();
+            }
+            else
+            {
+                Assert.Equal(new[] { "Review on GitHub…", saveLabel, "Find linked fixes", "Don't send" },
+                    window.FindControl<WrapPanel>("Actions")!.Children.Cast<Button>().Select(button => button.Content));
+            }
+
             var save = FindButton(window, saveLabel);
             var feedback = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Feedback");
             Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(feedback));
@@ -107,7 +130,7 @@ public sealed class DiagnosticDialogTests
             else
             {
                 var list = Assert.Single(window.GetVisualDescendants().OfType<ListBox>());
-                Assert.Equal(window.Title, AutomationProperties.GetName(list));
+                Assert.Equal(localization.Get(AppUiKeys.ScanIssues), AutomationProperties.GetName(list));
                 Assert.Equal(SelectionMode.Multiple, list.SelectionMode);
                 list.SelectedItems!.Add(list.Items[0]);
                 list.SelectedItems.Add(list.Items[1]);
@@ -211,7 +234,7 @@ public sealed class DiagnosticDialogTests
         void AssertField(string key, string? expected) => Assert.Equal(expected, values[localization.Get(key)]);
     }
 
-    private static DiagnosticDialogWindow CreatePluginWindow(string directory, List<string> openedUrls) =>
+    private static DiagnosticDialog CreatePluginWindow(string directory, List<string> openedUrls) =>
         PluginErrorDialog.Create(PluginFailure.Create(typeof(DiagnosticDialogTests), "menu", new IOException("private-test-value")),
             false, directory, openedUrls.Add);
 

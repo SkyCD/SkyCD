@@ -47,7 +47,7 @@
             only the error log scrolls inside its own border, so a long log never moves the
             statistics, the progress bar or the footer.
         -->
-        <Grid Grid.Row="0"
+        <Grid x:Name="ProgressBody" Grid.Row="0"
           RowDefinitions="Auto,Auto,*"
           RowSpacing="{DynamicResource SkySpaceSm}">
             <!-- Grouped statistics with right-aligned values -->

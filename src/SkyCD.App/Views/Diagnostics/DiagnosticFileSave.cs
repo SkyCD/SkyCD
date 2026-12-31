@@ -3,31 +3,15 @@ using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using SkyCD.UI.Dialogs;
 
 namespace SkyCD.App.Views;
 
-internal sealed partial class DiagnosticDialogWindow : Window
+internal static class DiagnosticFileSave
 {
-    internal DiagnosticDialogWindow(string title, string heading, string introduction, Control details,
-        params Button[] actions)
-    {
-        InitializeComponent();
-        Title = title;
-        Heading.Text = heading;
-        Introduction.Text = introduction;
-        Details.Content = details;
-        foreach (var action in actions)
-        {
-            action.Classes.Add("text-action");
-            Actions.Children.Add(action);
-        }
-    }
-
-    internal void ShowFeedback(string message) => Feedback.Text = message;
-
-    internal void ConfigureSave(Button button,
+    internal static void Configure(Window owner, Button button,
         Func<(FilePickerSaveOptions Options, Func<Stream, Task> Write)> createExport,
-        string saved, string failed)
+        string saved, string failed, Action<string> showFeedback)
     {
         button.Click += async (_, _) =>
         {
@@ -35,7 +19,7 @@ internal sealed partial class DiagnosticDialogWindow : Window
             try
             {
                 var (options, write) = createExport();
-                using (var file = await StorageProvider.SaveFilePickerAsync(options))
+                using (var file = await ModalStoragePicker.SaveFileAsync(owner, options))
                 {
                     if (file is null)
                     {
@@ -47,11 +31,11 @@ internal sealed partial class DiagnosticDialogWindow : Window
                     await write(stream);
                 }
 
-                ShowFeedback(saved);
+                showFeedback(saved);
             }
             catch (Exception)
             {
-                ShowFeedback(failed);
+                showFeedback(failed);
             }
             finally
             {

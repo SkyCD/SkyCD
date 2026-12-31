@@ -9,6 +9,8 @@ using Avalonia.Platform.Storage;
 using SkyCD.Core.Localization;
 using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Plugins;
+using SkyCD.UI.Controls.Diagnostics;
+using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
@@ -16,12 +18,12 @@ namespace SkyCD.App.Views;
 /// <summary>Explicit review and consent before opening the public report submission form.</summary>
 internal static class PluginErrorDialog
 {
-    internal static DiagnosticDialogWindow Create(PluginFailure failure, bool duringStartup) =>
+    internal static DiagnosticDialog Create(PluginFailure failure, bool duringStartup) =>
         Create(failure, duringStartup, Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "Diagnostics"),
             url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }));
 
-    internal static DiagnosticDialogWindow Create(PluginFailure failure, bool duringStartup, string diagnosticsDirectory,
+    internal static DiagnosticDialog Create(PluginFailure failure, bool duringStartup, string diagnosticsDirectory,
         Action<string> openUrl)
     {
         var localization = LocalizationService.Current;
@@ -43,7 +45,7 @@ internal static class PluginErrorDialog
         var details = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { preview, follow } };
         Grid.SetRow(follow, 1);
         details[!Grid.RowSpacingProperty] = new DynamicResourceExtension("SkySpaceSm");
-        var dialog = new DiagnosticDialogWindow("A plugin stopped working", message,
+        var dialog = new DiagnosticDialog("A plugin stopped working", message,
             "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing. Subscribe to the resulting issue on GitHub for fix notifications.",
             details, send, save, fixes, close);
         close.Click += (_, _) => dialog.Close();
@@ -72,13 +74,13 @@ internal static class PluginErrorDialog
             send.IsEnabled = save.IsEnabled = fixes.IsEnabled = true;
             send.Click += (_, _) => Open(report.ReviewUrl);
             fixes.Click += (_, _) => Open(report.FixesUrl);
-            dialog.ConfigureSave(save, () => (new FilePickerSaveOptions
+            DiagnosticFileSave.Configure(dialog, save, () => (new FilePickerSaveOptions
             {
                 Title = "Save safe plugin diagnostics",
                 SuggestedFileName = $"skycd-report-{report.ReportId}.zip",
                 DefaultExtension = "zip"
             }, report.WritePackageAsync), "Diagnostics saved.",
-                "Could not save diagnostics. You can retry or close this dialog.");
+                "Could not save diagnostics. You can retry or close this dialog.", dialog.ShowFeedback);
         }
         catch (Exception)
         {
