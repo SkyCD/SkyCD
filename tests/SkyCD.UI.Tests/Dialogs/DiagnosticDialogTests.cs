@@ -69,10 +69,12 @@ public sealed class DiagnosticDialogTests
                 var originalProgress = Assert.Single(adding.GetVisualDescendants().OfType<ProgressBar>());
                 var exportButton = adding.FindControl<Button>("SaveScanIssues")!;
                 Assert.False(exportButton.IsEffectivelyVisible);
-                adding.CompleteOperation(progress, [
-                    new(ScanIssueSeverity.Warning, "disc/file.txt", "Cannot read file"),
-                    new(ScanIssueSeverity.Error, null, "Scan stopped")
-                ]);
+                adding.CompleteOperation(
+                    progress: progress,
+                    scanIssues: [
+                        new(Severity: ScanIssueSeverity.Warning, ItemPath: "disc/file.txt", Message: "Cannot read file"),
+                        new(Severity: ScanIssueSeverity.Error, ItemPath: null, Message: "Scan stopped")
+                    ]);
                 Dispatcher.UIThread.RunJobs();
                 Assert.True(progress.IsCloseMode);
                 Assert.True(adding.IsVisible);
@@ -265,8 +267,12 @@ public sealed class DiagnosticDialogTests
     private static DiagnosticDialog CreatePluginWindow(string directory, List<string> openedUrls)
     {
         var window = PluginErrorDialog.Create(
-            PluginFailure.Create(typeof(DiagnosticDialogTests), "menu", new IOException("private-test-value")),
-            false, directory);
+            failure: PluginFailure.Create(
+                pluginType: typeof(DiagnosticDialogTests),
+                operation: "menu",
+                exception: new IOException("private-test-value")),
+            duringStartup: false,
+            diagnosticsDirectory: directory);
         Func<Uri, Task<bool>> launcher = uri =>
         {
             openedUrls.Add(uri.AbsoluteUri);
