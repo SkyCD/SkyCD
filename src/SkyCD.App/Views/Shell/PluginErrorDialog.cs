@@ -1,4 +1,5 @@
 using System;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using Avalonia;
@@ -23,17 +24,19 @@ internal static class PluginErrorDialog
     internal static DiagnosticDialogWindow Create(PluginFailure failure, bool duringStartup, string diagnosticsDirectory,
         Action<string> openUrl)
     {
-        var preview = new PluginReportPreview();
+        var localization = LocalizationService.Current;
+        var rows = new ObservableCollection<DiagnosticDetail>();
+        var preview = new DiagnosticDetailsView(localization.Get(AppUiKeys.PluginReportTitle), rows);
         var follow = new CheckBox { Content = "Include interest in future fixes (optional)" };
         var send = new Button { Content = "Review on GitHub…", IsEnabled = false };
         var save = new Button { Content = "Save diagnostics ZIP…", IsEnabled = false };
         var fixes = new Button { Content = "Find linked fixes", IsEnabled = false };
         var close = new Button { Content = "Don't send", IsCancel = true };
-        var message = LocalizationService.Current.FindPluginFailureTranslation(failure)
+        var message = localization.FindPluginFailureTranslation(failure)
             ?? "The plugin could not complete the operation.";
         if (duringStartup)
         {
-            message = LocalizationService.Current.Format(AppUiKeys.PluginStartupFailure, failure.PluginId,
+            message = localization.Format(AppUiKeys.PluginStartupFailure, failure.PluginId,
                 failure.Operation == "media-settings" ? failure.Reason ?? message : message);
         }
 
@@ -48,11 +51,23 @@ internal static class PluginErrorDialog
         try
         {
             var report = PluginErrorReport.Create(failure, diagnosticsDirectory);
-            preview.ShowReport(report);
+            AddField(AppUiKeys.PluginReportName, failure.PluginName);
+            AddField(AppUiKeys.PluginVersionLabel, failure.PluginVersion);
+            AddField(AppUiKeys.PluginReportOperation, failure.Operation);
+            AddField(AppUiKeys.PluginReportErrorType, failure.ExceptionType);
+            AddField(AppUiKeys.PluginReportHostVersion, report.HostVersion);
+            AddField(AppUiKeys.PluginReportId, report.ReportId.ToString());
+            AddField(AppUiKeys.PluginReportInstallationId, report.InstallationId.ToString());
+            AddField(AppUiKeys.PluginIdentityLabel, failure.PluginId);
+            AddField(AppUiKeys.PluginReportIdentityHash, failure.PluginIdentity);
+            AddField(AppUiKeys.PluginReportFingerprint, failure.Fingerprint);
+            AddField(AppUiKeys.PluginReportFormatVersion, report.SchemaVersion.ToString());
+            AddField(AppUiKeys.PluginReportFollowFixes, FollowFixesText(report.FollowFixes));
+            var followFixesRow = rows.Count - 1;
             follow.IsCheckedChanged += (_, _) =>
             {
                 report = report with { FollowFixes = follow.IsChecked == true };
-                preview.ShowFollowFixes(report.FollowFixes);
+                rows[followFixesRow] = rows[followFixesRow] with { Value = FollowFixesText(report.FollowFixes) };
             };
             send.IsEnabled = save.IsEnabled = fixes.IsEnabled = true;
             send.Click += (_, _) => Open(report.ReviewUrl);
@@ -71,6 +86,10 @@ internal static class PluginErrorDialog
         }
 
         return dialog;
+
+        void AddField(string key, string value) => rows.Add(new DiagnosticDetail(localization.Get(key), value));
+
+        string FollowFixesText(bool value) => localization.Get(value ? UiKeys.Yes : UiKeys.No);
 
         void Open(string url)
         {

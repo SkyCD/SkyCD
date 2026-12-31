@@ -109,6 +109,12 @@ public sealed class DiagnosticDialogTests
                 var list = Assert.Single(window.GetVisualDescendants().OfType<ListBox>());
                 Assert.Equal(window.Title, AutomationProperties.GetName(list));
                 Assert.Equal(SelectionMode.Multiple, list.SelectionMode);
+                list.SelectedItems!.Add(list.Items[0]);
+                list.SelectedItems.Add(list.Items[1]);
+                Assert.Equal(2, list.SelectedItems.Count);
+                var rows = list.GetVisualDescendants().OfType<ListBoxItem>().ToArray();
+                Assert.Equal(2, rows.Length);
+                Assert.All(rows, row => Assert.True(row.IsSelected));
                 Assert.Equal(
                     $"[{localization.Get(AppUiKeys.ScanIssueWarning)}] disc/file.txt — Cannot read file{Environment.NewLine}" +
                     $"[{localization.Get(AppUiKeys.ScanIssueError)}] Scan stopped{Environment.NewLine}",
@@ -145,14 +151,14 @@ public sealed class DiagnosticDialogTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var preview = Assert.IsType<PluginReportPreview>(
-                window.GetVisualDescendants().Single(control => control is PluginReportPreview));
-            Assert.True(preview.FindControl<ScrollViewer>("ReportScroll")!.Focus());
+            var preview = Assert.Single(window.GetVisualDescendants().OfType<DiagnosticDetailsView>());
+            Assert.True(Assert.Single(preview.GetVisualDescendants().OfType<ScrollViewer>()).Focus());
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Assert.Empty(openedUrls);
 
             var follow = Assert.Single(window.GetVisualDescendants().OfType<CheckBox>());
             follow.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
             Assert.Empty(openedUrls);
 
             Click(FindButton(window, "Review on GitHub…"));
@@ -183,7 +189,7 @@ public sealed class DiagnosticDialogTests
         Assert.Equal(followFixes, report.GetProperty("FollowFixes").GetBoolean());
 
         var localization = LocalizationService.Current;
-        var values = window.GetVisualDescendants().OfType<PluginReportPreview>().Single()
+        var values = window.GetVisualDescendants().OfType<DiagnosticDetailsView>().Single()
             .GetVisualDescendants().OfType<SelectableTextBlock>()
             .ToDictionary(value => Assert.IsType<TextBlock>(AutomationProperties.GetLabeledBy(value)).Text!,
                 value => value.Text);

@@ -3,9 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Platform.Storage;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Scanning;
@@ -22,14 +20,8 @@ internal static class ScanIssuesDialog
 
         var localization = LocalizationService.Current;
         var title = localization.Get(AppUiKeys.ScanIssues);
-        var lines = issues.Select(FormatIssue).ToArray();
-        var list = new ListBox
-        {
-            ItemsSource = lines,
-            SelectionMode = SelectionMode.Multiple
-        };
-        ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Auto);
-        AutomationProperties.SetName(list, title);
+        var rows = issues.Select(DescribeIssue).ToArray();
+        var details = new DiagnosticDetailsView(title, rows, selectRows: true);
         var ok = new Button
         {
             Content = localization.Get(UiKeys.Ok),
@@ -39,7 +31,7 @@ internal static class ScanIssuesDialog
         var saveLabel = localization.Get(AppUiKeys.ScanIssuesSaveAsText);
         var save = new Button { Content = saveLabel };
         var dialog = new DiagnosticDialogWindow(title, title, localization.Get(AppUiKeys.ScanIssuesIntro),
-            list, save, ok);
+            details, save, ok);
         ok.Click += (_, _) => dialog.Close();
 
         dialog.ConfigureSave(save, () => (new FilePickerSaveOptions
@@ -56,21 +48,22 @@ internal static class ScanIssuesDialog
         async Task WriteReportAsync(Stream stream)
         {
             await using var writer = new StreamWriter(stream, leaveOpen: true);
-            foreach (var line in lines)
+            foreach (var row in rows)
             {
-                await writer.WriteLineAsync(line);
+                await writer.WriteLineAsync($"[{row.Label}] {row.Value}");
             }
         }
     }
 
-    private static string FormatIssue(ScanIssue issue)
+    private static DiagnosticDetail DescribeIssue(ScanIssue issue)
     {
         var localization = LocalizationService.Current;
         var severity = localization.Get(issue.Severity == ScanIssueSeverity.Warning
             ? AppUiKeys.ScanIssueWarning
             : AppUiKeys.ScanIssueError);
-        return string.IsNullOrWhiteSpace(issue.ItemPath)
-            ? $"[{severity}] {issue.Message}"
-            : $"[{severity}] {issue.ItemPath} — {issue.Message}";
+        var message = string.IsNullOrWhiteSpace(issue.ItemPath)
+            ? issue.Message
+            : $"{issue.ItemPath} — {issue.Message}";
+        return new DiagnosticDetail(severity, message);
     }
 }
