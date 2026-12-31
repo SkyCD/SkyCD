@@ -4,9 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Input;
 using Microsoft.Extensions.Logging;
 using SkyCD.UI.Components.VirtualFileDragDrop;
 using SkyCD.UI.Components.VirtualFileDragDrop.Events;
@@ -38,27 +35,24 @@ public partial class MainWindow
             ? DownloadDroppedFileAsync(item.File, request.Stream, request.CancellationToken)
             : null;
 
-        var behavior = new VirtualFileDragBehavior<CatalogDocument>(this, MainBrowserItemsView, ResolveInternetDragItem);
-        behavior.DragRequested += OnInternetFileDragRequested;
+        MainBrowserItemsView.VirtualFileDragRequested += OnInternetFileDragRequested;
     }
 
-    private static CatalogDocument? ResolveInternetDragItem(PointerPressedEventArgs press) =>
-        FindAncestor<ListBoxItem>(press.Source as Visual)?.DataContext is CatalogDocument { Type: CatalogDocumentType.File } document
-            ? document
-            : null;
-
-    private void OnInternetFileDragRequested(object? sender, VirtualFileDragRequestedEventArgs<CatalogDocument> request)
+    private void OnInternetFileDragRequested(object? sender, VirtualFileDragRequestedEventArgs<object> request)
     {
         _ = RunUiActionAsync(async () =>
         {
-            if (ResolveInternetDownload(request.Item.Id) is not { } file)
+            if (request.Item is not CatalogDocument { Type: CatalogDocumentType.File } document ||
+                ResolveInternetDownload(document.Id) is not { } file)
+            {
                 return;
+            }
 
             try
             {
                 await request.AcceptAsync(
                     cancellationToken => CheckInternetFileAvailabilityAsync(file, cancellationToken),
-                    () => internetFileDrag.StartAsync(this, request.Press, new InternetSourceDragItem(request.Item.Id, file)));
+                    () => internetFileDrag.StartAsync(this, request.Press, new InternetSourceDragItem(document.Id, file)));
             }
             catch (InvalidVirtualFileNameException ex)
             {
