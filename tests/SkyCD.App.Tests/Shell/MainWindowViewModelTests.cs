@@ -1184,33 +1184,6 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void AddImportedItem_AddsVisibleItemAndMarksDocumentDirty()
-    {
-        var vm = CreateViewModel();
-        var originalCount = vm.BrowserItems.Count;
-
-        vm.AddImportedItem("Imported Folder");
-
-        Assert.Equal(originalCount + 1, vm.BrowserItems.Count);
-        Assert.Contains(vm.BrowserItems, item => item.Name == "Imported Folder");
-        Assert.True(vm.IsDirtyDocument);
-        Assert.Equal("Imported Folder", vm.SelectedBrowserItem?.Name);
-    }
-
-    [Fact]
-    public void AddImportedItem_LeavesNewFolderSizeUnknown()
-    {
-        var vm = CreateViewModel();
-        vm.SelectedTreeNode = vm.TreeNodes.Single();
-
-        vm.AddImportedItem("Imported Folder");
-
-        var imported = Assert.Single(vm.BrowserItems, item => item.Name == "Imported Folder");
-        Assert.False(imported.HasKnownSize);
-        Assert.Equal(string.Empty, imported.DisplaySize);
-    }
-
-    [Fact]
     public async Task DeleteCommand_InMemoryCatalog_RecalculatesAncestorSizes()
     {
         var vm = CreateViewModel();

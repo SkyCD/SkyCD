@@ -15,6 +15,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Notify.NET.Abstractions;
 using SkyCD.App.Views;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
@@ -32,6 +33,50 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class AddingProgressWindowLayoutTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ProgressWindow_ReportsToShellAndReleasesItOnFinishOrClose(bool finishBeforeClosing)
+    {
+        var shellProgress = new RecordingTaskbarProgress();
+        var viewModel = CreateViewModel();
+        viewModel.ReportOverall(null);
+        viewModel.FlushPendingReports();
+        var window = new AddingProgressWindow(_ => shellProgress) { DataContext = viewModel };
+
+        Assert.Null(shellProgress.State);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            Assert.Equal(TaskbarProgressState.Indeterminate, shellProgress.State);
+
+            viewModel.ReportOverall(42);
+            viewModel.FlushPendingReports();
+
+            Assert.Equal(TaskbarProgressState.Normal, shellProgress.State);
+            Assert.Equal((42UL, 100UL), shellProgress.Progress);
+
+            if (finishBeforeClosing)
+            {
+                window.ClearTaskbarProgress();
+                viewModel.ReportOverall(null);
+                viewModel.FlushPendingReports();
+
+                Assert.Equal(TaskbarProgressState.None, shellProgress.State);
+            }
+        }
+        finally
+        {
+            viewModel.FinishCancellation();
+            window.Close();
+        }
+
+        Assert.Equal(TaskbarProgressState.None, shellProgress.State);
+        Assert.Equal(1, shellProgress.DisposeCount);
+    }
+
     [AvaloniaFact]
     public async Task ProgressWindow_ExposesProgressAndSeverityWithLocalizedAnnouncements()
     {
@@ -446,11 +491,7 @@ public sealed class AddingProgressWindowLayoutTests
 
     private static AddingProgressDialogViewModel CreateViewModel()
     {
-        var viewModel = new AddingProgressDialogViewModel
-        {
-            CanCancel = true,
-            SourceKind = AddingProgressSourceKind.Folder
-        };
+        var viewModel = new AddingProgressDialogViewModel { CanCancel = true };
         viewModel.ReportStage("Reading source file...", stagePercentage: 25, overallPercentage: 25);
         viewModel.ReportLog(OperationLogLevel.ItemProcessed, "Processed item", itemPath: "/source/item");
         return viewModel;
@@ -491,4 +532,32 @@ public sealed class AddingProgressWindowLayoutTests
 
     private static double BottomRelativeTo(Visual visual, Visual ancestor) =>
         visual.TranslatePoint(default, ancestor)!.Value.Y + visual.Bounds.Height;
+
+    private sealed class RecordingTaskbarProgress : ITaskbarProgressService
+    {
+        public int DisposeCount { get; private set; }
+        public bool IsSupported => true;
+        public (ulong Completed, ulong Total) Progress { get; private set; }
+        public TaskbarProgressState? State { get; private set; }
+
+        public void Dispose()
+        {
+            DisposeCount++;
+            State = TaskbarProgressState.None;
+        }
+
+        public void SetProgress(ulong completed, ulong total)
+        {
+            Progress = (completed, total);
+            State = TaskbarProgressState.Normal;
+        }
+
+        public void SetProgress(double fraction) => SetProgress((ulong)(fraction * 100), 100);
+
+        public void SetState(TaskbarProgressState state) => State = state;
+
+        public void SetWindow(IntPtr windowHandle)
+        {
+        }
+    }
 }
