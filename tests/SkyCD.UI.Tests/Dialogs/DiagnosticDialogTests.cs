@@ -262,9 +262,20 @@ public sealed class DiagnosticDialogTests
         void AssertField(string key, string? expected) => Assert.Equal(expected, values[localization.Get(key)]);
     }
 
-    private static DiagnosticDialog CreatePluginWindow(string directory, List<string> openedUrls) =>
-        PluginErrorDialog.Create(PluginFailure.Create(typeof(DiagnosticDialogTests), "menu", new IOException("private-test-value")),
-            false, directory, openedUrls.Add);
+    private static DiagnosticDialog CreatePluginWindow(string directory, List<string> openedUrls)
+    {
+        var window = PluginErrorDialog.Create(
+            PluginFailure.Create(typeof(DiagnosticDialogTests), "menu", new IOException("private-test-value")),
+            false, directory);
+        Func<Uri, Task<bool>> launcher = uri =>
+        {
+            openedUrls.Add(uri.AbsoluteUri);
+            return Task.FromResult(true);
+        };
+        typeof(DiagnosticDialog).GetField("launchUriAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(window, launcher);
+        return window;
+    }
 
     private static Button FindButton(Window window, string label) =>
         window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, label));

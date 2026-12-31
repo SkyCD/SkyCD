@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
 
@@ -35,14 +34,8 @@ public sealed record PluginErrorReport(int SchemaVersion, Guid ReportId, Guid In
 
     public string ToJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
 
-    [JsonIgnore]
-    public string ReviewUrl => "https://github.com/SkyCD/SkyCD/issues/new?title=" +
-        Uri.EscapeDataString($"Plugin failure {Failure.Fingerprint}") + "&body=" +
-        Uri.EscapeDataString("Reviewed diagnostics (please avoid adding private information):\n```json\n" + ToJson() + "\n```");
-
-    [JsonIgnore]
-    public string FixesUrl => "https://github.com/SkyCD/SkyCD/issues?q=" +
-        Uri.EscapeDataString(Failure.Fingerprint);
+    internal string ToIssueBody() =>
+        "Reviewed diagnostics (please avoid adding private information):\n```json\n" + ToJson() + "\n```";
 
     public async Task WritePackageAsync(Stream destination)
     {

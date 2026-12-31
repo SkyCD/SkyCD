@@ -1,13 +1,11 @@
 using System;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Platform.Storage;
-using CommunityToolkit.Mvvm.Input;
 using SkyCD.Core.Localization;
 using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Plugins;
@@ -20,13 +18,13 @@ namespace SkyCD.App.Views;
 /// <summary>Explicit review and consent before opening the public report submission form.</summary>
 internal static class PluginErrorDialog
 {
+    private static readonly Uri ReportRepository = new("https://github.com/SkyCD/SkyCD");
+
     internal static DiagnosticDialog Create(PluginFailure failure, bool duringStartup) =>
         Create(failure, duringStartup, Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "Diagnostics"),
-            url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }));
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "Diagnostics"));
 
-    internal static DiagnosticDialog Create(PluginFailure failure, bool duringStartup, string diagnosticsDirectory,
-        Action<string> openUrl)
+    internal static DiagnosticDialog Create(PluginFailure failure, bool duringStartup, string diagnosticsDirectory)
     {
         var localization = LocalizationService.Current;
         var rows = new ObservableCollection<DiagnosticDetail>();
@@ -69,12 +67,16 @@ internal static class PluginErrorDialog
             };
             actions = actions with
             {
-                Review = new("Review on GitHub…",
-                    new RelayCommand<DiagnosticDialog>(dialog => Open(dialog!, report.ReviewUrl))),
-                Save = new("Save diagnostics ZIP…",
-                    new AsyncRelayCommand<DiagnosticDialog>(dialog => SaveReportAsync(dialog!, report))),
-                FindRelated = new("Find linked fixes",
-                    new RelayCommand<DiagnosticDialog>(dialog => Open(dialog!, report.FixesUrl)))
+                Repository = new(ReportRepository, $"Plugin failure {failure.Fingerprint}", () => report.ToIssueBody(),
+                    failure.Fingerprint, ReviewText: "Review on GitHub…", FindRelatedText: "Find linked fixes",
+                    LaunchFailedText: "Could not open your browser. Save the diagnostics package instead."),
+                Export = new(new FilePickerSaveOptions
+                {
+                    Title = "Save safe plugin diagnostics",
+                    SuggestedFileName = $"skycd-report-{report.ReportId}.zip",
+                    DefaultExtension = "zip"
+                }, () => CreatePackageAsync(report), Text: "Save diagnostics ZIP…",
+                    FailedText: "Could not save diagnostics. You can retry or close this dialog.")
             };
         }
         catch (Exception)
@@ -96,26 +98,12 @@ internal static class PluginErrorDialog
         void AddField(string key, string value) => rows.Add(new DiagnosticDetail(localization.Get(key), value));
 
         string FollowFixesText(bool value) => localization.Get(value ? UiKeys.Yes : UiKeys.No);
-
-        void Open(DiagnosticDialog owner, string url)
-        {
-            try
-            {
-                openUrl(url);
-            }
-            catch (Exception)
-            {
-                owner.ShowFeedback("Could not open your browser. Save the diagnostics package instead.");
-            }
-        }
     }
 
-    private static Task SaveReportAsync(DiagnosticDialog owner, PluginErrorReport report) =>
-        DiagnosticFileSave.SaveAsync(owner, new FilePickerSaveOptions
-        {
-            Title = "Save safe plugin diagnostics",
-            SuggestedFileName = $"skycd-report-{report.ReportId}.zip",
-            DefaultExtension = "zip"
-        }, report.WritePackageAsync, "Diagnostics saved.",
-            "Could not save diagnostics. You can retry or close this dialog.", owner.ShowFeedback);
+    private static async Task<ReadOnlyMemory<byte>> CreatePackageAsync(PluginErrorReport report)
+    {
+        using var buffer = new MemoryStream();
+        await report.WritePackageAsync(buffer);
+        return buffer.ToArray();
+    }
 }

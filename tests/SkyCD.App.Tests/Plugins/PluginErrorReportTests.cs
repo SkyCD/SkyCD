@@ -33,9 +33,8 @@ public sealed class PluginErrorReportTests
         Assert.DoesNotContain("Catalog A", report.ToJson());
         Assert.DoesNotContain(nameof(PluginFailure.TranslationArguments), report.ToJson());
         Assert.DoesNotContain(failure.TranslationKey, report.ToJson());
-        Assert.DoesNotContain(failure.TranslationKey, Uri.UnescapeDataString(report.ReviewUrl));
-        Assert.Contains(failure.Fingerprint, Uri.UnescapeDataString(report.ReviewUrl));
-        Assert.Contains(failure.Fingerprint, Uri.UnescapeDataString(report.FixesUrl));
+        Assert.DoesNotContain(failure.TranslationKey, report.ToIssueBody());
+        Assert.Contains(failure.Fingerprint, report.ToIssueBody());
         using var stream = new MemoryStream();
         await report.WritePackageAsync(stream);
         stream.Position = 0;
