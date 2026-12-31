@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Scanning;
 using SkyCD.UI.Localization;
@@ -20,14 +21,16 @@ internal static class ScanIssueExport
         var localization = LocalizationService.Current;
         var lines = issues.Select(FormatIssue).ToArray();
         var saveLabel = localization.Get(AppUiKeys.ScanIssuesSaveAsText);
-        DiagnosticFileSave.Configure(owner, button, () => (new FilePickerSaveOptions
+        var options = new FilePickerSaveOptions
         {
             Title = saveLabel,
             SuggestedFileName = "scan-issues.txt",
             DefaultExtension = "txt",
             FileTypeChoices = [new FilePickerFileType(saveLabel) { Patterns = ["*.txt"] }]
-        }, WriteReportAsync), localization.Get(AppUiKeys.ScanIssuesSaved),
-            localization.Get(AppUiKeys.ScanIssuesSaveFailed), showFeedback);
+        };
+        button.Command = new AsyncRelayCommand(() => DiagnosticFileSave.SaveAsync(owner, options,
+            WriteReportAsync, localization.Get(AppUiKeys.ScanIssuesSaved),
+            localization.Get(AppUiKeys.ScanIssuesSaveFailed), showFeedback));
 
         async Task WriteReportAsync(Stream stream)
         {

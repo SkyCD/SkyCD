@@ -2,10 +2,12 @@ using System;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Platform.Storage;
+using CommunityToolkit.Mvvm.Input;
 using SkyCD.Core.Localization;
 using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Plugins;
@@ -30,10 +32,6 @@ internal static class PluginErrorDialog
         var rows = new ObservableCollection<DiagnosticDetail>();
         var preview = new DiagnosticDetailsView(localization.Get(AppUiKeys.PluginReportTitle), rows);
         var follow = new CheckBox { Content = "Include interest in future fixes (optional)" };
-        var send = new Button { Content = "Review on GitHub…", IsEnabled = false };
-        var save = new Button { Content = "Save diagnostics ZIP…", IsEnabled = false };
-        var fixes = new Button { Content = "Find linked fixes", IsEnabled = false };
-        var close = new Button { Content = "Don't send", IsCancel = true };
         var message = localization.FindPluginFailureTranslation(failure)
             ?? "The plugin could not complete the operation.";
         if (duringStartup)
@@ -45,10 +43,8 @@ internal static class PluginErrorDialog
         var details = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { preview, follow } };
         Grid.SetRow(follow, 1);
         details[!Grid.RowSpacingProperty] = new DynamicResourceExtension("SkySpaceSm");
-        var dialog = new DiagnosticDialog("A plugin stopped working", message,
-            "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing. Subscribe to the resulting issue on GitHub for fix notifications.",
-            details, send, save, fixes, close);
-        close.Click += (_, _) => dialog.Close();
+        var actions = new DiagnosticDialogActions(CloseText: "Don't send");
+        string? feedback = null;
 
         try
         {
@@ -71,20 +67,28 @@ internal static class PluginErrorDialog
                 report = report with { FollowFixes = follow.IsChecked == true };
                 rows[followFixesRow] = rows[followFixesRow] with { Value = FollowFixesText(report.FollowFixes) };
             };
-            send.IsEnabled = save.IsEnabled = fixes.IsEnabled = true;
-            send.Click += (_, _) => Open(report.ReviewUrl);
-            fixes.Click += (_, _) => Open(report.FixesUrl);
-            DiagnosticFileSave.Configure(dialog, save, () => (new FilePickerSaveOptions
+            actions = actions with
             {
-                Title = "Save safe plugin diagnostics",
-                SuggestedFileName = $"skycd-report-{report.ReportId}.zip",
-                DefaultExtension = "zip"
-            }, report.WritePackageAsync), "Diagnostics saved.",
-                "Could not save diagnostics. You can retry or close this dialog.", dialog.ShowFeedback);
+                Review = new("Review on GitHub…",
+                    new RelayCommand<DiagnosticDialog>(dialog => Open(dialog!, report.ReviewUrl))),
+                Save = new("Save diagnostics ZIP…",
+                    new AsyncRelayCommand<DiagnosticDialog>(dialog => SaveReportAsync(dialog!, report))),
+                FindRelated = new("Find linked fixes",
+                    new RelayCommand<DiagnosticDialog>(dialog => Open(dialog!, report.FixesUrl)))
+            };
         }
         catch (Exception)
         {
-            dialog.ShowFeedback("Could not prepare diagnostics. Close this dialog and try again later.");
+            follow.IsEnabled = false;
+            feedback = "Could not prepare diagnostics. Close this dialog and try again later.";
+        }
+
+        var dialog = new DiagnosticDialog("A plugin stopped working", message,
+            "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing. Subscribe to the resulting issue on GitHub for fix notifications.",
+            details, actions);
+        if (feedback is not null)
+        {
+            dialog.ShowFeedback(feedback);
         }
 
         return dialog;
@@ -93,7 +97,7 @@ internal static class PluginErrorDialog
 
         string FollowFixesText(bool value) => localization.Get(value ? UiKeys.Yes : UiKeys.No);
 
-        void Open(string url)
+        void Open(DiagnosticDialog owner, string url)
         {
             try
             {
@@ -101,8 +105,17 @@ internal static class PluginErrorDialog
             }
             catch (Exception)
             {
-                dialog.ShowFeedback("Could not open your browser. Save the diagnostics package instead.");
+                owner.ShowFeedback("Could not open your browser. Save the diagnostics package instead.");
             }
         }
     }
+
+    private static Task SaveReportAsync(DiagnosticDialog owner, PluginErrorReport report) =>
+        DiagnosticFileSave.SaveAsync(owner, new FilePickerSaveOptions
+        {
+            Title = "Save safe plugin diagnostics",
+            SuggestedFileName = $"skycd-report-{report.ReportId}.zip",
+            DefaultExtension = "zip"
+        }, report.WritePackageAsync, "Diagnostics saved.",
+            "Could not save diagnostics. You can retry or close this dialog.", owner.ShowFeedback);
 }

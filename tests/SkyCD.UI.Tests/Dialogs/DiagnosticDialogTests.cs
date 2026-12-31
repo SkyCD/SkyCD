@@ -9,11 +9,12 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -98,11 +99,11 @@ public sealed class DiagnosticDialogTests
             Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(feedback));
 
             Click(save);
-            Assert.False(save.IsEnabled);
+            Assert.False(save.IsEffectivelyEnabled);
             Assert.Equal(pluginReport ? "zip" : "txt", options?.DefaultExtension);
             picker.SetResult(null);
             Dispatcher.UIThread.RunJobs();
-            Assert.True(save.IsEnabled);
+            Assert.True(save.IsEffectivelyEnabled);
             Assert.True(string.IsNullOrEmpty(feedback.Text));
 
             picker = new();
@@ -120,7 +121,7 @@ public sealed class DiagnosticDialogTests
                 return null;
             }));
             Dispatcher.UIThread.RunJobs();
-            Assert.True(save.IsEnabled);
+            Assert.True(save.IsEffectivelyEnabled);
             Assert.True(fileDisposed);
             Assert.Equal(pluginReport ? "Diagnostics saved." : localization.Get(AppUiKeys.ScanIssuesSaved),
                 feedback.Text);
@@ -150,7 +151,7 @@ public sealed class DiagnosticDialogTests
                 _ => throw new NotSupportedException(method.Name)
             }));
             Dispatcher.UIThread.RunJobs();
-            Assert.True(save.IsEnabled);
+            Assert.True(save.IsEffectivelyEnabled);
             Assert.Equal(pluginReport ? "Could not save diagnostics. You can retry or close this dialog." :
                 localization.Get(AppUiKeys.ScanIssuesSaveFailed), feedback.Text);
             Assert.Empty(openedUrls);
@@ -190,9 +191,39 @@ public sealed class DiagnosticDialogTests
             var jsonEnd = body.LastIndexOf("\n```", StringComparison.Ordinal);
             AssertReportPreview(window, body[jsonStart..jsonEnd], followFixes: true);
 
+            Click(FindButton(window, "Find linked fixes"));
+            Assert.Equal(2, openedUrls.Count);
+            Assert.StartsWith("https://github.com/SkyCD/SkyCD/issues?q=", openedUrls[1]);
+
             Click(FindButton(window, "Don't send"));
             Assert.False(window.IsVisible);
-            Assert.Single(openedUrls);
+            Assert.Equal(2, openedUrls.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ReportPreparationFailureLeavesOnlyDismissal()
+    {
+        using var workspace = new TestWorkspace();
+        var blockedDirectory = workspace.CreateFile("diagnostics", "This path already exists as a file.");
+        var openedUrls = new List<string>();
+        var window = CreatePluginWindow(blockedDirectory, openedUrls);
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var actions = window.FindControl<WrapPanel>("Actions")!.Children.OfType<Button>()
+                .Where(button => button.IsEffectivelyVisible);
+            var close = Assert.Single(actions);
+            Assert.Equal("Don't send", close.Content);
+            Assert.Contains("Could not prepare diagnostics", window.FindControl<TextBlock>("Feedback")!.Text);
+            Click(close);
+            Assert.False(window.IsVisible);
+            Assert.Empty(openedUrls);
         }
         finally
         {
@@ -238,7 +269,12 @@ public sealed class DiagnosticDialogTests
     private static Button FindButton(Window window, string label) =>
         window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, label));
 
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Button button)
+    {
+        var peer = ControlAutomationPeer.CreatePeerForElement(button);
+        Assert.IsAssignableFrom<IInvokeProvider>(peer.GetProvider<IInvokeProvider>()).Invoke();
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private sealed class FailingOutputStream : MemoryStream
     {

@@ -9,38 +9,28 @@ namespace SkyCD.App.Views;
 
 internal static class DiagnosticFileSave
 {
-    internal static void Configure(Window owner, Button button,
-        Func<(FilePickerSaveOptions Options, Func<Stream, Task> Write)> createExport,
+    internal static async Task SaveAsync(Window owner, FilePickerSaveOptions options, Func<Stream, Task> write,
         string saved, string failed, Action<string> showFeedback)
     {
-        button.Click += async (_, _) =>
+        try
         {
-            button.IsEnabled = false;
-            try
+            using (var file = await ModalStoragePicker.SaveFileAsync(owner, options))
             {
-                var (options, write) = createExport();
-                using (var file = await ModalStoragePicker.SaveFileAsync(owner, options))
+                if (file is null)
                 {
-                    if (file is null)
-                    {
-                        return;
-                    }
-
-                    await using var stream = await file.OpenWriteAsync();
-                    stream.SetLength(0);
-                    await write(stream);
+                    return;
                 }
 
-                showFeedback(saved);
+                await using var stream = await file.OpenWriteAsync();
+                stream.SetLength(0);
+                await write(stream);
             }
-            catch (Exception)
-            {
-                showFeedback(failed);
-            }
-            finally
-            {
-                button.IsEnabled = true;
-            }
-        };
+
+            showFeedback(saved);
+        }
+        catch (Exception)
+        {
+            showFeedback(failed);
+        }
     }
 }
