@@ -92,8 +92,9 @@ public sealed class DiagnosticDialogTests
             }
             else
             {
-                Assert.Equal(new[] { "Review on GitHub…", saveLabel, "Find linked fixes", "Don't send" },
-                    window.FindControl<WrapPanel>("Actions")!.Children.Cast<Button>().Select(button => button.Content));
+                Assert.Equal(new[] { "Open GitHub issue form…", saveLabel, "Don't send" },
+                    window.FindControl<WrapPanel>("Actions")!.Children.OfType<Button>()
+                        .Where(button => button.IsEffectivelyVisible).Select(button => button.Content));
             }
 
             var save = FindButton(window, saveLabel);
@@ -184,7 +185,7 @@ public sealed class DiagnosticDialogTests
             Dispatcher.UIThread.RunJobs();
             Assert.Empty(openedUrls);
 
-            Click(FindButton(window, "Review on GitHub…"));
+            Click(FindButton(window, "Open GitHub issue form…"));
             var draft = Assert.Single(openedUrls);
             Assert.StartsWith("https://github.com/SkyCD/SkyCD/issues/new?", draft);
             var body = Uri.UnescapeDataString(draft[(draft.IndexOf("&body=", StringComparison.Ordinal) + 6)..]);
@@ -193,13 +194,9 @@ public sealed class DiagnosticDialogTests
             var jsonEnd = body.LastIndexOf("\n```", StringComparison.Ordinal);
             AssertReportPreview(window, body[jsonStart..jsonEnd], followFixes: true);
 
-            Click(FindButton(window, "Find linked fixes"));
-            Assert.Equal(2, openedUrls.Count);
-            Assert.StartsWith("https://github.com/SkyCD/SkyCD/issues?q=", openedUrls[1]);
-
             Click(FindButton(window, "Don't send"));
             Assert.False(window.IsVisible);
-            Assert.Equal(2, openedUrls.Count);
+            Assert.Single(openedUrls);
         }
         finally
         {
