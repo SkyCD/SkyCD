@@ -1,13 +1,11 @@
 using System;
 using System.IO;
-using System.IO.Compression;
 using System.Text.Json;
-using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
 
 namespace SkyCD.App;
 
-/// <summary>The entire diagnostics package is this allowlisted JSON document.</summary>
+/// <summary>The plugin issue report contains allowlisted diagnostic metadata.</summary>
 public sealed record PluginErrorReport(int SchemaVersion, Guid ReportId, Guid InstallationId,
     PluginFailure Failure, string HostVersion)
 {
@@ -36,13 +34,4 @@ public sealed record PluginErrorReport(int SchemaVersion, Guid ReportId, Guid In
 
     internal string ToIssueBody() =>
         "Reviewed diagnostics (please avoid adding private information):\n```json\n" + ToJson() + "\n```";
-
-    public async Task WritePackageAsync(Stream destination)
-    {
-        using var archive = new ZipArchive(destination, ZipArchiveMode.Create, true);
-        var entry = archive.CreateEntry("report.json");
-        await using var stream = entry.Open();
-        await using var writer = new StreamWriter(stream);
-        await writer.WriteAsync(ToJson());
-    }
 }

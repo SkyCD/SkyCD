@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
-using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Localization;
 using SkyCD.TestSupport;
@@ -13,7 +11,7 @@ namespace SkyCD.App.Tests;
 public sealed class PluginErrorReportTests
 {
     [Fact]
-    public async Task PackageContainsOnlyReviewedMetadataAndPersistsAnonymousIdentity()
+    public void IssueReportContainsOnlyReviewedMetadataAndPersistsAnonymousIdentity()
     {
         using var workspace = new TestWorkspace();
         var directory = workspace.Root;
@@ -35,14 +33,6 @@ public sealed class PluginErrorReportTests
         Assert.DoesNotContain(failure.TranslationKey, report.ToJson());
         Assert.DoesNotContain(failure.TranslationKey, report.ToIssueBody());
         Assert.Contains(failure.Fingerprint, report.ToIssueBody());
-        using var stream = new MemoryStream();
-        await report.WritePackageAsync(stream);
-        stream.Position = 0;
-        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-        var entry = Assert.Single(archive.Entries);
-        Assert.Equal("report.json", entry.FullName);
-        using var reader = new StreamReader(entry.Open());
-        Assert.Equal(report.ToJson(), await reader.ReadToEndAsync());
     }
 
     [Fact]

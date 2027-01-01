@@ -1,7 +1,6 @@
 using System;
-using System.Collections.ObjectModel;
+using System.Collections.Generic;
 using System.IO;
-using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using SkyCD.Core.Localization;
 using SkyCD.Presentation.Localization;
@@ -24,8 +23,7 @@ internal static class PluginErrorDialog
     internal static DiagnosticDialog Create(PluginFailure failure, bool duringStartup, string diagnosticsDirectory)
     {
         var localization = LocalizationService.Current;
-        var rows = new ObservableCollection<DiagnosticDetail>();
-        var preview = new DiagnosticDetailsView(localization.Get(AppUiKeys.PluginReportTitle), rows);
+        var rows = new List<DiagnosticDetail>();
         var message = localization.FindPluginFailureTranslation(failure)
             ?? "The plugin could not complete the operation.";
         if (duringStartup)
@@ -36,7 +34,6 @@ internal static class PluginErrorDialog
 
         Func<string>? getIssueBody = null;
         FilePickerSaveOptions? pickerOptions = null;
-        Func<Task<ReadOnlyMemory<byte>>>? getReportAsync = null;
         string? feedback = null;
 
         try
@@ -60,10 +57,10 @@ internal static class PluginErrorDialog
                 DefaultExtension = "zip"
             };
             getIssueBody = () => report.ToIssueBody();
-            getReportAsync = () => CreatePackageAsync(report);
         }
         catch (Exception)
         {
+            rows.Clear();
             feedback = "Could not prepare diagnostics. Close this dialog and try again later.";
         }
 
@@ -71,17 +68,17 @@ internal static class PluginErrorDialog
             title: "A plugin stopped working",
             heading: message,
             introduction: "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing.",
-            details: preview,
+            details: rows,
             repositoryUrl: getIssueBody is null ? null : ReportRepository,
             issueTitle: $"Plugin failure {failure.Fingerprint}",
             getIssueBody: getIssueBody,
             pickerOptions: pickerOptions,
-            getReportAsync: getReportAsync,
             reviewText: "Open GitHub issue form…",
             saveText: "Save diagnostics ZIP…",
             closeText: "Don't send",
             launchFailedText: "Could not open your browser. Save the diagnostics package instead.",
-            saveFailedText: "Could not save diagnostics. You can retry or close this dialog.");
+            saveFailedText: "Could not save diagnostics. You can retry or close this dialog.",
+            detailsName: localization.Get(AppUiKeys.PluginReportTitle));
         if (feedback is not null)
         {
             dialog.ShowFeedback(feedback);
@@ -90,12 +87,5 @@ internal static class PluginErrorDialog
         return dialog;
 
         void AddField(string key, string value) => rows.Add(new DiagnosticDetail(localization.Get(key), value));
-    }
-
-    private static async Task<ReadOnlyMemory<byte>> CreatePackageAsync(PluginErrorReport report)
-    {
-        using var buffer = new MemoryStream();
-        await report.WritePackageAsync(buffer);
-        return buffer.ToArray();
     }
 }

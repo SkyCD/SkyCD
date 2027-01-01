@@ -135,7 +135,13 @@ public sealed class DiagnosticDialogTests
                 var entry = Assert.Single(archive.Entries);
                 Assert.Equal("report.json", entry.FullName);
                 using var reader = new StreamReader(entry.Open());
-                AssertReportPreview(window, await reader.ReadToEndAsync());
+                var exported = JsonSerializer.Deserialize<DiagnosticDetail[]>(await reader.ReadToEndAsync());
+                var preview = Assert.Single(window.GetVisualDescendants().OfType<DiagnosticDetailsView>());
+                var displayed = preview.GetVisualDescendants().OfType<SelectableTextBlock>()
+                    .Select(value => new DiagnosticDetail(
+                        Label: Assert.IsType<TextBlock>(AutomationProperties.GetLabeledBy(value)).Text!,
+                        Value: value.Text!));
+                Assert.Equal(displayed, exported);
             }
             else
             {
