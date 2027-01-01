@@ -1,4 +1,5 @@
 using System;
+using Notify.NET.Abstractions;
 
 namespace SkyCD.App;
 
@@ -13,7 +14,7 @@ internal sealed class TaskbarProgressThrottle
 
     private readonly TimeProvider clock;
     private DateTimeOffset lastReportAt = DateTimeOffset.MinValue;
-    private TaskbarProgressState lastState = TaskbarProgressState.NoProgress;
+    private TaskbarProgressState lastState = TaskbarProgressState.None;
     private ulong lastCompleted;
     private bool hasReported;
 

@@ -2,19 +2,31 @@ using System;
 using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Notify.NET.Abstractions;
+using Notify.NET.Extensions;
 using SkyCD.Presentation.ViewModels;
 
 namespace SkyCD.App.Views;
 
 public partial class AddingProgressWindow : Window
 {
+    private const string DesktopFileId = "SkyCD.App.desktop";
+
+    private readonly Func<Window, ITaskbarProgressService?> createTaskbarProgress;
     private AddingProgressDialogViewModel? subscribedProgressVm;
+    private ITaskbarProgressService? taskbarProgress;
     private readonly TaskbarProgressThrottle taskbarThrottle = new();
 
     public AddingProgressWindow()
+        : this(CreateTaskbarProgress)
     {
+    }
+
+    internal AddingProgressWindow(Func<Window, ITaskbarProgressService?> createTaskbarProgress)
+    {
+        this.createTaskbarProgress = createTaskbarProgress;
         InitializeComponent();
-        Opened += (_, _) => ReportTaskbarProgress();
+        Opened += (_, _) => StartTaskbarProgress();
         Closing += (_, e) =>
         {
             if (DataContext is AddingProgressDialogViewModel vm)
@@ -62,57 +74,32 @@ public partial class AddingProgressWindow : Window
 
     internal void ClearTaskbarProgress()
     {
+        var progress = taskbarProgress;
+        taskbarProgress = null;
+        progress?.Dispose();
+    }
+
+    private static ITaskbarProgressService? CreateTaskbarProgress(Window window)
+    {
+        var handle = IntPtr.Zero;
         if (OperatingSystem.IsWindows())
         {
-            WindowsTaskbarProgress.Clear(TaskbarWindowHandle);
-        }
-    }
-
-    private void OnProgressViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(AddingProgressDialogViewModel.OverallProgressValue)
-            or nameof(AddingProgressDialogViewModel.IsOverallIndeterminate))
-        {
-            ReportTaskbarProgress();
-        }
-    }
-
-    private void ReportTaskbarProgress()
-    {
-        if (!OperatingSystem.IsWindows() || subscribedProgressVm is null)
-        {
-            return;
+            // The dialog is hidden from the taskbar, so report on its owner's button.
+            handle = (window.Owner ?? window).TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            if (handle == IntPtr.Zero)
+            {
+                return null;
+            }
         }
 
-        var state = subscribedProgressVm.IsOverallIndeterminate
-            ? TaskbarProgressState.Indeterminate
-            : TaskbarProgressState.Normal;
-        var completed = (ulong)Math.Clamp(subscribedProgressVm.OverallProgressValue, 0, 100);
-
-        if (!taskbarThrottle.ShouldReport(state, completed))
+        var progress = ServiceCollectionExtensions.CreateTaskbarProgressService(options =>
+            options.DesktopFileId = DesktopFileId);
+        if (handle != IntPtr.Zero)
         {
-            return;
+            progress.SetWindow(handle);
         }
 
-        if (state == TaskbarProgressState.Indeterminate)
-        {
-            WindowsTaskbarProgress.SetIndeterminate(TaskbarWindowHandle);
-        }
-        else
-        {
-            WindowsTaskbarProgress.SetProgress(TaskbarWindowHandle, completed);
-        }
-    }
-
-    private IntPtr TaskbarWindowHandle
-    {
-        get
-        {
-            // The progress dialog never shows in the taskbar itself, so the indicator belongs
-            // to the owning main window; fall back to this window when shown without an owner.
-            var owner = Owner as TopLevel ?? this;
-            return owner.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-        }
+        return progress;
     }
 
     private void OnDismissClicked(object? sender, RoutedEventArgs e)
@@ -130,5 +117,47 @@ public partial class AddingProgressWindow : Window
         {
             vm.Cancel();
         }
+    }
+
+    private void OnProgressViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AddingProgressDialogViewModel.OverallProgressValue)
+            or nameof(AddingProgressDialogViewModel.IsOverallIndeterminate))
+        {
+            ReportTaskbarProgress();
+        }
+    }
+
+    private void ReportTaskbarProgress()
+    {
+        if (taskbarProgress is not { IsSupported: true } progress || subscribedProgressVm is null)
+        {
+            return;
+        }
+
+        var state = subscribedProgressVm.IsOverallIndeterminate
+            ? TaskbarProgressState.Indeterminate
+            : TaskbarProgressState.Normal;
+        var completed = (ulong)Math.Clamp(subscribedProgressVm.OverallProgressValue, 0, 100);
+
+        if (!taskbarThrottle.ShouldReport(state, completed))
+        {
+            return;
+        }
+
+        if (state == TaskbarProgressState.Indeterminate)
+        {
+            progress.SetState(TaskbarProgressState.Indeterminate);
+        }
+        else
+        {
+            progress.SetProgress(completed, 100);
+        }
+    }
+
+    private void StartTaskbarProgress()
+    {
+        taskbarProgress = createTaskbarProgress(this);
+        ReportTaskbarProgress();
     }
 }

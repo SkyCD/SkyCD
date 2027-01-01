@@ -15,6 +15,10 @@ foreach ($target in $targets) {
     $runtime = $target.Runtime
     $output = Join-Path $OutputRoot $runtime
 
+    if ($runtime -like "osx-*") {
+        $output = Join-Path $output "SkyCD.app/Contents/MacOS"
+    }
+
     dotnet publish src/SkyCD.App/SkyCD.App.csproj `
         --configuration $Configuration `
         --runtime $runtime `
@@ -25,6 +29,13 @@ foreach ($target in $targets) {
     if ($publishExitCode -ne 0) {
         [Console]::Error.WriteLine("dotnet publish failed for runtime '$runtime' with exit code $publishExitCode.")
         exit $publishExitCode
+    }
+
+    if ($runtime -like "osx-*") {
+        Copy-Item src/SkyCD.App/Packaging/Info.plist (Split-Path -Parent $output)
+    }
+    elseif ($runtime -like "linux-*") {
+        Copy-Item src/SkyCD.App/Packaging/SkyCD.App.desktop $output
     }
 }
 

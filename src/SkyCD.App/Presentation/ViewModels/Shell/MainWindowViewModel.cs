@@ -719,12 +719,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Opens the tag repository on the catalog database without changing the
-    /// view-model constructor surface: persistence tests construct this type
-    /// through a fixed-arity private constructor, so new services must be wired
-    /// internally rather than as extra parameters.
-    /// </summary>
-    /// <summary>
     /// Builds the background-sync traversal policy from persisted scan settings, opening the
     /// sibling repositories on the catalog database for the active catalog.
     /// </summary>
@@ -2065,28 +2059,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             item.Name.Equals(rootImported.Name, StringComparison.OrdinalIgnoreCase));
         MarkCatalogEdited(isUndoRecorded);
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Added, rootImported.Name));
-    }
-
-    public void AddImportedItem(string? suggestedName)
-    {
-        var nodeKey = SelectedTreeNode?.Key;
-        var itemName = string.IsNullOrWhiteSpace(suggestedName)
-            ? $"Imported Item {DateTime.Now:HHmmss}"
-            : suggestedName.Trim();
-
-        var importedItem = new CatalogDocument
-        {
-            Id = $"imported-{Guid.NewGuid():N}",
-            Name = itemName,
-            ParentId = nodeKey,
-            Type = CatalogDocumentType.Folder,
-            Size = 0,
-            ChildrenCount = 0,
-            // A folder entered by hand has no measured contents; a zero here would claim an empty folder.
-            Properties = new PropertiesCollection { [CatalogDocument.SizeKnownPropertyKey] = false }
-        };
-
-        PublishImportedDocuments([importedItem], CancellationToken.None);
     }
 
     /// <summary>

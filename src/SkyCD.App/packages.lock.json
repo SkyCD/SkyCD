@@ -192,6 +192,12 @@
         "resolved": "1.54.0",
         "contentHash": "t2xYpKw08W/vjLrhg2jrN8NugvjMWWFpZbLPE9hzztlmYbG+EtJt7uJsi1sjH8ttuwOq7wpo1uCj0eLBVv9UuA=="
       },
+      "Notify.NET": {
+        "type": "Direct",
+        "requested": "[1.1.0, )",
+        "resolved": "1.1.0",
+        "contentHash": "q8IRwGM4D6gTjwCi07UxTnSr8AmYmm3gS1ngLnFFX/BSj+HAKQHDtLndsni++U4d9EdRSQb35vMSAEUZBXTomw=="
+      },
       "NuGet.Packaging": {
         "type": "Direct",
         "requested": "[8.0.0, )",
@@ -349,7 +355,7 @@
         "type": "Direct",
         "requested": "[0.5.0, 0.5.0]",
         "resolved": "0.5.0",
-        "contentHash": "opszQZ/rbVQjwCBEcoevBIwQxJqtiUQ9yXbowbSOZK6gS2/zBmBgSkdX8k+URVbKFSlShTc6n+GcUiViJiRiAA==",
+        "contentHash": "KH8GR/qfy/xKTJ2RhaNQgYQTgvG/AXKXN2FBKUohd2/1HYEXkSwhrYL2Wm6PF807hjsGjXp6rJy4J83oMAZmPA==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
