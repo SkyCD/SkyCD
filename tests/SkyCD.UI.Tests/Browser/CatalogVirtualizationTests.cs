@@ -12,6 +12,7 @@ using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Controls.Lists;
+using SkyCD.UI.Controls.Tree;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -165,7 +166,7 @@ public class CatalogVirtualizationTests
             .ToArray();
         var branch = new BrowserTreeNode("branch", "Branch", "folder", leaves, isExpanded: true);
         var root = new BrowserTreeNode("root", "Root", "folder", [branch], isExpanded: true);
-        var tree = new CatalogTreeView { Roots = [root], IndentStep = 12 };
+        var tree = new VirtualizingTreeView { Roots = [root], IndentStep = 12 };
         var window = new Window { Width = 300, Height = 420, Content = tree };
         window.Show();
         try
@@ -182,14 +183,14 @@ public class CatalogVirtualizationTests
 
             Assert.True(scroll.Offset.Y > 500);
             Assert.Null(tree.ContainerFromIndex(0));
-            Assert.Equal(leaves[8000], Assert.IsType<CatalogTreeItem>(window.FocusManager?.GetFocusedElement()).DataContext);
+            Assert.Equal(leaves[8000], Assert.IsType<VirtualizingTreeItem>(window.FocusManager?.GetFocusedElement()).DataContext);
             Assert.InRange(tree.GetRealizedContainers().Count(), 1, 40);
 
-            var focused = Assert.IsType<CatalogTreeItem>(tree.ContainerFromIndex(8002));
+            var focused = Assert.IsType<VirtualizingTreeItem>(tree.ContainerFromIndex(8002));
             focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Left });
             Layout(window);
             Assert.Same(branch, tree.SelectedItem);
-            var branchRow = Assert.IsType<CatalogTreeItem>(tree.ContainerFromIndex(1));
+            var branchRow = Assert.IsType<VirtualizingTreeItem>(tree.ContainerFromIndex(1));
             Assert.Equal(12, branchRow.Indent.Left);
             Assert.Equal(1, AutomationProperties.GetPositionInSet(branchRow));
             Assert.Equal(1, AutomationProperties.GetSizeOfSet(branchRow));

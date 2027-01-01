@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using SkyCD.UI.Controls.Tree;
 
 namespace SkyCD.Presentation.ViewModels;
 
-public partial class BrowserTreeNode : ObservableObject
+public partial class BrowserTreeNode : ObservableObject, IVirtualizingTreeNode
 {
     public BrowserTreeNode(string key, string title, string iconGlyph, IReadOnlyList<BrowserTreeNode> children,
         bool isExpanded = false)
@@ -33,6 +34,8 @@ public partial class BrowserTreeNode : ObservableObject
     // Observable so a deleted node can be detached in place. Rebuilding the whole tree instead
     // destroys every realized TreeViewItem, including the one holding keyboard focus.
     public ObservableCollection<BrowserTreeNode> Children { get; }
+
+    IReadOnlyList<IVirtualizingTreeNode> IVirtualizingTreeNode.Children => Children;
 
     public bool CanExpand => Children.Count > 0;
 

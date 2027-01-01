@@ -5,6 +5,7 @@
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels"
+        xmlns:tree="clr-namespace:SkyCD.UI.Controls.Tree;assembly=SkyCD.UI.Components"
         xmlns:ct="clr-namespace:SkyCD.UI.Controls.Toolbars;assembly=SkyCD.UI.Components"
         xmlns:cl="clr-namespace:SkyCD.UI.Controls.Lists;assembly=SkyCD.UI.Components"
         xmlns:views="using:SkyCD.App.Views"
@@ -118,7 +119,7 @@
                 <ColumnDefinition Width="3" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <views:CatalogTreeView x:Name="MainTreeView"
+            <tree:VirtualizingTreeView x:Name="MainTreeView"
                       Classes="catalog-tree"
                       Grid.Column="0"
                       MinWidth="50"
@@ -128,12 +129,13 @@
                       IndentStep="{DynamicResource SkySpaceMd}"
                       AutoScrollToSelectedItem="True"
                       SelectedItem="{Binding SelectedTreeNode}"
+                      ContainerClearing="OnTreeContainerClearing"
                       ContextRequested="OnTreeContextRequested"
                       GotFocus="OnTreeGotFocus"
                       PointerPressed="OnTreePointerPressed">
-                <views:CatalogTreeView.ItemTemplate>
+                <tree:VirtualizingTreeView.ItemTemplate>
                     <DataTemplate x:DataType="vm:BrowserTreeNode">
-                        <Grid ColumnDefinitions="Auto,*" Margin="{Binding $parent[views:CatalogTreeItem].Indent}">
+                        <Grid ColumnDefinitions="Auto,*" Margin="{Binding $parent[tree:VirtualizingTreeItem].Indent}">
                             <Panel Width="{DynamicResource SkyIconSize}">
                                 <ToggleButton Classes="catalog-tree-chevron"
                                               IsVisible="{Binding CanExpand}"
@@ -162,11 +164,11 @@
                             </StackPanel>
                         </Grid>
                     </DataTemplate>
-                </views:CatalogTreeView.ItemTemplate>
-                <views:CatalogTreeView.ContextMenu>
+                </tree:VirtualizingTreeView.ItemTemplate>
+                <tree:VirtualizingTreeView.ContextMenu>
                     <ContextMenu ItemsSource="{Binding TreeContextMenuItems}" Opening="OnPluginContextMenuOpening" />
-                </views:CatalogTreeView.ContextMenu>
-            </views:CatalogTreeView>
+                </tree:VirtualizingTreeView.ContextMenu>
+            </tree:VirtualizingTreeView>
 
             <GridSplitter Grid.Column="1"
                           Width="3"

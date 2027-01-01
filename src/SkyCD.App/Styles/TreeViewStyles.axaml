@@ -57,17 +57,17 @@
         <Setter Property="Margin" Value="{DynamicResource SkyControlPaddingTight}" />
     </Style>
 
-    <Style Selector="ListBoxItem.catalog-tree-row" x:DataType="vm:BrowserTreeNode">
+    <Style Selector="ListBox.catalog-tree ListBoxItem" x:DataType="vm:BrowserTreeNode">
         <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
         <Setter Property="MinHeight" Value="24" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Foreground" Value="{DynamicResource ThemeForegroundBrush}" />
     </Style>
-    <Style Selector="ListBoxItem.catalog-tree-row:selected, ListBoxItem.catalog-tree-row.drop-target">
+    <Style Selector="ListBox.catalog-tree ListBoxItem:selected, ListBox.catalog-tree ListBoxItem.drop-target">
         <Setter Property="Foreground" Value="{DynamicResource TreeViewActiveSelectionForegroundBrush}" />
     </Style>
-    <Style Selector="ListBoxItem.catalog-tree-row:selected /template/ ContentPresenter,
-                     ListBoxItem.catalog-tree-row.drop-target /template/ ContentPresenter">
+    <Style Selector="ListBox.catalog-tree ListBoxItem:selected /template/ ContentPresenter,
+                     ListBox.catalog-tree ListBoxItem.drop-target /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource TreeViewActiveSelectionBackgroundBrush}" />
     </Style>
     <Style Selector="ToggleButton.catalog-tree-chevron">
