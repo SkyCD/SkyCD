@@ -1193,7 +1193,7 @@
       "SkyCD.UI.Components": {
         "type": "Transitive",
         "resolved": "0.5.0",
-        "contentHash": "RoCXOGVX1UWtqFpHxyb/p3T55/b3u2wUxpmeOXOoXc5fQi5MrEOVyuKv5wBGynECQPtvq/Wy2MAKj1M+IfZjfQ==",
+        "contentHash": "HWBzTzf8SFCKuCmEAH89T8GPteAOyA6mHvuzYlduSfzyzyABl2GtDj96z3EpcS8M1Vwp9/LOEgt1pjLlsM6eZA==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",

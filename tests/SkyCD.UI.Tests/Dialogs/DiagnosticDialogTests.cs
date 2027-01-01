@@ -278,7 +278,7 @@ public sealed class DiagnosticDialogTests
             openedUrls.Add(uri.AbsoluteUri);
             return Task.FromResult(true);
         };
-        typeof(DiagnosticDialog).GetField("launchUriAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+        typeof(DiagnosticDialog).GetProperty("LaunchUriAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(window, launcher);
         return window;
     }

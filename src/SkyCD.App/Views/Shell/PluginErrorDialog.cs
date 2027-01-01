@@ -41,7 +41,9 @@ internal static class PluginErrorDialog
         var details = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { preview, follow } };
         Grid.SetRow(follow, 1);
         details[!Grid.RowSpacingProperty] = new DynamicResourceExtension("SkySpaceSm");
-        var actions = new DiagnosticDialogActions(CloseText: "Don't send");
+        Func<string>? getIssueBody = null;
+        FilePickerSaveOptions? pickerOptions = null;
+        Func<Task<ReadOnlyMemory<byte>>>? getReportAsync = null;
         string? feedback = null;
 
         try
@@ -65,19 +67,14 @@ internal static class PluginErrorDialog
                 report = report with { FollowFixes = follow.IsChecked == true };
                 rows[followFixesRow] = rows[followFixesRow] with { Value = FollowFixesText(report.FollowFixes) };
             };
-            actions = actions with
+            pickerOptions = new FilePickerSaveOptions
             {
-                Repository = new(ReportRepository, $"Plugin failure {failure.Fingerprint}", () => report.ToIssueBody(),
-                    failure.Fingerprint, ReviewText: "Review on GitHub…", FindRelatedText: "Find linked fixes",
-                    LaunchFailedText: "Could not open your browser. Save the diagnostics package instead."),
-                Export = new(new FilePickerSaveOptions
-                {
-                    Title = "Save safe plugin diagnostics",
-                    SuggestedFileName = $"skycd-report-{report.ReportId}.zip",
-                    DefaultExtension = "zip"
-                }, () => CreatePackageAsync(report), Text: "Save diagnostics ZIP…",
-                    FailedText: "Could not save diagnostics. You can retry or close this dialog.")
+                Title = "Save safe plugin diagnostics",
+                SuggestedFileName = $"skycd-report-{report.ReportId}.zip",
+                DefaultExtension = "zip"
             };
+            getIssueBody = () => report.ToIssueBody();
+            getReportAsync = () => CreatePackageAsync(report);
         }
         catch (Exception)
         {
@@ -85,9 +82,23 @@ internal static class PluginErrorDialog
             feedback = "Could not prepare diagnostics. Close this dialog and try again later.";
         }
 
-        var dialog = new DiagnosticDialog("A plugin stopped working", message,
-            "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing. Subscribe to the resulting issue on GitHub for fix notifications.",
-            details, actions);
+        var dialog = new DiagnosticDialog(
+            title: "A plugin stopped working",
+            heading: message,
+            introduction: "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing. Subscribe to the resulting issue on GitHub for fix notifications.",
+            details: details,
+            repositoryUrl: getIssueBody is null ? null : ReportRepository,
+            issueTitle: $"Plugin failure {failure.Fingerprint}",
+            getIssueBody: getIssueBody,
+            relatedIssuesQuery: failure.Fingerprint,
+            pickerOptions: pickerOptions,
+            getReportAsync: getReportAsync,
+            reviewText: "Review on GitHub…",
+            findRelatedText: "Find linked fixes",
+            saveText: "Save diagnostics ZIP…",
+            closeText: "Don't send",
+            launchFailedText: "Could not open your browser. Save the diagnostics package instead.",
+            saveFailedText: "Could not save diagnostics. You can retry or close this dialog.");
         if (feedback is not null)
         {
             dialog.ShowFeedback(feedback);
