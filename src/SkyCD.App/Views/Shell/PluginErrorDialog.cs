@@ -5,7 +5,6 @@ using Avalonia.Platform.Storage;
 using SkyCD.Core.Localization;
 using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Plugins;
-using SkyCD.UI.Controls.Diagnostics;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 
@@ -23,7 +22,7 @@ internal static class PluginErrorDialog
     internal static DiagnosticDialog Create(PluginFailure failure, bool duringStartup, string diagnosticsDirectory)
     {
         var localization = LocalizationService.Current;
-        var rows = new List<DiagnosticDetail>();
+        var rows = new List<KeyValuePair<string, string>>();
         var message = localization.FindPluginFailureTranslation(failure)
             ?? "The plugin could not complete the operation.";
         if (duringStartup)
@@ -68,7 +67,6 @@ internal static class PluginErrorDialog
             title: "A plugin stopped working",
             heading: message,
             introduction: "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing.",
-            details: rows,
             repositoryUrl: getIssueBody is null ? null : ReportRepository,
             issueTitle: $"Plugin failure {failure.Fingerprint}",
             getIssueBody: getIssueBody,
@@ -79,6 +77,7 @@ internal static class PluginErrorDialog
             launchFailedText: "Could not open your browser. Save the diagnostics package instead.",
             saveFailedText: "Could not save diagnostics. You can retry or close this dialog.",
             detailsName: localization.Get(AppUiKeys.PluginReportTitle));
+        dialog.AddReportData(rows);
         if (feedback is not null)
         {
             dialog.ShowFeedback(feedback);
@@ -86,6 +85,6 @@ internal static class PluginErrorDialog
 
         return dialog;
 
-        void AddField(string key, string value) => rows.Add(new DiagnosticDetail(localization.Get(key), value));
+        void AddField(string key, string value) => rows.Add(new KeyValuePair<string, string>(localization.Get(key), value));
     }
 }

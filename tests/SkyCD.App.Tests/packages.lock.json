@@ -32,7 +32,7 @@
         "type": "Direct",
         "requested": "[0.5.0, 0.5.0]",
         "resolved": "0.5.0",
-        "contentHash": "HPuGQD4Hjwy/KopPa9rax6HY8uA8g9j51P47TumPJxiBI61LGYiezvEq94ML3Cmu/52Dy4qc3B+eGDcg6/fWMg==",
+        "contentHash": "j5g1uIw7SKhVTeydZHQMr76pdIxlx9dUj1vWaiKtwxJtqS0CT8xkyAplDM9927dCu7aFLO7MRNE6tyMHSRM7rA==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
