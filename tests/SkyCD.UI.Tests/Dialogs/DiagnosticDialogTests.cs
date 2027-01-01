@@ -274,13 +274,11 @@ public sealed class DiagnosticDialogTests
                 exception: new IOException("private-test-value")),
             duringStartup: false,
             diagnosticsDirectory: directory);
-        Func<Uri, Task<bool>> launcher = uri =>
+        window.LaunchUriRequested += (_, launch) =>
         {
-            openedUrls.Add(uri.AbsoluteUri);
-            return Task.FromResult(true);
+            openedUrls.Add(launch.Uri.AbsoluteUri);
+            launch.Handled = true;
         };
-        typeof(DiagnosticDialog).GetProperty("LaunchUriAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(window, launcher);
         return window;
     }
 

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Avalonia.Platform.Storage;
 using SkyCD.Core.Localization;
 using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Plugins;
@@ -31,8 +30,7 @@ internal static class PluginErrorDialog
                 failure.Operation == "media-settings" ? failure.Reason ?? message : message);
         }
 
-        Func<string>? getIssueBody = null;
-        FilePickerSaveOptions? pickerOptions = null;
+        PluginErrorReport? preparedReport = null;
         string? feedback = null;
 
         try
@@ -49,13 +47,7 @@ internal static class PluginErrorDialog
             AddField(AppUiKeys.PluginReportIdentityHash, failure.PluginIdentity);
             AddField(AppUiKeys.PluginReportFingerprint, failure.Fingerprint);
             AddField(AppUiKeys.PluginReportFormatVersion, report.SchemaVersion.ToString());
-            pickerOptions = new FilePickerSaveOptions
-            {
-                Title = "Save safe plugin diagnostics",
-                SuggestedFileName = $"skycd-report-{report.ReportId}.zip",
-                DefaultExtension = "zip"
-            };
-            getIssueBody = () => report.ToIssueBody();
+            preparedReport = report;
         }
         catch (Exception)
         {
@@ -67,17 +59,18 @@ internal static class PluginErrorDialog
             title: "A plugin stopped working",
             heading: message,
             introduction: "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing.",
-            repositoryUrl: getIssueBody is null ? null : ReportRepository,
+            repositoryUrl: preparedReport is null ? null : ReportRepository,
             issueTitle: $"Plugin failure {failure.Fingerprint}",
-            getIssueBody: getIssueBody,
-            pickerOptions: pickerOptions,
             reviewText: "Open GitHub issue form…",
             saveText: "Save diagnostics ZIP…",
             closeText: "Don't send",
-            launchFailedText: "Could not open your browser. Save the diagnostics package instead.",
             saveFailedText: "Could not save diagnostics. You can retry or close this dialog.",
             detailsName: localization.Get(AppUiKeys.PluginReportTitle));
         dialog.AddReportData(rows);
+        if (preparedReport is not null)
+        {
+            dialog.ConfigureIssue += (_, issue) => issue.Body = preparedReport.ToIssueBody();
+        }
         if (feedback is not null)
         {
             dialog.ShowFeedback(feedback);
