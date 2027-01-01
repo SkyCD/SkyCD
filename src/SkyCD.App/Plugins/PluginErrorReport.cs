@@ -9,7 +9,7 @@ namespace SkyCD.App;
 
 /// <summary>The entire diagnostics package is this allowlisted JSON document.</summary>
 public sealed record PluginErrorReport(int SchemaVersion, Guid ReportId, Guid InstallationId,
-    PluginFailure Failure, string HostVersion, bool FollowFixes)
+    PluginFailure Failure, string HostVersion)
 {
     public static PluginErrorReport Create(PluginFailure failure, string directory)
     {
@@ -29,7 +29,7 @@ public sealed record PluginErrorReport(int SchemaVersion, Guid ReportId, Guid In
         }
 
         return new PluginErrorReport(1, Guid.NewGuid(), installationId, failure,
-            typeof(PluginErrorReport).Assembly.GetName().Version?.ToString() ?? "0.0", false);
+            typeof(PluginErrorReport).Assembly.GetName().Version?.ToString() ?? "0.0");
     }
 
     public string ToJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });

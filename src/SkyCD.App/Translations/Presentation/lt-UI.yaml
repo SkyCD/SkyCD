@@ -550,7 +550,6 @@ message:
     identity_hash: "Papildinio tapatybės maiša"
     fingerprint: "Klaidos atspaudas"
     format_version: "Ataskaitos formato versija"
-    follow_fixes: "Domina pataisymai"
   catalog_password:
     unlock_prompt: "Įveskite slaptažodį, kad atrakintumėte apsaugotas katalogo savybes."
     retry_prompt: "Apsaugotų katalogo savybių atrakinti nepavyko. Bandykite kitą slaptažodį."

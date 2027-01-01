@@ -16,7 +16,6 @@ public static class AppUiKeys
     public const string PluginReportIdentityHash = "core.message.plugin_error.identity_hash";
     public const string PluginReportFingerprint = "core.message.plugin_error.fingerprint";
     public const string PluginReportFormatVersion = "core.message.plugin_error.format_version";
-    public const string PluginReportFollowFixes = "core.message.plugin_error.follow_fixes";
 
     public const string CatalogPasswordLabel = "core.dialog.catalog_password.password";
     public const string CatalogPasswordTitle = "core.dialog.catalog_password.title";

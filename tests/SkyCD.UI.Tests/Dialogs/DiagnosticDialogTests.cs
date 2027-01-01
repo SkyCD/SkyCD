@@ -135,7 +135,7 @@ public sealed class DiagnosticDialogTests
                 var entry = Assert.Single(archive.Entries);
                 Assert.Equal("report.json", entry.FullName);
                 using var reader = new StreamReader(entry.Open());
-                AssertReportPreview(window, await reader.ReadToEndAsync(), followFixes: false);
+                AssertReportPreview(window, await reader.ReadToEndAsync());
             }
             else
             {
@@ -180,10 +180,7 @@ public sealed class DiagnosticDialogTests
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Assert.Empty(openedUrls);
 
-            var follow = Assert.Single(window.GetVisualDescendants().OfType<CheckBox>());
-            follow.IsChecked = true;
-            Dispatcher.UIThread.RunJobs();
-            Assert.Empty(openedUrls);
+            Assert.Empty(window.GetVisualDescendants().OfType<CheckBox>());
 
             Click(FindButton(window, "Open GitHub issue form…"));
             var draft = Assert.Single(openedUrls);
@@ -192,7 +189,7 @@ public sealed class DiagnosticDialogTests
             const string openingFence = "```json\n";
             var jsonStart = body.IndexOf(openingFence, StringComparison.Ordinal) + openingFence.Length;
             var jsonEnd = body.LastIndexOf("\n```", StringComparison.Ordinal);
-            AssertReportPreview(window, body[jsonStart..jsonEnd], followFixes: true);
+            AssertReportPreview(window, body[jsonStart..jsonEnd]);
 
             Click(FindButton(window, "Don't send"));
             Assert.False(window.IsVisible);
@@ -230,13 +227,13 @@ public sealed class DiagnosticDialogTests
         }
     }
 
-    private static void AssertReportPreview(Window window, string json, bool followFixes)
+    private static void AssertReportPreview(Window window, string json)
     {
         Assert.DoesNotContain("private-test-value", json);
         using var document = JsonDocument.Parse(json);
         var report = document.RootElement;
         var failure = report.GetProperty("Failure");
-        Assert.Equal(followFixes, report.GetProperty("FollowFixes").GetBoolean());
+        Assert.False(report.TryGetProperty("FollowFixes", out _));
 
         var localization = LocalizationService.Current;
         var values = window.GetVisualDescendants().OfType<DiagnosticDetailsView>().Single()
@@ -256,7 +253,6 @@ public sealed class DiagnosticDialogTests
         AssertField(AppUiKeys.PluginReportIdentityHash, failure.GetProperty("PluginIdentity").GetString());
         AssertField(AppUiKeys.PluginReportFingerprint, failure.GetProperty("Fingerprint").GetString());
         AssertField(AppUiKeys.PluginReportFormatVersion, report.GetProperty("SchemaVersion").GetInt32().ToString());
-        AssertField(AppUiKeys.PluginReportFollowFixes, localization.Get(followFixes ? UiKeys.Yes : UiKeys.No));
 
         void AssertField(string key, string? expected) => Assert.Equal(expected, values[localization.Get(key)]);
     }

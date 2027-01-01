@@ -25,7 +25,7 @@ public sealed class PluginErrorReportTests
         Assert.Equal(report.InstallationId, next.InstallationId);
         Assert.NotEqual(Guid.Empty, report.InstallationId);
         Assert.NotEqual(report.ReportId, next.ReportId);
-        Assert.False(report.FollowFixes);
+        Assert.DoesNotContain("FollowFixes", report.ToJson());
         Assert.DoesNotContain(secret, report.ToJson());
         Assert.DoesNotContain("private", report.ToJson());
         Assert.NotNull(failure.TranslationKey);

@@ -2,9 +2,6 @@ using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Platform.Storage;
 using SkyCD.Core.Localization;
 using SkyCD.Presentation.Localization;
@@ -29,7 +26,6 @@ internal static class PluginErrorDialog
         var localization = LocalizationService.Current;
         var rows = new ObservableCollection<DiagnosticDetail>();
         var preview = new DiagnosticDetailsView(localization.Get(AppUiKeys.PluginReportTitle), rows);
-        var follow = new CheckBox { Content = "Include interest in future fixes (optional)" };
         var message = localization.FindPluginFailureTranslation(failure)
             ?? "The plugin could not complete the operation.";
         if (duringStartup)
@@ -38,9 +34,6 @@ internal static class PluginErrorDialog
                 failure.Operation == "media-settings" ? failure.Reason ?? message : message);
         }
 
-        var details = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { preview, follow } };
-        Grid.SetRow(follow, 1);
-        details[!Grid.RowSpacingProperty] = new DynamicResourceExtension("SkySpaceSm");
         Func<string>? getIssueBody = null;
         FilePickerSaveOptions? pickerOptions = null;
         Func<Task<ReadOnlyMemory<byte>>>? getReportAsync = null;
@@ -60,13 +53,6 @@ internal static class PluginErrorDialog
             AddField(AppUiKeys.PluginReportIdentityHash, failure.PluginIdentity);
             AddField(AppUiKeys.PluginReportFingerprint, failure.Fingerprint);
             AddField(AppUiKeys.PluginReportFormatVersion, report.SchemaVersion.ToString());
-            AddField(AppUiKeys.PluginReportFollowFixes, FollowFixesText(report.FollowFixes));
-            var followFixesRow = rows.Count - 1;
-            follow.IsCheckedChanged += (_, _) =>
-            {
-                report = report with { FollowFixes = follow.IsChecked == true };
-                rows[followFixesRow] = rows[followFixesRow] with { Value = FollowFixesText(report.FollowFixes) };
-            };
             pickerOptions = new FilePickerSaveOptions
             {
                 Title = "Save safe plugin diagnostics",
@@ -78,15 +64,14 @@ internal static class PluginErrorDialog
         }
         catch (Exception)
         {
-            follow.IsEnabled = false;
             feedback = "Could not prepare diagnostics. Close this dialog and try again later.";
         }
 
         var dialog = new DiagnosticDialog(
             title: "A plugin stopped working",
             heading: message,
-            introduction: "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing. Subscribe to the resulting issue on GitHub for fix notifications.",
-            details: details,
+            introduction: "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing.",
+            details: preview,
             repositoryUrl: getIssueBody is null ? null : ReportRepository,
             issueTitle: $"Plugin failure {failure.Fingerprint}",
             getIssueBody: getIssueBody,
@@ -105,8 +90,6 @@ internal static class PluginErrorDialog
         return dialog;
 
         void AddField(string key, string value) => rows.Add(new DiagnosticDetail(localization.Get(key), value));
-
-        string FollowFixesText(bool value) => localization.Get(value ? UiKeys.Yes : UiKeys.No);
     }
 
     private static async Task<ReadOnlyMemory<byte>> CreatePackageAsync(PluginErrorReport report)

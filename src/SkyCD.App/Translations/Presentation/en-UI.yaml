@@ -550,7 +550,6 @@ message:
     identity_hash: "Plugin identity hash"
     fingerprint: "Error fingerprint"
     format_version: "Report format version"
-    follow_fixes: "Interested in fixes"
   catalog_password:
     unlock_prompt: "Enter the password to unlock this catalog’s protected properties."
     retry_prompt: "The catalog’s protected properties could not be unlocked. Try another password."
