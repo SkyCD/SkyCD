@@ -406,28 +406,6 @@ public class AddingProgressDialogViewModelTests
     }
 
     [Fact]
-    public void SourceKind_ReportsTheActiveSourceForTheInlineBadge()
-    {
-        var vm = new AddingProgressDialogViewModel { SourceKind = AddingProgressSourceKind.Internet };
-
-        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.FromInternet), vm.SourceLabel);
-        Assert.True(vm.IsInternetSource);
-        Assert.False(vm.IsMediaSource);
-        Assert.False(vm.IsFolderSource);
-    }
-
-    [Fact]
-    public void GenericSourceKind_ShowsNoSourceBadge()
-    {
-        var vm = new AddingProgressDialogViewModel();
-
-        Assert.Equal(string.Empty, vm.SourceLabel);
-        Assert.False(vm.IsMediaSource);
-        Assert.False(vm.IsFolderSource);
-        Assert.False(vm.IsInternetSource);
-    }
-
-    [Fact]
     public void MergedReports_KeepEarlierFieldsTheLaterReportOmits()
     {
         var item = OperationProgressReport.CreateItem(

@@ -266,6 +266,55 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Null(context.Catalog.Get("library"));
     }
 
+    [Theory]
+    [InlineData(false, "library", true, false)]
+    [InlineData(false, "missing", false, true)]
+    [InlineData(true, "library", false, false)]
+    public async Task InternetAddPublishesAndRegistersOnlyOnSuccess(bool cancel, string parentId,
+        bool expectedSuccess, bool expectedError)
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestLiveSource();
+        using var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
+        var area = await source.CreateConfigurationAreaAsync("test.feed", null, parentId, null);
+        var progress = new AddingProgressDialogViewModel { CanCancel = true };
+        var operation = new CatalogAddOperation(viewModel, progress, () => true);
+
+        var added = await operation.RunAsync(token => operation.PublishLiveSourceAsync(cancellation =>
+        {
+            if (cancel)
+            {
+                progress.Cancel();
+            }
+
+            return host.CreateSourceFolderAsync(source, state.Generation, parentId, "Feed", "test.feed",
+                area.Configuration, physicalRoot: null, sources, cancellation);
+        }, token));
+        progress.FinishCancellation();
+
+        Assert.Equal(expectedSuccess, added);
+        Assert.Equal(expectedError, progress.HasErrors);
+        Assert.False(progress.IsCancellationPending);
+        Assert.Empty(operation.ScanIssues);
+        if (expectedSuccess)
+        {
+            var folder = Assert.Single(context.Catalog.GetChildrenOf(parentId));
+            Assert.Equal("Feed", folder.Name);
+            Assert.Equal("test.feed", folder.Properties[CatalogItemProjection.SourceTypeProperty]);
+            Assert.Contains(KnownPropertyKeys.LiveSourceConfiguration, folder.Properties.Keys);
+            Assert.Equal(folder.Id, Assert.Single(source.Registrations).Id);
+        }
+        else
+        {
+            Assert.Empty(context.Catalog.GetChildrenOf("library"));
+            Assert.Empty(source.Registrations);
+        }
+    }
+
     [Fact]
     public async Task CreatingLiveSourceAtRootDoesNotUseAnExistingRootAsParent()
     {

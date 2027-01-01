@@ -36,7 +36,8 @@ public sealed class FolderScanningIntegrationTests : IDisposable
     [Fact]
     public async Task FirstFolderScan_WithDefaultPlacement_AddsNavigableTreeRoot()
     {
-        File.WriteAllText(Path.Combine(scanTestDirectory, "inside.txt"), "scanned content");
+        var filePath = Path.Combine(scanTestDirectory, "inside.txt");
+        File.WriteAllText(filePath, "scanned content");
         using var provider = new Container();
         HostDatabaseSetup.RegisterServices(provider);
         using var viewModel = MainWindowViewModel.CreateNewCatalog(provider.Resolve<RepositoryManager>());
@@ -44,15 +45,75 @@ public sealed class FolderScanningIntegrationTests : IDisposable
 
         var parentId = viewModel.ResolveAddToListParentId(
             AddToListTargetPlacement.SelectedFolder, null);
-        var scan = new FolderCatalogScanner().Scan(new FolderScanOptions(scanTestDirectory, TargetParentId: parentId));
-        await viewModel.AddImportedDocumentsAsync(scan);
+        var scanOptions = new FolderScanOptions(scanTestDirectory, TargetParentId: parentId);
+        var progress = new AddingProgressDialogViewModel { CanCancel = true };
+        var operation = new CatalogAddOperation(viewModel, progress, () => true);
+        var added = await operation.RunAsync(token => operation.ScanAndImportAsync((reporter, cancellation) =>
+        {
+            var result = new FolderCatalogScanner().ScanDetailed(scanOptions, reporter, cancellation);
+            reporter.ReportWarning("Metadata unreadable", filePath);
+            return result;
+        }, ScanTraversalOptions.Default, new AppOptionsDocument { SaveScanErrorsToComments = true }, token));
+        progress.FinishCancellation();
+
+        Assert.True(added, viewModel.StatusText);
+        var issue = Assert.Single(operation.ScanIssues);
+        Assert.Equal(filePath, issue.ItemPath);
+        Assert.Equal(ScanIssueSeverity.Warning, issue.Severity);
 
         var root = Assert.Single(viewModel.GetAllCatalogEntries(), entry => entry.Type == CatalogDocumentType.Folder);
         Assert.Null(root.ParentId);
         var node = Assert.Single(viewModel.TreeNodes);
         Assert.Equal(root.Id, node.Key);
         viewModel.SelectedTreeNode = node;
-        Assert.Contains(viewModel.BrowserItems, item => item.Name == "inside.txt");
+        var file = Assert.Single(viewModel.BrowserItems, item => item.Name == "inside.txt");
+        Assert.Equal("Metadata unreadable", file.Properties[KnownPropertyKeys.Comment]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FolderAddDoesNotPublishAfterCancellationOrCatalogChange(bool cancel)
+    {
+        File.WriteAllText(Path.Combine(scanTestDirectory, "inside.txt"), "scanned content");
+        using var provider = new Container();
+        HostDatabaseSetup.RegisterServices(provider);
+        using var viewModel = MainWindowViewModel.CreateNewCatalog(provider.Resolve<RepositoryManager>());
+        var progress = new AddingProgressDialogViewModel { CanCancel = true };
+        var targetIsCurrent = true;
+        var operation = new CatalogAddOperation(viewModel, progress, () => targetIsCurrent);
+        var scanned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var add = operation.RunAsync(token => operation.ScanAndImportAsync((reporter, cancellation) =>
+        {
+            var result = new FolderCatalogScanner().ScanDetailed(new FolderScanOptions(scanTestDirectory), reporter, cancellation);
+            scanned.SetResult();
+            resume.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            return result;
+        }, ScanTraversalOptions.Default, new AppOptionsDocument(), token));
+
+        try
+        {
+            await scanned.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            if (cancel)
+            {
+                progress.Cancel();
+            }
+            else
+            {
+                targetIsCurrent = false;
+            }
+        }
+        finally
+        {
+            resume.SetResult();
+            await add.WaitAsync(TimeSpan.FromSeconds(10));
+            progress.FinishCancellation();
+        }
+
+        Assert.False(await add);
+        Assert.False(progress.HasErrors);
+        Assert.Empty(viewModel.GetAllCatalogEntries());
     }
 
     [Fact]

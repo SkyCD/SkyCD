@@ -98,11 +98,16 @@ public sealed class MediaScanningIntegrationTests : IDisposable
             IncludeExtendedInfo: true,
             IncludeSubfolders: true);
 
-        var scannedDocs = scanner.Scan(scanOptions);
-        Assert.Equal(5, scannedDocs.Count); // Root Media + AUTORUN.INF + setup.exe + Manual + guide.pdf
+        // 4. Add through the same scan and import operation as the add dialog.
+        var progress = new AddingProgressDialogViewModel { CanCancel = true };
+        var operation = new CatalogAddOperation(viewModel, progress, () => true);
+        var added = await operation.RunAsync(token => operation.ScanAndImportAsync(
+            (reporter, cancellation) => scanner.ScanDetailed(scanOptions, reporter, cancellation),
+            ScanTraversalOptions.Default, options, token));
+        progress.FinishCancellation();
 
-        // 4. Import into ViewModel
-        await viewModel.AddImportedDocumentsAsync(scannedDocs);
+        Assert.True(added, viewModel.StatusText);
+        Assert.Equal(100, progress.OverallProgressValue);
 
         Assert.True(viewModel.IsDirtyDocument);
 
