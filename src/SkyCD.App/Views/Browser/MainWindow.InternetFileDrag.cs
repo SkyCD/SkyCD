@@ -4,12 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Interactivity;
 using Microsoft.Extensions.Logging;
 using SkyCD.UI.Components.VirtualFileDragDrop;
+using SkyCD.UI.Components.VirtualFileDragDrop.Events;
 using SkyCD.UI.Components.VirtualFileDragDrop.Exceptions;
 using SkyCD.App.DependencyInjection;
 using SkyCD.Documents;
@@ -23,10 +20,6 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
-    private const double InternetFileDragThreshold = 6;
-    private (PointerPressedEventArgs Press, Point Origin, string FileId)? pendingInternetFileDrag;
-    private bool internetFileDragActive;
-    private CancellationTokenSource? internetDragAvailabilityCheck;
     private readonly VirtualFileDragDrop internetFileDrag = new();
 
     private sealed record InternetSourceDragItem(string Id, InternetSourceFile File) : IVirtualFileDragItem
@@ -42,82 +35,24 @@ public partial class MainWindow
             ? DownloadDroppedFileAsync(item.File, request.Stream, request.CancellationToken)
             : null;
 
-        MainBrowserItemsView.AddHandler(PointerPressedEvent, OnInternetFilePointerPressed, RoutingStrategies.Tunnel);
-        AddHandler(PointerMovedEvent, OnInternetFilePointerMoved, RoutingStrategies.Tunnel);
-        AddHandler(PointerReleasedEvent, (_, _) => CancelPendingInternetDrag(), RoutingStrategies.Tunnel);
-        Deactivated += (_, _) => CancelPendingInternetDrag();
+        MainBrowserItemsView.VirtualFileDragRequested += OnInternetFileDragRequested;
     }
 
-    private void CancelPendingInternetDrag()
+    private void OnInternetFileDragRequested(object? sender, VirtualFileDragRequestedEventArgs<object> request)
     {
-        pendingInternetFileDrag = null;
-        internetDragAvailabilityCheck?.Cancel();
-    }
-
-    private void OnInternetFilePointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        pendingInternetFileDrag = null;
-        if (internetFileDragActive || e.Pointer.Type != PointerType.Mouse ||
-            e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
-            e.Source is not Visual source || FindAncestor<TextBox>(source) is not null ||
-            FindAncestor<ListBoxItem>(source)?.DataContext is not CatalogDocument { Type: CatalogDocumentType.File } document)
+        _ = RunUiActionAsync(async () =>
         {
-            return;
-        }
-
-        pendingInternetFileDrag = (e, e.GetPosition(this), document.Id);
-    }
-
-    private async void OnInternetFilePointerMoved(object? sender, PointerEventArgs e)
-    {
-        if (pendingInternetFileDrag is not { } drag || !ReferenceEquals(drag.Press.Pointer, e.Pointer))
-        {
-            return;
-        }
-
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            pendingInternetFileDrag = null;
-            return;
-        }
-
-        var distance = e.GetPosition(this) - drag.Origin;
-        if (Math.Abs(distance.X) < InternetFileDragThreshold && Math.Abs(distance.Y) < InternetFileDragThreshold)
-        {
-            return;
-        }
-
-        pendingInternetFileDrag = null;
-        await RunUiActionAsync(async () =>
-        {
-            if (ResolveInternetDownload(drag.FileId) is not { } file)
+            if (request.Item is not CatalogDocument { Type: CatalogDocumentType.File } document ||
+                ResolveInternetDownload(document.Id) is not { } file)
             {
                 return;
             }
 
-            e.Handled = true;
-            internetFileDragActive = true;
             try
             {
-                using (var cancellation = new CancellationTokenSource())
-                {
-                    internetDragAvailabilityCheck = cancellation;
-                    try
-                    {
-                        if (!await ServiceProvider.Resolve<CatalogServiceHost>().LiveSourceFileExistsAsync(file, cancellation.Token))
-                        {
-                            if (subscribedViewModel is { } viewModel)
-                                viewModel.StatusText = LocalizationService.Current.Get(AppUiKeys.InternetFileNoLongerExists);
-                            return;
-                        }
-                        cancellation.Token.ThrowIfCancellationRequested();
-                    }
-                    finally
-                    {
-                        internetDragAvailabilityCheck = null;
-                    }
-                }
-                await internetFileDrag.StartAsync(this, drag.Press, new InternetSourceDragItem(drag.FileId, file));
+                await request.AcceptAsync(
+                    cancellationToken => CheckInternetFileAvailabilityAsync(file, cancellationToken),
+                    () => internetFileDrag.StartAsync(this, request.Press, new InternetSourceDragItem(document.Id, file)));
             }
             catch (InvalidVirtualFileNameException ex)
             {
@@ -127,11 +62,17 @@ public partial class MainWindow
             {
                 throw new PlatformNotSupportedException(LocalizationService.Current.Get(AppUiKeys.InternetFileDragUnavailable), ex);
             }
-            finally
-            {
-                internetFileDragActive = false;
-            }
         });
+    }
+
+    private async Task<bool> CheckInternetFileAvailabilityAsync(InternetSourceFile file, CancellationToken cancellationToken)
+    {
+        var exists = await ServiceProvider.Resolve<CatalogServiceHost>().LiveSourceFileExistsAsync(file, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!exists && subscribedViewModel is { } viewModel)
+            viewModel.StatusText = LocalizationService.Current.Get(AppUiKeys.InternetFileNoLongerExists);
+
+        return exists;
     }
 
     private InternetSourceFile? ResolveInternetDownload(string fileId)
