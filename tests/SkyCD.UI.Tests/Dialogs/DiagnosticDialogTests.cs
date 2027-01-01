@@ -136,7 +136,7 @@ public sealed class DiagnosticDialogTests
                 Assert.Equal("report.json", entry.FullName);
                 using var reader = new StreamReader(entry.Open());
                 var exported = JsonSerializer.Deserialize<DiagnosticDetail[]>(await reader.ReadToEndAsync());
-                var preview = Assert.Single(window.GetVisualDescendants().OfType<DiagnosticDetailsView>());
+                var preview = Assert.Single(window.GetVisualDescendants().OfType<OperationLogViewer>());
                 var displayed = preview.GetVisualDescendants().OfType<SelectableTextBlock>()
                     .Select(value => new DiagnosticDetail(
                         Label: Assert.IsType<TextBlock>(AutomationProperties.GetLabeledBy(value)).Text!,
@@ -181,7 +181,7 @@ public sealed class DiagnosticDialogTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var preview = Assert.Single(window.GetVisualDescendants().OfType<DiagnosticDetailsView>());
+            var preview = Assert.Single(window.GetVisualDescendants().OfType<OperationLogViewer>());
             Assert.True(Assert.Single(preview.GetVisualDescendants().OfType<ScrollViewer>()).Focus());
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Assert.Empty(openedUrls);
@@ -242,7 +242,7 @@ public sealed class DiagnosticDialogTests
         Assert.False(report.TryGetProperty("FollowFixes", out _));
 
         var localization = LocalizationService.Current;
-        var values = window.GetVisualDescendants().OfType<DiagnosticDetailsView>().Single()
+        var values = window.GetVisualDescendants().OfType<OperationLogViewer>().Single()
             .GetVisualDescendants().OfType<SelectableTextBlock>()
             .ToDictionary(value => Assert.IsType<TextBlock>(AutomationProperties.GetLabeledBy(value)).Text!,
                 value => value.Text);
