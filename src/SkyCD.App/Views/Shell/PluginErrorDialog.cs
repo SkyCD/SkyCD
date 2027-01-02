@@ -21,7 +21,7 @@ internal static class PluginErrorDialog
     internal static DiagnosticDialog Create(PluginFailure failure, bool duringStartup, string diagnosticsDirectory)
     {
         var localization = LocalizationService.Current;
-        var rows = new List<KeyValuePair<string, string>>();
+        IReadOnlyList<KeyValuePair<string, string>> rows = [];
         var message = localization.FindPluginFailureTranslation(failure)
             ?? "The plugin could not complete the operation.";
         if (duringStartup)
@@ -36,22 +36,11 @@ internal static class PluginErrorDialog
         try
         {
             var report = PluginErrorReport.Create(failure, diagnosticsDirectory);
-            AddField(AppUiKeys.PluginReportName, failure.PluginName);
-            AddField(AppUiKeys.PluginVersionLabel, failure.PluginVersion);
-            AddField(AppUiKeys.PluginReportOperation, failure.Operation);
-            AddField(AppUiKeys.PluginReportErrorType, failure.ExceptionType);
-            AddField(AppUiKeys.PluginReportHostVersion, report.HostVersion);
-            AddField(AppUiKeys.PluginReportId, report.ReportId.ToString());
-            AddField(AppUiKeys.PluginReportInstallationId, report.InstallationId.ToString());
-            AddField(AppUiKeys.PluginIdentityLabel, failure.PluginId);
-            AddField(AppUiKeys.PluginReportIdentityHash, failure.PluginIdentity);
-            AddField(AppUiKeys.PluginReportFingerprint, failure.Fingerprint);
-            AddField(AppUiKeys.PluginReportFormatVersion, report.SchemaVersion.ToString());
+            rows = report.GetDisplayFields(key => localization.Get(key));
             preparedReport = report;
         }
         catch (Exception)
         {
-            rows.Clear();
             feedback = "Could not prepare diagnostics. Close this dialog and try again later.";
         }
 
@@ -77,7 +66,5 @@ internal static class PluginErrorDialog
         }
 
         return dialog;
-
-        void AddField(string key, string value) => rows.Add(new KeyValuePair<string, string>(localization.Get(key), value));
     }
 }
