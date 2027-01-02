@@ -26,22 +26,6 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
-    private void FinishAddingDialog(AddingProgressDialogViewModel progressVm, AddingProgressWindow progressDialog)
-    {
-        progressVm.FlushPendingReports();
-        progressVm.FinishCancellation();
-        openAddingDialogs.Remove(progressVm);
-        progressDialog.ClearTaskbarProgress();
-
-        if (progressVm.HasErrors)
-        {
-            progressVm.IsCloseMode = true;
-            return;
-        }
-
-        progressDialog.Close();
-    }
-
     private void OnAddToListRequested(object? sender, EventArgs e) =>
         _ = RunUiActionAsync(AddToListRequestedAsync);
 
@@ -378,17 +362,13 @@ public partial class MainWindow
         }
         finally
         {
-            FinishAddingDialog(progress, dialog);
+            openAddingDialogs.Remove(progress);
+            dialog.CompleteOperation(progress, options.ShowScanErrorsAfterScan ? operation.ScanIssues : []);
         }
 
         if (completed && !source.IsSourceInternet)
         {
             ApplyScanCompletionEffects(options, source.IsSourceMedia ? drivePath : null);
-        }
-
-        if (options.ShowScanErrorsAfterScan && operation.ScanIssues.Count > 0)
-        {
-            await new ScanIssuesWindow(operation.ScanIssues).ShowDialog(this);
         }
     }
 

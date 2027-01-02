@@ -540,6 +540,16 @@ message:
       remove_prompt: "Remove the SkyCD-managed installation of {0}? Plugins using it may need to set up their environment again."
   plugin_error:
     startup_failure: "{0} failed during startup. {1}"
+    report_title: "Plugin diagnostics report"
+    plugin_name: "Plugin"
+    operation: "Operation"
+    error_type: "Error type"
+    host_version: "SkyCD version"
+    report_id: "Report ID"
+    installation_id: "Installation ID"
+    identity_hash: "Plugin identity hash"
+    fingerprint: "Error fingerprint"
+    format_version: "Report format version"
   catalog_password:
     unlock_prompt: "Enter the password to unlock this catalog’s protected properties."
     retry_prompt: "The catalog’s protected properties could not be unlocked. Try another password."

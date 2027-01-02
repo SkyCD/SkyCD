@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
-using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Localization;
 using SkyCD.TestSupport;
@@ -13,7 +11,7 @@ namespace SkyCD.App.Tests;
 public sealed class PluginErrorReportTests
 {
     [Fact]
-    public async Task PackageContainsOnlyReviewedMetadataAndPersistsAnonymousIdentity()
+    public void IssueReportContainsOnlyReviewedMetadataAndPersistsAnonymousIdentity()
     {
         using var workspace = new TestWorkspace();
         var directory = workspace.Root;
@@ -25,7 +23,7 @@ public sealed class PluginErrorReportTests
         Assert.Equal(report.InstallationId, next.InstallationId);
         Assert.NotEqual(Guid.Empty, report.InstallationId);
         Assert.NotEqual(report.ReportId, next.ReportId);
-        Assert.False(report.FollowFixes);
+        Assert.DoesNotContain("FollowFixes", report.ToJson());
         Assert.DoesNotContain(secret, report.ToJson());
         Assert.DoesNotContain("private", report.ToJson());
         Assert.NotNull(failure.TranslationKey);
@@ -33,17 +31,8 @@ public sealed class PluginErrorReportTests
         Assert.DoesNotContain("Catalog A", report.ToJson());
         Assert.DoesNotContain(nameof(PluginFailure.TranslationArguments), report.ToJson());
         Assert.DoesNotContain(failure.TranslationKey, report.ToJson());
-        Assert.DoesNotContain(failure.TranslationKey, Uri.UnescapeDataString(report.ReviewUrl));
-        Assert.Contains(failure.Fingerprint, Uri.UnescapeDataString(report.ReviewUrl));
-        Assert.Contains(failure.Fingerprint, Uri.UnescapeDataString(report.FixesUrl));
-        using var stream = new MemoryStream();
-        await report.WritePackageAsync(stream);
-        stream.Position = 0;
-        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-        var entry = Assert.Single(archive.Entries);
-        Assert.Equal("report.json", entry.FullName);
-        using var reader = new StreamReader(entry.Open());
-        Assert.Equal(report.ToJson(), await reader.ReadToEndAsync());
+        Assert.DoesNotContain(failure.TranslationKey, report.ToIssueBody());
+        Assert.Contains(failure.Fingerprint, report.ToIssueBody());
     }
 
     [Fact]

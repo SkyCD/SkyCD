@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Notify.NET.Abstractions;
 using Notify.NET.Extensions;
+using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 
 namespace SkyCD.App.Views;
@@ -70,6 +72,28 @@ public partial class AddingProgressWindow : Window
         ClearTaskbarProgress();
 
         base.OnClosed(e);
+    }
+
+    internal void CompleteOperation(AddingProgressDialogViewModel progress, IReadOnlyList<ScanIssue> scanIssues)
+    {
+        progress.FlushPendingReports();
+        progress.FinishCancellation();
+        ClearTaskbarProgress();
+
+        if (scanIssues.Count > 0 && IsVisible)
+        {
+            ConfigureScanIssueExport(scanIssues);
+            ScanIssueActions.IsVisible = true;
+            progress.IsCloseMode = true;
+        }
+        else if (progress.HasErrors)
+        {
+            progress.IsCloseMode = true;
+        }
+        else
+        {
+            Close();
+        }
     }
 
     internal void ClearTaskbarProgress()

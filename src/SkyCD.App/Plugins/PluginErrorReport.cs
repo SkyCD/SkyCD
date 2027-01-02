@@ -1,16 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Threading.Tasks;
+using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Plugins;
 
 namespace SkyCD.App;
 
-/// <summary>The entire diagnostics package is this allowlisted JSON document.</summary>
+/// <summary>The plugin issue report contains allowlisted diagnostic metadata.</summary>
 public sealed record PluginErrorReport(int SchemaVersion, Guid ReportId, Guid InstallationId,
-    PluginFailure Failure, string HostVersion, bool FollowFixes)
+    PluginFailure Failure, string HostVersion)
 {
     public static PluginErrorReport Create(PluginFailure failure, string directory)
     {
@@ -30,26 +29,26 @@ public sealed record PluginErrorReport(int SchemaVersion, Guid ReportId, Guid In
         }
 
         return new PluginErrorReport(1, Guid.NewGuid(), installationId, failure,
-            typeof(PluginErrorReport).Assembly.GetName().Version?.ToString() ?? "0.0", false);
+            typeof(PluginErrorReport).Assembly.GetName().Version?.ToString() ?? "0.0");
     }
+
+    internal IReadOnlyList<KeyValuePair<string, string>> GetDisplayFields(Func<string, string> localize) =>
+    [
+        new(localize(AppUiKeys.PluginReportName), Failure.PluginName),
+        new(localize(AppUiKeys.PluginVersionLabel), Failure.PluginVersion),
+        new(localize(AppUiKeys.PluginReportOperation), Failure.Operation),
+        new(localize(AppUiKeys.PluginReportErrorType), Failure.ExceptionType),
+        new(localize(AppUiKeys.PluginReportHostVersion), HostVersion),
+        new(localize(AppUiKeys.PluginReportId), ReportId.ToString()),
+        new(localize(AppUiKeys.PluginReportInstallationId), InstallationId.ToString()),
+        new(localize(AppUiKeys.PluginIdentityLabel), Failure.PluginId),
+        new(localize(AppUiKeys.PluginReportIdentityHash), Failure.PluginIdentity),
+        new(localize(AppUiKeys.PluginReportFingerprint), Failure.Fingerprint),
+        new(localize(AppUiKeys.PluginReportFormatVersion), SchemaVersion.ToString()),
+    ];
 
     public string ToJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
 
-    [JsonIgnore]
-    public string ReviewUrl => "https://github.com/SkyCD/SkyCD/issues/new?title=" +
-        Uri.EscapeDataString($"Plugin failure {Failure.Fingerprint}") + "&body=" +
-        Uri.EscapeDataString("Reviewed diagnostics (please avoid adding private information):\n```json\n" + ToJson() + "\n```");
-
-    [JsonIgnore]
-    public string FixesUrl => "https://github.com/SkyCD/SkyCD/issues?q=" +
-        Uri.EscapeDataString(Failure.Fingerprint);
-
-    public async Task WritePackageAsync(Stream destination)
-    {
-        using var archive = new ZipArchive(destination, ZipArchiveMode.Create, true);
-        var entry = archive.CreateEntry("report.json");
-        await using var stream = entry.Open();
-        await using var writer = new StreamWriter(stream);
-        await writer.WriteAsync(ToJson());
-    }
+    internal string ToIssueBody() =>
+        "Reviewed diagnostics (please avoid adding private information):\n```json\n" + ToJson() + "\n```";
 }

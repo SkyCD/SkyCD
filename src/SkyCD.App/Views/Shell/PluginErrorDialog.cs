@@ -1,0 +1,70 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using SkyCD.Core.Localization;
+using SkyCD.Presentation.Localization;
+using SkyCD.SDK.Plugins;
+using SkyCD.UI.Dialogs;
+using SkyCD.UI.Localization;
+
+namespace SkyCD.App.Views;
+
+/// <summary>Explicit review and consent before opening the public report submission form.</summary>
+internal static class PluginErrorDialog
+{
+    private static readonly Uri ReportRepository = new("https://github.com/SkyCD/SkyCD");
+
+    internal static DiagnosticDialog Create(PluginFailure failure, bool duringStartup) =>
+        Create(failure, duringStartup, Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "Diagnostics"));
+
+    internal static DiagnosticDialog Create(PluginFailure failure, bool duringStartup, string diagnosticsDirectory)
+    {
+        var localization = LocalizationService.Current;
+        IReadOnlyList<KeyValuePair<string, string>> rows = [];
+        var message = localization.FindPluginFailureTranslation(failure)
+            ?? "The plugin could not complete the operation.";
+        if (duringStartup)
+        {
+            message = localization.Format(AppUiKeys.PluginStartupFailure, failure.PluginId,
+                failure.Operation == "media-settings" ? failure.Reason ?? message : message);
+        }
+
+        PluginErrorReport? preparedReport = null;
+        string? feedback = null;
+
+        try
+        {
+            var report = PluginErrorReport.Create(failure, diagnosticsDirectory);
+            rows = report.GetDisplayFields(key => localization.Get(key));
+            preparedReport = report;
+        }
+        catch (Exception)
+        {
+            feedback = "Could not prepare diagnostics. Close this dialog and try again later.";
+        }
+
+        var dialog = new DiagnosticDialog(
+            title: "A plugin stopped working",
+            heading: message,
+            introduction: "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing.",
+            repositoryUrl: preparedReport is null ? null : ReportRepository,
+            issueTitle: $"Plugin failure {failure.Fingerprint}",
+            reviewText: "Open GitHub issue form…",
+            saveText: "Save diagnostics ZIP…",
+            closeText: "Don't send",
+            saveFailedText: "Could not save diagnostics. You can retry or close this dialog.",
+            detailsName: localization.Get(AppUiKeys.PluginReportTitle));
+        dialog.AddReportData(rows);
+        if (preparedReport is not null)
+        {
+            dialog.ConfigureIssue += (_, issue) => issue.Body = preparedReport.ToIssueBody();
+        }
+        if (feedback is not null)
+        {
+            dialog.ShowFeedback(feedback);
+        }
+
+        return dialog;
+    }
+}

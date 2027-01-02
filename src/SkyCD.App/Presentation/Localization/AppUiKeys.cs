@@ -6,6 +6,16 @@ public static class AppUiKeys
     public const string CatalogExportElevationTitle = "core.dialog.catalog_export.elevation.title";
     public const string CatalogExportElevationPrompt = "core.dialog.catalog_export.elevation.prompt";
     public const string PluginStartupFailure = "core.message.plugin_error.startup_failure";
+    public const string PluginReportTitle = "core.message.plugin_error.report_title";
+    public const string PluginReportName = "core.message.plugin_error.plugin_name";
+    public const string PluginReportOperation = "core.message.plugin_error.operation";
+    public const string PluginReportErrorType = "core.message.plugin_error.error_type";
+    public const string PluginReportHostVersion = "core.message.plugin_error.host_version";
+    public const string PluginReportId = "core.message.plugin_error.report_id";
+    public const string PluginReportInstallationId = "core.message.plugin_error.installation_id";
+    public const string PluginReportIdentityHash = "core.message.plugin_error.identity_hash";
+    public const string PluginReportFingerprint = "core.message.plugin_error.fingerprint";
+    public const string PluginReportFormatVersion = "core.message.plugin_error.format_version";
 
     public const string CatalogPasswordLabel = "core.dialog.catalog_password.password";
     public const string CatalogPasswordTitle = "core.dialog.catalog_password.title";
