@@ -3,20 +3,18 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Scanning;
+using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
 
-/// <summary>Exports the warnings and errors collected during a catalog scan.</summary>
-internal static class ScanIssueExport
+public partial class AddingProgressWindow
 {
-    internal static void Configure(Window owner, Button button, IReadOnlyList<ScanIssue> issues,
-        Action<string> showFeedback)
+    private void ConfigureScanIssueExport(IReadOnlyList<ScanIssue> issues)
     {
         var localization = LocalizationService.Current;
         var lines = issues.Select(FormatIssue).ToArray();
@@ -28,17 +26,35 @@ internal static class ScanIssueExport
             DefaultExtension = "txt",
             FileTypeChoices = [new FilePickerFileType(saveLabel) { Patterns = ["*.txt"] }]
         };
-        button.Command = new AsyncRelayCommand(() => DiagnosticFileSave.SaveAsync(owner, options,
-            WriteReportAsync, localization.Get(AppUiKeys.ScanIssuesSaved),
-            localization.Get(AppUiKeys.ScanIssuesSaveFailed), showFeedback));
+        SaveScanIssues.Command = new AsyncRelayCommand(() => SaveScanIssuesAsync(options, lines));
+    }
 
-        async Task WriteReportAsync(Stream stream)
+    private async Task SaveScanIssuesAsync(FilePickerSaveOptions options, IReadOnlyList<string> lines)
+    {
+        var localization = LocalizationService.Current;
+        try
         {
-            await using var writer = new StreamWriter(stream, leaveOpen: true);
-            foreach (var line in lines)
+            using (var file = await ModalStoragePicker.SaveFileAsync(this, options))
             {
-                await writer.WriteLineAsync(line);
+                if (file is null)
+                {
+                    return;
+                }
+
+                await using var stream = await file.OpenWriteAsync();
+                stream.SetLength(0);
+                await using var writer = new StreamWriter(stream, leaveOpen: true);
+                foreach (var line in lines)
+                {
+                    await writer.WriteLineAsync(line);
+                }
             }
+
+            ExportFeedback.Text = localization.Get(AppUiKeys.ScanIssuesSaved);
+        }
+        catch (Exception)
+        {
+            ExportFeedback.Text = localization.Get(AppUiKeys.ScanIssuesSaveFailed);
         }
     }
 

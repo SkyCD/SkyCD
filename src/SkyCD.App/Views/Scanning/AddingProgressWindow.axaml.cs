@@ -82,7 +82,7 @@ public partial class AddingProgressWindow : Window
 
         if (scanIssues.Count > 0 && IsVisible)
         {
-            ScanIssueExport.Configure(this, SaveScanIssues, scanIssues, message => ExportFeedback.Text = message);
+            ConfigureScanIssueExport(scanIssues);
             ScanIssueActions.IsVisible = true;
             progress.IsCloseMode = true;
         }
